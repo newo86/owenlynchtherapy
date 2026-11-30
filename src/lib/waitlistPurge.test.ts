@@ -5,7 +5,7 @@ describe('missing check-in column', () => {
   it('is recognised by code or by naming the column', () => {
     expect(isMissingCheckinColumn({ code: '42703' })).toBe(true);
     expect(isMissingCheckinColumn({ code: 'PGRST204' })).toBe(true);
-    expect(isMissingCheckinColumn({ code: 'PGRST200' })).toBe(true);
+    expect(isMissingCheckinColumn({ code: 'PGRST200' })).toBe(false); // a failed join, not a missing column
     expect(isMissingCheckinColumn({ message: 'column waitlist.responded_at does not exist' })).toBe(true);
     expect(isMissingCheckinColumn({ message: 'column "response" does not exist' })).toBe(true);
   });
