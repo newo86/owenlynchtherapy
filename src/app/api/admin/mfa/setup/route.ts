@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { requireAdmin } from '@/lib/adminAuth';
 import { generateTotpSecret, otpauthUrl } from '@/lib/totp';
 import { isMfaEnabled, savePendingSecret } from '@/lib/adminMfa';
+import { checkReauthPassword, REAUTH_MESSAGE } from '@/lib/adminLoginLock';
 
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
 
@@ -10,11 +11,21 @@ const noCache = { 'Cache-Control': 'no-store, no-cache' };
  * Begin two-factor setup: generate a secret, store it as pending (not yet
  * enabled), and return a scannable QR code (data URL) plus the secret for
  * manual entry. The admin scans the QR with their authenticator app, then
- * confirms a code via /api/admin/mfa/enable. Requires an existing admin session.
+ * confirms a code via /api/admin/mfa/enable. Requires an existing admin session
+ * AND the current password (same check as sign-in), so a stolen session alone
+ * can't enrol its own authenticator.
  */
 export async function POST(req: NextRequest) {
   const denied = await requireAdmin(req);
   if (denied) return denied;
+
+  let body: { password?: unknown } = {};
+  try { body = await req.json(); } catch { /* no body: treated as no password */ }
+  const password = typeof body.password === 'string' ? body.password : '';
+  const check = await checkReauthPassword(password);
+  if (check !== 'ok') {
+    return NextResponse.json({ error: REAUTH_MESSAGE[check] }, { status: check === 'limited' ? 429 : 400, headers: noCache });
+  }
 
   // Starting setup overwrites the stored secret and sets enabled=false. If
   // two-factor is already on, that would silently switch it off and let a

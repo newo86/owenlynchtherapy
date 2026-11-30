@@ -94,7 +94,7 @@ export async function submitContactForm(formData: FormData) {
   });
 
   if (error) {
-    console.error('[contact form] resend error', error);
+    console.error('[contact form] resend error', error instanceof Error ? error.message : (error as { message?: string }).message);
     redirect('/contact?error=1');
   }
 

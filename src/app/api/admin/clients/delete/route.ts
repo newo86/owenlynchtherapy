@@ -54,25 +54,27 @@ export async function POST(req: NextRequest) {
   const sessionsDel = await supabaseAdmin.from('sessions').delete().eq('client_id', client_id);
   if (sessionsDel.error) {
     console.error('[clients/delete] sessions error:', dbError(sessionsDel.error));
-    return NextResponse.json({ error: sessionsDel.error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Could not delete the sessions, so the client was not deleted.' }, { status: 500 });
   }
 
   const submissionsDel = await supabaseAdmin.from('intake_submissions').delete().eq('client_id', client_id);
   if (submissionsDel.error) {
     console.error('[clients/delete] submissions error:', dbError(submissionsDel.error));
-    // Fall through — orphan row is acceptable.
+    // An erasure that leaves intake answers behind is not an erasure: stop and say so.
+    return NextResponse.json({ error: 'The intake answers could not be removed, so the client was not deleted. Please try again.' }, { status: 500 });
   }
 
   const tokensDel = await supabaseAdmin.from('intake_tokens').delete().eq('client_id', client_id);
   if (tokensDel.error) {
     console.error('[clients/delete] tokens error:', dbError(tokensDel.error));
+    return NextResponse.json({ error: 'The intake links could not be removed, so the client was not deleted. Please try again.' }, { status: 500 });
   }
 
   // 4. Delete the client.
   const { error } = await supabaseAdmin.from('clients').delete().eq('id', client_id);
   if (error) {
     console.error('[clients/delete] client error:', dbError(error));
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Could not delete the client.' }, { status: 500 });
   }
 
   return NextResponse.json({ success: true, gcal_events_removed: uniqueEventIds.length }, { headers: noCache });

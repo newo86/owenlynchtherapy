@@ -12,19 +12,26 @@ const noCache = { 'Cache-Control': 'no-store, no-cache' };
 //   2. has a gcal_event_id (the properly-linked one), else
 //   3. was created earliest.
 //
-// dryRun by default — pass ?apply=true to actually delete.
+// GET is a read-only dry run (counts only). POST actually deletes: a delete
+// must never be one link-click or prefetch away.
 export async function GET(req: NextRequest) {
+  return run(req, false);
+}
+
+export async function POST(req: NextRequest) {
+  return run(req, true);
+}
+
+async function run(req: NextRequest, apply: boolean) {
   const denied = await requireAdmin(req);
   if (denied) return denied;
-
-  const apply = req.nextUrl.searchParams.get('apply') === 'true';
 
   const { data: rows, error } = await supabaseAdmin
     .from('sessions')
     .select('id, client_id, session_date, payment_status, status, paid_at, stripe_payment_intent_id, gcal_event_id, created_at')
     .neq('status', 'cancelled');
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Could not read sessions.' }, { status: 500 });
   }
 
   const groups = new Map<string, typeof rows>();
@@ -72,7 +79,7 @@ export async function GET(req: NextRequest) {
       .from('sessions')
       .delete({ count: 'exact' })
       .in('id', toDelete);
-    if (delErr) return NextResponse.json({ error: delErr.message }, { status: 500 });
+    if (delErr) return NextResponse.json({ error: 'Could not delete the duplicates.' }, { status: 500 });
     deleted = count ?? toDelete.length;
   }
 

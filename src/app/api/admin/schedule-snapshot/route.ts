@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { bearerMatches } from '@/lib/adminAuth';
-import { rateLimit, isTokenBlocked, trackTokenFailure } from '@/lib/rateLimit';
+import { rateLimit, isTokenBlocked } from '@/lib/rateLimit';
 import { getAuthorizedClient } from '@/lib/googleOAuth';
 import { fetchCalendarEvents } from '@/lib/calendarSync';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
@@ -42,8 +42,8 @@ export async function GET(req: NextRequest) {
   if (isTokenBlocked(ip)) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers });
   }
-  if (!bearerMatches(req, token)) {
-    trackTokenFailure(ip);
+  if (!bearerMatches(req, token, 'SCHEDULE_READ_TOKEN')) {
+    // (a wrong token is counted against this IP inside bearerMatches)
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
   }
   if (!rateLimit('schedule-snapshot', 'token', 30, 60 * 1000)) {

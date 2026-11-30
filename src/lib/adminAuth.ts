@@ -3,6 +3,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { sessionSigningKey } from './signingKeys';
 import { supabaseAdmin } from './supabase';
 import { verifyAdminPassword } from './adminPassword';
+import { isTokenBlocked, trackTokenFailure } from './rateLimit';
 
 /** Name of the admin session cookie. */
 export const ADMIN_COOKIE = 'ol_admin_session';
@@ -23,17 +24,41 @@ function secretsMatch(provided: string, expected: string): boolean {
   return timingSafeEqual(a, b);
 }
 
+/** Recommended minimum for machine secrets (CRON_SECRET, SCHEDULE_READ_TOKEN). Not enforced here:
+ *  refusing a short secret could silently stop the 06:00 reminders. A shorter one logs a warning. */
+export const RECOMMENDED_BEARER_SECRET_LENGTH = 32;
+const warnedShort = new Set<string>();
+
+function callerIp(req: NextRequest): string {
+  // x-real-ip is set by Vercel; the first x-forwarded-for entry is caller-controlled.
+  return req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+}
+
 /**
  * Returns true if the request carries `Authorization: Bearer <expected>`,
  * compared in constant time. Used for machine callers (the Vercel cron jobs)
  * that authenticate with a static secret rather than a browser session.
+ * A wrong bearer counts as a failed attempt for that IP, and an IP with too
+ * many is refused before the comparison (trackTokenFailure / isTokenBlocked,
+ * same as the other token routes). A request with no bearer header is not an
+ * attempt (browser sessions use the cookie path instead). A secret under 32
+ * characters still works but logs one warning per server instance, naming the
+ * env var (pass `envName`); the secret itself is never logged.
  */
-export function bearerMatches(req: NextRequest, expected: string | undefined): boolean {
+export function bearerMatches(req: NextRequest, expected: string | undefined, envName = 'CRON_SECRET'): boolean {
   if (!expected) return false;
+  if (expected.length < RECOMMENDED_BEARER_SECRET_LENGTH && !warnedShort.has(envName)) {
+    warnedShort.add(envName);
+    console.warn(`[adminAuth] ${envName} is shorter than recommended (32+ characters); replace it when convenient`);
+  }
   const header = req.headers.get('authorization') ?? '';
   const provided = header.startsWith('Bearer ') ? header.slice(7) : '';
   if (!provided) return false;
-  return secretsMatch(provided, expected);
+  const ip = callerIp(req);
+  if (isTokenBlocked(ip)) return false;
+  if (secretsMatch(provided, expected)) return true;
+  trackTokenFailure(ip);
+  return false;
 }
 
 // ── Stateless signed session token ──────────────────────────────────────────

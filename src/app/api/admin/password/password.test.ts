@@ -110,13 +110,18 @@ describe('reset', () => {
 });
 
 describe('forgot and reset need two-factor, live site, one link at a time', () => {
-  it('forgot with 2FA off: the setup message, nothing sent, same whether limited or not', async () => {
+  it('forgot gives the same words with 2FA on or off, and with 2FA off sends nothing', async () => {
+    h.mfa = true;
+    const on = await (await forgot(post('forgot'))).json();
+    expect(h.sent).toHaveLength(1);
+    h.sent = [];
+    h.db = memorySupabase({ admin_credentials: [], admin_password_resets: [] });
     h.mfa = false;
-    const a = await (await forgot(post('forgot'))).json();
+    const off = await forgot(post('forgot'));
+    expect(off.status).toBe(200);
+    expect((await off.json()).message).toBe(on.message);
     h.allow = false;
-    const b = await (await forgot(post('forgot'))).json();
-    expect(a.message).toMatch(/needs two-factor sign-in turned on/);
-    expect(b.message).toBe(a.message);
+    expect((await (await forgot(post('forgot'))).json()).message).toBe(on.message);
     expect(h.sent).toHaveLength(0);
     expect(h.db.tables.admin_password_resets).toHaveLength(0);
   });
