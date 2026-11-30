@@ -47,13 +47,13 @@ export function blockedReason(s: AgreementStatus | undefined, now: Date = new Da
 
 /** Client page line; never empty. */
 export function clientLine(s: AgreementStatus | undefined, now: Date = new Date()): string {
-  if (!s || s.state === 'not_sent') return 'Agreement';
+  if (!s || s.state === 'not_sent') return 'Agreement: not asked again yet';
   if (s.state === 'signed' && s.signed_at) return `Agreement: signed ${agreementDay(s.signed_at, now)}`;
   const from = askAgainFrom(s, now);
   const tail = from ? `. You can ask again from ${agreementDay(from, now)}.` : '';
   if (s.state === 'sent' && s.sent_at) return `Agreement: sent ${agreementDay(s.sent_at, now)}, not signed yet${tail}`;
   if (s.state === 'sending') return `Agreement: sending, not confirmed${tail}`;
-  return 'Agreement';
+  return 'Agreement: not asked again yet';
 }
 
 export const SKIP_TEXT: Record<string, string> = {

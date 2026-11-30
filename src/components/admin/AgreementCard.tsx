@@ -6,7 +6,7 @@
 // Shared by the desktop Forms page and the phone's Forms page.
 
 import { useMemo, useState } from 'react';
-import { AgreementConfirm } from './AgreementConfirm';
+import { AgreementConfirm, type Recipient } from './AgreementConfirm';
 import { NOT_SENT, blockedReason, statusLabel } from './agreementStatus';
 import { useAgreements } from './useAgreements';
 import { SageButton } from './sage';
@@ -16,7 +16,8 @@ import type { ClientRow } from './types';
 export function AgreementCard({ clients }: { clients: ClientRow[] }) {
   const { statuses, available, reload } = useAgreements();
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [confirming, setConfirming] = useState(false);
+  // Snapshot taken when the confirm opens, so names stay on the result view after the ticks are cleared.
+  const [confirming, setConfirming] = useState<Recipient[] | null>(null);
 
   const list = useMemo(
     () => clients.filter(c => c.status === 'active').sort((a, b) => a.full_name.localeCompare(b.full_name)),
@@ -56,7 +57,7 @@ export function AgreementCard({ clients }: { clients: ClientRow[] }) {
           );
         })}
         <div className="ag-foot">
-          <SageButton variant="primary" disabled={chosen.length === 0 || chosen.length > MAX_PER_CALL || !available} onClick={() => setConfirming(true)}>
+          <SageButton variant="primary" disabled={chosen.length === 0 || chosen.length > MAX_PER_CALL || !available} onClick={() => setConfirming(chosen.map(c => ({ id: c.id, name: c.full_name, status: statusLabel(statuses.get(c.id) ?? NOT_SENT(c.id)) })))}>
             {chosen.length === 0 ? 'Email clients…' : chosen.length === 1 ? 'Email 1 client…' : `Email ${chosen.length} clients…`}
           </SageButton>
           <button type="button" className="dt-link" disabled={!available} onClick={tickUnsigned}>Tick everyone not signed</button>
@@ -69,10 +70,10 @@ export function AgreementCard({ clients }: { clients: ClientRow[] }) {
       </div>
       {confirming && (
         <AgreementConfirm
-          recipients={chosen.map(c => ({ id: c.id, name: c.full_name, status: statusLabel(statuses.get(c.id) ?? NOT_SENT(c.id)) }))}
+          recipients={confirming}
           fallbackFocusId="ag-card-h"
-          onClose={() => { setConfirming(false); setPicked(new Set()); }}
-          onSent={() => void reload()}
+          onClose={() => setConfirming(null)}
+          onSent={() => { setPicked(new Set()); void reload(); }}
         />
       )}
     </div>

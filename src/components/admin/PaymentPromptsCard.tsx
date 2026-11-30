@@ -197,7 +197,7 @@ function PromptSheet({ p, root, onClose, children }: { p: PaymentPromptItem; roo
       (sheet.current?.querySelector<HTMLElement>('[data-choice]') ?? focusables()[0])?.focus();
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { closeRef.current(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeRef.current(); return; }
       if (e.key !== 'Tab') return;
       const els = focusables();
       if (els.length === 0) return;
@@ -207,10 +207,11 @@ function PromptSheet({ p, root, onClose, children }: { p: PaymentPromptItem; roo
       else if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
     };
-    document.addEventListener('keydown', onKey);
+    // Capture phase, so Escape closes only this sheet and not the page behind it.
+    document.addEventListener('keydown', onKey, true);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+    return () => { document.removeEventListener('keydown', onKey, true); document.body.style.overflow = prev; };
   }, []);
   const titleId = `pp-sheet-${p.session_id}`;
   return createPortal(

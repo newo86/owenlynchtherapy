@@ -24,8 +24,8 @@ describe('agreement status wording', () => {
     expect(clientLine(s, now)).toBe('Agreement: sending, not confirmed. You can ask again from 7 Dec.');
   });
   it('the client line is never empty', () => {
-    expect(clientLine(undefined, now)).toBe('Agreement');
-    expect(clientLine(NOT_SENT('c1'), now)).toBe('Agreement');
+    expect(clientLine(undefined, now)).toBe('Agreement: not asked again yet');
+    expect(clientLine(NOT_SENT('c1'), now)).toBe('Agreement: not asked again yet');
     expect(clientLine(signed('2026-12-02T10:00:00Z'), now)).toBe('Agreement: signed 2 Dec');
   });
 });
