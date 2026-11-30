@@ -80,6 +80,23 @@ describe('delete session (booked by mistake)', () => {
     expect((await del()).status).toBe(200);
     expect(state.writes.some(sweep)).toBe(false);
   });
+  it('an already-cancelled target: Google is not touched again', async () => {
+    state.row = { ...live(), status: 'cancelled' };
+    expect((await del()).status).toBe(200);
+    expect(remove).not.toHaveBeenCalled();
+  });
+  it('the older cancel on an already-cancelled row changes nothing, so Google is not touched', async () => {
+    state.row = { ...live(), status: 'cancelled' };
+    state.respond = () => ({ data: [], error: null });
+    expect((await call({ session_id: 's1' })).status).toBe(200);
+    expect(remove).not.toHaveBeenCalled();
+  });
+  it('the older cancel that changed this row does tell Google', async () => {
+    state.row = { ...live(), status: 'cancelled' };
+    state.respond = () => ({ data: [{ id: 's1' }], error: null });
+    await call({ session_id: 's1' });
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
   it('a failed read answers 500 and writes nothing; a missing row answers 404', async () => {
     state.readError = true;
     expect((await del()).status).toBe(500);

@@ -60,6 +60,7 @@ export function SessionPanelHost({ panel, clients, onClose, onDismiss, onChanged
       key={panel.id}
       session={s}
       client={c}
+      clients={clients}
       initialOption={panel.option}
       onClose={onClose}
       onChanged={onChanged}

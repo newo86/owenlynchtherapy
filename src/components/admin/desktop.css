@@ -80,6 +80,32 @@
 .admin-root .dt-card[hidden] { display: none; }
 .admin-root .nd-sub { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--sd-ink); }
 .admin-root .dt-nd .admin-banner { margin: 0 0 12px; }
+/* One-line rows: "Aoife E. · Tue 24 Nov · €50 ›", the whole row a 44px+ button. */
+.admin-root .nd-group + .nd-group, .admin-root .dt-nd > * + .nd-group { margin-top: 14px; }
+.admin-root .nd-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.admin-root .nd-li { list-style: none; margin: 0; padding: 0; }
+.admin-root .nd-li + .nd-li { border-top: 1px solid var(--sd-line); }
+.admin-root .nd-row { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 4px; border: 0; background: transparent; color: var(--sd-ink); font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+.admin-root .nd-row:hover { background: color-mix(in srgb, var(--sd-action) 22%, transparent); }
+.admin-root .nd-row:focus-visible { outline: 2px solid var(--sd-ink); outline-offset: 1px; }
+.admin-root .nd-main { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.admin-root .nd-main b { font-weight: 600; }
+.admin-root .nd-chev { color: var(--sd-ink-soft); font-size: 22px; line-height: 1; flex: none; }
+.admin-root .nd-more { padding: 4px 4px 12px; }
+.admin-root .dt-nd .drift-list { gap: 0; }
+.admin-root .dt-nd .nd-group > .is-bare { margin: 0; }
+.admin-root .dt-nd .nd-group .dt-link { margin-top: 2px; }
+/* Session panel: the quiet Ask me tomorrow, the forms checkboxes, the "Fix a mistake" group. */
+.admin-root .dt-quiet-btn { align-self: flex-start; color: var(--sd-ink-soft); }
+.admin-root .dt-quiet-line { margin: 0 4px; }
+.admin-root .dt-check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.admin-root .dt-check input { width: 20px; height: 20px; accent-color: var(--sd-ink); }
+.admin-root .dt-chip[aria-pressed="true"] { background: var(--sd-pill); border-color: var(--sd-ink); }
+.admin-root .dt-btn.is-danger { background: var(--sd-danger); color: #fff; }
+.admin-root .dt-btn.is-danger:hover:not(:disabled) { background: #8f1f19; }
+.admin-root .dt-fix { display: flex; flex-direction: column; gap: 10px; padding: 0 12px 12px; }
+.admin-root .dt-fix .dt-opt { background: var(--sd-page); }
+
 /* Notices, as in the prototype: a yellow dot, one line, a quiet hint, one grey button. */
 .admin-root .dt-ndot { width: 10px; height: 10px; border-radius: 50%; background: var(--sd-art-yellow); margin-top: 8px; flex: none; }
 .admin-root .dt-notice-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }

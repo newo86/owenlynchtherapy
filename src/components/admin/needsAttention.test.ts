@@ -32,6 +32,7 @@ describe('attentionNotices', () => {
     const [n] = attentionNotices([c], [], [], NOW);
     expect(n).toMatchObject({ key: 'unpaid', count: 2 });
     expect(n.hint).toContain('€140');
+    expect(n.short).toBe('2 older, not marked paid · €140');
   });
 
   it('receipts counts paid past sessions with no receipt, not unpaid ones', () => {

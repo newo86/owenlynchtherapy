@@ -23,6 +23,8 @@ export interface AttentionNotice {
   /** One short sentence, no em dashes. */
   line: string;
   hint: string;
+  /** The one-line row in Needs a decision, e.g. "2 paid, no receipt sent". */
+  short: string;
   /** Button label (the place it leads to). */
   action: string;
   /** Receipts notice: the sessions from before 30 days ago, for "Clear older than 30 days". */
@@ -80,22 +82,26 @@ export function attentionNotices(
     key: 'unpaid', count: unpaid.length, action: 'Open Money',
     line: `${unpaid.length} past ${plural(unpaid.length, 'session', 'sessions')} not marked paid.`,
     hint: `${displayFee(unpaidCents)} in all · older than a week, so no prompt is coming`,
+    short: `${unpaid.length} older, not marked paid · ${displayFee(unpaidCents)}`,
   });
   if (receipts.length > 0) out.push({
     key: 'receipts', count: receipts.length, action: 'Review',
     olderIds: receipts.filter(s => olderThan(s.session_date, now)).map(s => s.id),
     line: `${receipts.length} paid ${plural(receipts.length, 'session', 'sessions')} without a receipt sent.`,
     hint: 'Nothing is emailed until you choose to.',
+    short: `${receipts.length} paid, no receipt sent`,
   });
   if (forms.length > 0) out.push({
     key: 'forms', count: forms.length, action: 'Open Forms',
     line: `${forms.length} intake ${plural(forms.length, 'form', 'forms')} sent, not returned yet.`,
     hint: 'The link stays valid for a week',
+    short: `${forms.length} ${plural(forms.length, 'form', 'forms')} not returned`,
   });
   if (unlinked.length > 0) out.push({
     key: 'unlinked', count: unlinked.length, action: 'Open Calendar',
     line: `${unlinked.length} Google Calendar ${plural(unlinked.length, 'event', 'events')} not linked to a client.`,
     hint: 'Link them to a client, or leave them as they are',
+    short: `${unlinked.length} Google ${plural(unlinked.length, 'event', 'events')} not linked`,
   });
   return out;
 }

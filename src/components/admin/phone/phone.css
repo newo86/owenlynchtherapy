@@ -270,3 +270,20 @@
 .admin-root .ph-sheet-head .ph-quiet { text-decoration: none; font-weight: 600; color: var(--sd-ink); padding: 0 8px; }
 .admin-root .ph-rowwrap .ph-row { z-index: 1; }
 .admin-root .ph-rowactions { z-index: 0; }
+
+/* Needs a decision, phone: one quiet line on Today, a button-sized row. */
+.admin-root .ph-nd-line { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; border: 0; border-radius: 16px; background: var(--sd-card); color: var(--sd-ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.admin-root .ph-nd-line:hover { background: color-mix(in srgb, var(--sd-action) 24%, var(--sd-card)); }
+.admin-root .ph-nd-line:focus-visible { outline: 2px solid var(--sd-ink); outline-offset: 2px; }
+.admin-root .ph-nd-go { font-weight: 700; flex: none; }
+/* Money: the row's name is the button that opens the session. */
+.admin-root .ph-moneyopen { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; border: 0; background: transparent; color: var(--sd-ink); font: inherit; text-align: left; cursor: pointer; padding: 0; }
+.admin-root .ph-moneyopen b { font-weight: 600; }
+.admin-root .ph-moneyopen:focus-visible { outline: 2px solid var(--sd-ink); outline-offset: 2px; }
+.admin-root .ph-oneline { font-size: 15px; overflow-wrap: anywhere; }
+.admin-root .ph-cancel-line { margin: 0 2px; }
+/* Session page: Ask me tomorrow, and the "Fix a mistake" group. */
+.admin-root .ph-quiet-btn { align-self: flex-start; }
+.admin-root .ph-quiet-line { margin: 0 2px; }
+.admin-root .ph-fix { display: flex; flex-direction: column; gap: 10px; padding: 0 12px 12px; }
+.admin-root .ph-fix .ph-opt { background: var(--sd-page); }

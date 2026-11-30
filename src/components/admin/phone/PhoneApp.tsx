@@ -23,7 +23,7 @@ import { AccountTab } from '../SettingsHub';
 import { IconCalendar, IconChevronLeft, IconChevronRight, IconClose, IconMore, IconPeople, IconToday } from '../sage';
 import { cadenceLabel, dublinYmd, firstName } from '../desktopToday';
 import { dedupeSessions, displayFee } from '../api';
-import type { Navigate } from '../NeedsDecision';
+import { NeedsDecision, type Navigate } from '../NeedsDecision';
 import type { DriftItem } from '@/lib/calendarDrift';
 import type {
   CalendarEvent, CalendarStatus, ClientRow, FormsTab, ReminderHealth, SessionFilter, SessionRow, SubmissionRow, TokenRow, WaitlistRow,
@@ -40,7 +40,7 @@ import type { PhoneOption } from './SwipeRow';
 
 type Tab = 'today' | 'calendar' | 'clients' | 'more';
 type Page =
-  | { kind: MorePage | 'practice' | 'hours' | 'account'; back: string }
+  | { kind: MorePage | 'practice' | 'hours' | 'account' | 'decisions'; back: string }
   | { kind: 'client'; clientId: string; back: string };
 interface SessionState { id: string; option: PhoneOption | null }
 interface SheetState { title: string; clientId?: string; slot?: string }
@@ -50,7 +50,7 @@ interface ToastState { text: string; undo?: () => void | Promise<void>; error?: 
 const currentTimeMs = () => Date.now();
 
 /** Back labels that are places, not people; anything else is a client's first name and is blurred in privacy mode. */
-const GENERIC_BACK = new Set(['More', 'Clients', 'Settings', 'Back']);
+const GENERIC_BACK = new Set(['More', 'Clients', 'Settings', 'Back', 'Today']);
 
 const MAIN: Record<Tab, string | null> = { today: 'Book next session', calendar: 'Book a session', clients: 'Add a client', more: null };
 
@@ -192,6 +192,9 @@ export function PhoneApp(p: Props) {
     switch (pg.kind) {
       case 'money':
         return { title: 'Money', sub: `${monthName} so far`, body: <PhoneMoney clients={clients} onChanged={refresh} onOpenSession={(id, o) => openSession(id, o)} fullMoney={p.fullMoney} /> };
+      case 'decisions':
+        return { title: 'Needs a decision', sub: 'Tap one to open it', body: <NeedsDecision phone clients={clients} tokens={p.tokens} events={p.events} drift={p.drift}
+          onChanged={refresh} onOpenSession={id => openSession(id, 'paid')} onNavigate={navigate} /> };
       case 'forms':
         return { title: 'Forms', sub: 'Send to a client, or download a PDF', body: <FormsBody clients={clients} submissions={p.submissions} tokens={p.tokens} formsTab={p.formsTab} onNewClient={p.onNewClient} /> };
       case 'waitlist':
@@ -248,7 +251,7 @@ export function PhoneApp(p: Props) {
               <PhoneToday clients={clients} tokens={p.tokens} events={p.events} drift={p.drift} calendar={p.calendar}
                 reminderHealth={p.reminderHealth} flash={p.flash} loadError={p.loadError} onRetry={p.onReload} free={free}
                 onOpenSession={openSession} onBook={slot => openSheet({ title: 'Book a session', slot })}
-                onReload={refresh} onConnectCalendar={p.onConnectCalendar} onNavigate={navigate} />
+                onReload={refresh} onConnectCalendar={p.onConnectCalendar} onReview={() => push({ kind: 'decisions', back: 'Today' })} />
             )}
           </section>
           <section className="ph-screen" aria-label="Calendar" hidden={tab !== 'calendar'}>

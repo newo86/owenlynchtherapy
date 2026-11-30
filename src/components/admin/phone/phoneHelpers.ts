@@ -37,6 +37,11 @@ export function repeatFor(slot: FreeSlot, current: Repeat): Repeat {
   return current;
 }
 
+/** The first free time that fits a repeat (a weekly client gets a time free every week); null when none does. */
+export function firstFittingSlot(slots: FreeSlot[], repeat: Repeat): FreeSlot | null {
+  return slots.find(s => !repeatClashes(s, repeat)) ?? null;
+}
+
 /** Never book over something: weekly needs a time free every week, every 2 weeks
  *  needs it free every other week. The same rule the old phone sheet used. */
 export function repeatClashes(slot: FreeSlot | undefined, repeat: Repeat): boolean {

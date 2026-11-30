@@ -3,16 +3,17 @@
 // Phone Today, built to the prototype's Today screen: today's clients as a card
 // of swipeable rows with the hint under it, then "Free this week" chips that
 // open the Book sheet on that time. Below, what the old phone home also kept
-// reachable, in the prototype's card style: "Needs a decision" (pay prompts,
-// Google differences and the old needs-attention notices) and a quiet line for
-// changes followed from Google. A warning row shows when Google Calendar is not
+// reachable: one quiet line ("3 not paid · 1 calendar difference · Review") that
+// opens the full "Needs a decision" page, and a quiet line for changes followed
+// from Google. A warning row shows when Google Calendar is not
 // connected, and the morning reminder run shouts only when it went wrong.
 
 import { useEffect, useMemo, useRef } from 'react';
 import { dedupeSessions } from '../api';
 import { dublinYmd, longDay, shortDay, slotsNextWeek } from '../desktopToday';
 import { reminderStripState } from '../Dashboard';
-import { NeedsDecision, type Navigate } from '../NeedsDecision';
+import { attentionNotices } from '../needsAttention';
+import { usePromptCounts } from '../usePaymentPrompt';
 import { FollowedQuiet } from '../FollowedQuiet';
 import type { FreeTimes } from '../useFreeTimes';
 import type { DriftItem } from '@/lib/calendarDrift';
@@ -40,12 +41,13 @@ interface Props {
   onBook: (slot?: string) => void;
   onReload: () => void;
   onConnectCalendar: () => void;
-  onNavigate: Navigate;
+  /** Open the "Needs a decision" page. */
+  onReview: () => void;
 }
 
 export function PhoneToday({
   clients, tokens, events, drift, calendar, reminderHealth, flash, loadError, onRetry, free,
-  onOpenSession, onBook, onReload, onConnectCalendar, onNavigate,
+  onOpenSession, onBook, onReload, onConnectCalendar, onReview,
 }: Props) {
   const rows = useOpenRow();
   const listRef = useRef<HTMLDivElement>(null);
@@ -59,6 +61,14 @@ export function PhoneToday({
   }, [clients, todayYmd]);
   const weekSlots = useMemo(() => slotsNextWeek(free.slots, todayYmd).slice(0, 6), [free.slots, todayYmd]);
   const strip = reminderStripState(reminderHealth);
+  const pay = usePromptCounts(clients);
+  const notices = useMemo(() => attentionNotices(clients, tokens, events, new Date()), [clients, tokens, events]);
+  const parts = [
+    pay.unpaid > 0 && `${pay.unpaid} not paid`,
+    pay.failed > 0 && `${pay.failed} receipt not sent`,
+    drift.length > 0 && `${drift.length} calendar ${drift.length === 1 ? 'difference' : 'differences'}`,
+    notices.length > 0 && `${notices.length} to check`,
+  ].filter(Boolean) as string[];
 
   // A one-time peek so the swipe is discoverable (skipped with reduced motion).
   useEffect(() => {
@@ -110,13 +120,13 @@ export function PhoneToday({
         </div>
 
         <div className="ph-group">
-          <h2 className="ph-group-title">Free this week</h2>
+          <h2 className="ph-group-title">Free soon</h2>
           {free.loading ? (
             <p className="ph-hint">Checking your calendar…</p>
           ) : free.unavailable ? (
             <p className="ph-hint">Couldn&apos;t read Google Calendar, so free times aren&apos;t shown. Check it&apos;s connected.</p>
           ) : weekSlots.length === 0 ? (
-            <p className="ph-hint">Nothing free for the rest of this week.</p>
+            <p className="ph-hint">Nothing free in the next few days.</p>
           ) : (
             <div className="ph-chips">
               {weekSlots.map(f => (
@@ -130,8 +140,12 @@ export function PhoneToday({
           )}
         </div>
 
-        <NeedsDecision phone clients={clients} tokens={tokens} events={events} drift={drift}
-          onChanged={onReload} onOpenSession={id => onOpenSession(id, 'paid')} onNavigate={onNavigate} />
+        {parts.length > 0 && (
+          <button type="button" className="ph-nd-line" onClick={onReview} data-needs-decision>
+            <span>{parts.join(' · ')}</span>
+            <span className="ph-nd-go">Review <span aria-hidden>›</span></span>
+          </button>
+        )}
         <FollowedQuiet onChanged={onReload} />
       </div>
     </>

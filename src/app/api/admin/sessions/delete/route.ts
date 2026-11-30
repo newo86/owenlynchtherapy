@@ -79,6 +79,11 @@ export async function POST(req: NextRequest) {
   const cancel = { status: 'cancelled' as const };
   const isMissing = (e: { message?: string } | null) => Boolean(e && (e.message ?? '').includes('deleted_at'));
   let cancelled = 0;
+  // Google is only told when this delete really took a live session out of the
+  // diary (it was not already cancelled) or the update itself changed this row.
+  // An already-cancelled row's event was dealt with when it was cancelled.
+  const wasLive = sessionRow.status !== 'cancelled';
+  let changedThisRow = false;
 
   if (mistake) {
     // Every write below carries the paid guard, so the DATABASE refuses to touch
@@ -129,6 +134,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Could not delete that. Nothing was changed.' }, { status: 500, headers: noCache });
     }
     cancelled = rows?.length ?? 0;
+    changedThisRow = Boolean(rows?.some(r => r.id === session_id));
   } else {
     const { error } = await supabaseAdmin.from('sessions').update(cancel).eq('id', session_id!);
     if (error) {
@@ -141,7 +147,7 @@ export async function POST(req: NextRequest) {
   // Only now, with the database done, remove THIS occurrence from Google (a
   // series id is resolved to the occurrence first, never the whole series).
   let calendar: 'ok' | 'failed' | 'not_connected' = 'ok';
-  if (sessionRow?.gcal_event_id) {
+  if (sessionRow?.gcal_event_id && (wasLive || changedThisRow)) {
     const r = await removeSessionEvent({ gcal_event_id: sessionRow.gcal_event_id, session_date: sessionRow.session_date });
     if (!r.ok) calendar = r.reason === 'not_connected' ? 'not_connected' : 'failed';
   }

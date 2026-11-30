@@ -75,13 +75,13 @@ export function DesktopToday({
           </div>
 
           <div className="dt-group">
-            <h2 className="dt-h">Free this week</h2>
+            <h2 className="dt-h">Free soon</h2>
             {free.loading ? (
               <p className="dt-hint">Checking your calendar…</p>
             ) : free.unavailable ? (
               <p className="dt-hint">Couldn&apos;t read Google Calendar, so free times aren&apos;t shown. Check it&apos;s connected.</p>
             ) : weekSlots.length === 0 ? (
-              <p className="dt-hint">Nothing free for the rest of this week.</p>
+              <p className="dt-hint">Nothing free in the next few days.</p>
             ) : (
               <div className="dt-chips">
                 {weekSlots.map(f => (

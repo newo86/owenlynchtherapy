@@ -49,3 +49,14 @@ export function moneySummary(clients: ClientRow[], now: Date): MoneySummary {
     methods: paidByMethod(paidNow),
   };
 }
+
+/** One quiet line for the phone Money page: "This year: 2 late, 2 in time, 1 by you, 1 no-show". Zeros are left out. */
+export function cancelledYearLine(y: CancelStats): string {
+  const parts = [
+    y.late > 0 && `${y.late} late`,
+    y.free > 0 && `${y.free} in time`,
+    y.byYou > 0 && `${y.byYou} by you`,
+    y.noShow > 0 && `${y.noShow} ${y.noShow === 1 ? 'no-show' : 'no-shows'}`,
+  ].filter(Boolean) as string[];
+  return parts.length === 0 ? 'This year: no cancellations or no-shows.' : `This year: ${parts.join(', ')}`;
+}

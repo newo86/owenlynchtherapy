@@ -5,7 +5,7 @@
 // (/admin/intake?payprompt=<session>&choice=<choice>). The link carries no
 // secret: it only opens the matching confirmation here, once logged in.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { adminFetch } from './api';
 import {
   PaymentPromptsCard, type PaymentChoice, type PaymentPromptItem, type PendingChoice,
@@ -57,9 +57,14 @@ interface Props {
   onOpenSession?: (sessionId: string) => void;
   /** Desktop: show at most this many prompts. */
   limit?: number;
+  /** "Needs a decision": draw the prompts yourself (one-line rows) instead of the card. The
+   *  card then shows only a prompt opened by the email link, so that confirmation still works. */
+  render?: (prompts: PaymentPromptItem[]) => ReactNode;
+  /** Read the list again when this changes (the dashboard reloaded). */
+  refreshOn?: unknown;
 }
 
-export function PaymentPromptsPanel({ onChanged, compact = false, bare = false, onCount, onOpenSession, limit }: Props) {
+export function PaymentPromptsPanel({ onChanged, compact = false, bare = false, onCount, onOpenSession, limit, render, refreshOn }: Props) {
   const [prompts, setPrompts] = useState<PaymentPromptItem[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ kind: 'ok' | 'alert'; text: string } | null>(null);
@@ -76,7 +81,7 @@ export function PaymentPromptsPanel({ onChanged, compact = false, bare = false, 
     let alive = true;
     fetchPrompts().then(list => { if (alive && list) setPrompts(list); });
     return () => { alive = false; };
-  }, []);
+  }, [refreshOn]);
 
   // A link to a prompt that's already been dealt with: say so, don't act.
   const staleLink = Boolean(linked && prompts && !prompts.some(p => p.session_id === linked.sessionId));
@@ -127,7 +132,16 @@ export function PaymentPromptsPanel({ onChanged, compact = false, bare = false, 
       {shown && (
         <div className={`admin-banner is-${shown.kind}`} role="status">{shown.text}</div>
       )}
-      {prompts && prompts.length > 0 && (
+      {prompts && prompts.length > 0 && render && (
+        <>
+          {initial && (
+            <PaymentPromptsCard key={`link-${initial.sessionId}`} prompts={prompts} busy={busy} bare limit={0}
+              initialConfirm={initial} onChoose={(id, c) => void choose(id, c)} />
+          )}
+          {render(prompts)}
+        </>
+      )}
+      {prompts && prompts.length > 0 && !render && (
         // Keyed on the link so the confirmation opens once the list has loaded.
         <PaymentPromptsCard
           key={initial ? `link-${initial.sessionId}` : 'list'}
