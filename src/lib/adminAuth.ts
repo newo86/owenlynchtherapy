@@ -3,6 +3,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { sessionSigningKey } from './signingKeys';
 import { supabaseAdmin } from './supabase';
 import { verifyAdminPassword } from './adminPassword';
+import { isTokenBlocked, trackTokenFailure } from './rateLimit';
 
 /** Name of the admin session cookie. */
 export const ADMIN_COOKIE = 'ol_admin_session';
@@ -23,17 +24,35 @@ function secretsMatch(provided: string, expected: string): boolean {
   return timingSafeEqual(a, b);
 }
 
+/** Machine secrets (CRON_SECRET, SCHEDULE_READ_TOKEN) shorter than this are refused outright. */
+export const MIN_BEARER_SECRET_LENGTH = 32;
+
+function callerIp(req: NextRequest): string {
+  // x-real-ip is set by Vercel; the first x-forwarded-for entry is caller-controlled.
+  return req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+}
+
 /**
  * Returns true if the request carries `Authorization: Bearer <expected>`,
  * compared in constant time. Used for machine callers (the Vercel cron jobs)
  * that authenticate with a static secret rather than a browser session.
+ * A secret shorter than 32 characters is never accepted (a weak CRON_SECRET
+ * must not become a way in). A wrong bearer counts as a failed attempt for
+ * that IP, and an IP with too many is refused before the comparison
+ * (trackTokenFailure / isTokenBlocked, same as the other token routes). A
+ * request with no bearer header is not an attempt (browser sessions use the
+ * cookie path instead).
  */
 export function bearerMatches(req: NextRequest, expected: string | undefined): boolean {
-  if (!expected) return false;
+  if (!expected || expected.length < MIN_BEARER_SECRET_LENGTH) return false;
   const header = req.headers.get('authorization') ?? '';
   const provided = header.startsWith('Bearer ') ? header.slice(7) : '';
   if (!provided) return false;
-  return secretsMatch(provided, expected);
+  const ip = callerIp(req);
+  if (isTokenBlocked(ip)) return false;
+  if (secretsMatch(provided, expected)) return true;
+  trackTokenFailure(ip);
+  return false;
 }
 
 // ── Stateless signed session token ──────────────────────────────────────────

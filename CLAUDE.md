@@ -105,6 +105,7 @@ comes back poor, redo it one level up and log it under "Where the line is".
   `demoClock.ts`; single cards at `/admin-demo/parts`). Notes and stage
   ownership: docs/design/prototypes/IMPLEMENTATION.md
 - Dashboard password: `src/lib/adminPassword.ts` (scrypt hash in `admin_credentials`, else env `INTAKE_ADMIN_SECRET`; reset tokens), `adminPasswordEmail.ts`, `adminSecondFactor.ts`, routes `api/admin/password/{forgot,reset,change}`, page `(admin)/admin/reset`, `ResetPasswordForm.tsx`, `ChangePasswordRow.tsx` (Settings > Account); migration `admin_credentials.sql` (optional)
+- Security hardening (30 Nov 2026 audit): `adminLoginLock.ts` (account-wide wrong-password cap), sign-in / paused / backup notices in `adminPasswordEmail.ts`, `backupExport.ts` (blanks live tokens; `api/admin/backup` is POST + password), `BackupDialog.tsx`; checklist in docs/SECURITY.md "Audit checklist"
 - Edit / Delete a session: `SessionEditModal.tsx` (Sage Diary editor), `DeleteSessionConfirm.tsx` ("booked by mistake"), route `sessions/delete` sets `deleted_at` (migration `sessions_deleted_at.sql`, optional); `cancelKind()` ignores deleted sessions
 - `src/practice.config.ts` practice facts (overridden by Settings)
 - `vercel.json` crons · `supabase/migrations/` schema · tests are `*.test.ts` beside the code (vitest)

@@ -176,7 +176,10 @@ export async function POST(request: NextRequest) {
         paid_at: new Date().toISOString(),
         ...(paymentIntentId ? { stripe_payment_intent_id: paymentIntentId } : {}),
       })
-      .eq('id', session.id);
+      .eq('id', session.id)
+      // Never overwrite a session someone marked paid in the meantime (paid_at,
+      // how they paid): only a not-yet-paid row is updated.
+      .neq('payment_status', 'paid');
 
     if (updateErr) {
       console.error('[stripe-webhook] Supabase update failed for session', session.id, dbError(updateErr));

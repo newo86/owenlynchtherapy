@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
     adminUrl.searchParams.set('gcal', 'connected');
     return NextResponse.redirect(adminUrl);
   } catch (err) {
-    console.error('[google callback] exchange error:', err);
+    console.error('[google callback] exchange error:', err instanceof Error ? err.message : 'unknown');
     adminUrl.searchParams.set('gcal', 'error');
     adminUrl.searchParams.set('reason', 'exchange_failed');
     return NextResponse.redirect(adminUrl);

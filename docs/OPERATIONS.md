@@ -215,7 +215,7 @@ Owen can ask existing clients (for example after a move to a new room) to read a
 
 ## Dashboard password: change and "Forgot password?"
 
-Optional migration `supabase/migrations/admin_credentials.sql`. Until it is applied the dashboard password is the `INTAKE_ADMIN_SECRET` env var as always, and "Forgot password?" says it isn't set up yet. Once Owen changes the password (Settings, Account, Change password) or resets it, the password lives as a scrypt hash in `admin_credentials` (one row) and the env value stops working for sign-in (it is still needed on the server: it keys the session cookie). **Reset needs two-factor on**: "Forgot password?" and the reset page refuse while two-factor is off (turn it on in Settings, Account first), and only one link is out at a time (a new request is ignored until the 30 minutes pass). The password routes only work on the live site (`VERCEL_ENV=production`) or a local dev server, never on a preview. Changing or resetting the password first ends every session; if that can't be done nothing is changed. A two-factor code can be used once (`admin_mfa.last_step`). The reset link carries its token in the `#fragment`. **Break-glass:** delete the row in `admin_credentials` in Supabase and the env password works again; if an authenticator you don't recognise may have been enrolled, also delete the `admin_mfa` row (two-factor is then off until you set it up again). After the first password change, rotate `INTAKE_ADMIN_SECRET` in Vercel to a fresh random value and redeploy: it is no longer your sign-in password, and rotating it only signs every dashboard session out (it keys the session cookie). Unsubscribe links in reminder emails are not affected: they are signed with a key from the server-only secret (`optOutSigningKey`, `src/lib/signingKeys.ts`), not from `INTAKE_ADMIN_SECRET`. "Forgot password?" (sign-in screen) emails a 30-minute single-use link to the practice address only (`/admin/reset#t=...`), through `getResend()` so the email kill switch applies: with `EMAILS_ENABLED` off no link is sent. Reset always needs the 6-digit code (two-factor must be on); change needs it when two-factor is on. Both end every session (change keeps the current browser signed in), and send a "password was changed" notice. Code: `src/lib/adminPassword.ts`, `src/app/api/admin/password/*`, `ResetPasswordForm.tsx`, `ChangePasswordRow.tsx`.
+Optional migration `supabase/migrations/admin_credentials.sql`. Until it is applied the dashboard password is the `INTAKE_ADMIN_SECRET` env var as always, and "Forgot password?" says it isn't set up yet. Once Owen changes the password (Settings, Account, Change password) or resets it, the password lives as a scrypt hash in `admin_credentials` (one row) and the env value stops working for sign-in (it is still needed on the server: it keys the session cookie). **Reset needs two-factor on**: "Forgot password?" and the reset page refuse while two-factor is off (turn it on in Settings, Account first), and only one link is out at a time (a new request is ignored until the 30 minutes pass). The password routes only work on the live site (`VERCEL_ENV=production`) or a local dev server, never on a preview. Changing or resetting the password first ends every session; if that can't be done nothing is changed. A two-factor code can be used once (`admin_mfa.last_step`). The reset link carries its token in the `#fragment`. **Break-glass:** delete the row in `admin_credentials` in Supabase and the env password works again; if an authenticator you don't recognise may have been enrolled, also delete the `admin_mfa` row (two-factor is then off until you set it up again). After the first password change, rotate `INTAKE_ADMIN_SECRET` in Vercel to a fresh random value and redeploy: it is no longer your sign-in password, and rotating it only signs every dashboard session out (it keys the session cookie). New unsubscribe links in reminder emails are signed with a key from the server-only secret (`optOutSigningKey`, `src/lib/signingKeys.ts`), not from `INTAKE_ADMIN_SECRET`. But old links already in clients' inboxes were signed with `INTAKE_ADMIN_SECRET`, and are still accepted until the hard end date `LEGACY_OPTOUT_END` (31 Dec 2026, `src/lib/reminderOptOut.ts`); rotating `INTAKE_ADMIN_SECRET` before then makes those old links stop working (the client can still opt out via a newer email or by asking Owen). After that date the legacy signature is never accepted and the code can be deleted. "Forgot password?" (sign-in screen) emails a 30-minute single-use link to the practice address only (`/admin/reset#t=...`), through `getResend()` so the email kill switch applies: with `EMAILS_ENABLED` off no link is sent. Reset always needs the 6-digit code (two-factor must be on); change needs it when two-factor is on. Both end every session (change keeps the current browser signed in), and send a "password was changed" notice. Code: `src/lib/adminPassword.ts`, `src/app/api/admin/password/*`, `ResetPasswordForm.tsx`, `ChangePasswordRow.tsx`.
 
 ## Edit and Delete on a session
 
@@ -311,7 +311,7 @@ Everything Owen reads (the dashboard on desktop and phone, the "Did they pay?" d
 `INTAKE_ADMIN_SECRET` (admin login password only — never used as a signing
 key), optional `SESSION_SIGNING_KEY` (server-only secret for signing admin
 cookies/opt-out links; falls back to the Supabase service-role key — rotating
-either signs everyone out), `CRON_SECRET`, `SCHEDULE_READ_TOKEN` (bearer
+either signs everyone out), `CRON_SECRET` (32+ characters, or every cron refuses it: `openssl rand -base64 32`), `SCHEDULE_READ_TOKEN` (bearer
 token for the read-only `/api/admin/schedule-snapshot`; 32+ characters from `openssl rand -base64 32`; unset or shorter = route returns 503),
 `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`, Google OAuth creds, Supabase
 service-role key. (The `NEXT_PUBLIC_SANITY_*` vars and the Sanity integration
@@ -391,10 +391,34 @@ clones work with no database. Consumers migrate onto `getPractice()`
 incrementally; anything still reading `practice.config.ts` directly only
 changes via code.
 
-The Settings page also has **Download backup** — `/api/admin/backup` exports
+The Settings page also has **Download backup** — `POST /api/admin/backup` exports
 every business table (clients, sessions, payments, intake, waitlist…) as one
-JSON file for offline safekeeping. OAuth/MFA secret tables are deliberately
-excluded; a missing table is reported in the file, never fatal.
+JSON file for offline safekeeping. It asks for the dashboard password again
+(and the 6-digit code when two-factor is on) in a small dialog, and emails a
+"Practice backup downloaded" notice to the practice address every time. Live
+intake and questionnaire link tokens are blanked in the file. OAuth/MFA secret
+tables are deliberately excluded; a missing table is reported in the file,
+never fatal.
+
+## Lost or stolen phone
+
+1. **From another device** (laptop, a family member's phone): sign in, then
+   Settings, Account, **Sign out on all devices**. That ends every signed-in
+   session, including the lost phone's.
+2. **If you can't sign in anywhere:** in Supabase, set
+   `admin_session_state.valid_after` to now (this ends every session), or
+   rotate `INTAKE_ADMIN_SECRET` in Vercel and redeploy (it keys the session
+   cookie, so every session stops working).
+3. **Then change your password** (Settings, Account, Change password). If the
+   phone held your authenticator app, turn two-factor off with a recovery
+   route you control (delete the `admin_mfa` row in Supabase) and set it up
+   again on a new device straight away.
+4. **Lock or wipe the phone** with Find My (Apple) or Find Hub (Google).
+5. **Remember what else lives on the phone:** receipt and statement PDFs in
+   Files, Google Calendar (client names in event titles), and email. Change
+   the Google and email passwords too, and sign those out on all devices.
+6. Every sign-in emails the practice address ("New sign-in to your
+   dashboard"); check those for any you don't recognise.
 
 ## Known latent bugs (not yet fixed)
 

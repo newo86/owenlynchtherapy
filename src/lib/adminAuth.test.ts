@@ -86,3 +86,36 @@ describe('requireAdmin', () => {
     expect((await auth.requireAdmin(reqWith(auth.createSessionToken()!)))?.status).toBe(401);
   });
 });
+
+describe('bearerMatches (cron secrets)', () => {
+  const SECRET = 'c'.repeat(40);
+  const bearer = (value: string | null, ip = '203.0.113.7') => new NextRequest('https://example.test/api/admin/reminders/run', {
+    headers: { ...(value ? { authorization: `Bearer ${value}` } : {}), 'x-real-ip': ip },
+  });
+
+  it('accepts the right secret', async () => {
+    const auth = await freshAuth();
+    expect(auth.bearerMatches(bearer(SECRET), SECRET)).toBe(true);
+  });
+
+  it('refuses a secret shorter than 32 characters, even when it matches', async () => {
+    const auth = await freshAuth();
+    expect(auth.bearerMatches(bearer('short-secret'), 'short-secret')).toBe(false);
+    expect(auth.bearerMatches(bearer('x'.repeat(31)), 'x'.repeat(31))).toBe(false);
+    expect(auth.bearerMatches(bearer(SECRET), undefined)).toBe(false);
+  });
+
+  it('wrong bearers are counted per IP and the IP is then refused, even with the right secret', async () => {
+    const auth = await freshAuth();
+    for (let i = 0; i < 10; i++) expect(auth.bearerMatches(bearer('wrong-' + i, '198.51.100.9'), SECRET)).toBe(false);
+    expect(auth.bearerMatches(bearer(SECRET, '198.51.100.9'), SECRET)).toBe(false);
+    // another address is unaffected
+    expect(auth.bearerMatches(bearer(SECRET, '198.51.100.10'), SECRET)).toBe(true);
+  });
+
+  it('no bearer header is not counted as a failed attempt', async () => {
+    const auth = await freshAuth();
+    for (let i = 0; i < 20; i++) expect(auth.bearerMatches(bearer(null, '198.51.100.20'), SECRET)).toBe(false);
+    expect(auth.bearerMatches(bearer(SECRET, '198.51.100.20'), SECRET)).toBe(true);
+  });
+});
