@@ -85,6 +85,10 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // Short way into the dashboard (Owen, 30 Nov 2026): /admin → /admin/intake.
+      // Same host and an exact path, so it can't loop; temporary so it can change.
+      { source: '/admin', destination: '/admin/intake', permanent: false },
+
       // High-intent legacy Wix URLs (catch trailing-slash variants too).
       {
         source: '/f{/}?',
