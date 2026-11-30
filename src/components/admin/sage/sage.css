@@ -42,6 +42,11 @@
 }
 .admin-root .sd-band-action { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 
+/* Desktop: the band's button is pinned just left of the circle at every width
+   (circle: right 56px, 150px wide, then a 32px gap), never drifting toward the title. */
+@media (min-width: 1001px) {
+  .admin-root .sd-band-action { position: absolute; right: 238px; top: 96px; flex-wrap: nowrap; }
+}
 @media (max-width: 1000px) {
   .admin-root .sd-band-inner { padding-right: 200px; }
 }

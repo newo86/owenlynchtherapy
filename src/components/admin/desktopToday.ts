@@ -99,3 +99,11 @@ export function clinicDaysLabel(hours: OpeningHours[]): string {
   if (names.length === 1) return names[0];
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
+
+/** The second line of a free-time chip: how often it's free, from when ("Every 2 wks from 11 Dec"). */
+export function freeChipHow(slot: FreeSlot): string {
+  if (slot.cadence === 'once') return 'This week only';
+  const [y, m, d] = parts(slot.local.slice(0, 10));
+  const date = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return `${slot.cadence === 'weekly' ? 'Every week' : 'Every 2 wks'} from ${date}`;
+}

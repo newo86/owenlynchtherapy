@@ -13,8 +13,10 @@ import { FollowedQuiet } from './FollowedQuiet';
 import type { PanelOption } from './SessionPanel';
 import { DesktopSessionRow } from './DesktopSessionRow';
 import { useFreeTimes } from './useFreeTimes';
+import { suggestChange } from './suggestChange';
+import { SuggestedChange } from './SuggestedChange';
 import {
-  clinicDays, clinicDaysLabel, dublinYmd, shortDay, slotsNextWeek,
+  clinicDays, clinicDaysLabel, dublinYmd, freeChipHow, shortDay, slotsNextWeek,
 } from './desktopToday';
 import type { DriftItem } from '@/lib/calendarDrift';
 import type { CalendarEvent, ClientRow, SessionRow, TokenRow } from './types';
@@ -55,6 +57,7 @@ export function DesktopToday({
     () => clinicDays(free.hours, allSessions, free.slots, todayYmd, 5),
     [free.hours, allSessions, free.slots, todayYmd],
   );
+  const suggestion = useMemo(() => suggestChange(clients, free.hours, free.checkInput), [clients, free.hours, free.checkInput]);
   const refresh = useCallback(() => { onReload(); setReloadKey(k => k + 1); }, [onReload]);
 
   const open = onOpenPanel;
@@ -83,17 +86,20 @@ export function DesktopToday({
             ) : weekSlots.length === 0 ? (
               <p className="dt-hint">Nothing free for the rest of this week.</p>
             ) : (
-              <div className="dt-chips">
+              <div className="dt-chips dt-free-grid">
                 {weekSlots.map(f => (
-                  <button key={f.local} type="button" className="dt-chip"
-                    aria-label={`Book ${shortDay(f.local)}, ${f.local.slice(11, 16)}`}
+                  <button key={f.local} type="button" className="dt-chip dt-free"
+                    aria-label={`Book ${shortDay(f.local)}, ${f.local.slice(11, 16)}. ${freeChipHow(f)}`}
                     onClick={() => onSchedule(f.local)}>
-                    {shortDay(f.local)}, {f.local.slice(11, 16)}
+                    <b>{shortDay(f.local).split(' ')[0].replace(',', '')} {f.local.slice(11, 16)}</b>
+                    <span>{freeChipHow(f)}</span>
                   </button>
                 ))}
               </div>
             )}
           </div>
+
+          <SuggestedChange suggestion={suggestion} onOpenSession={id => open(id)} />
         </div>
 
         <div className="dt-stack">

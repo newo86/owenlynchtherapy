@@ -23,6 +23,12 @@
   --art-blue: #AFC3DE;
   --art-yellow: #FBB807;
   --art-cream: #FAF6EC;
+  --art-inner: #F2C4C6;      /* soft af Klint pink, the circle's light half */
+  --soft-btn: #F4CFD1;       /* soft pink, like the line: secondary buttons and chips */
+  --on-soft-btn: #1F2B24;
+  --client: #9E4767;         /* client names: the soft pink, deepened so it reads on light cards */
+  --yellow-soft: #FBE7A8;    /* secondary buttons */
+  --blue-soft: #DCE6F2;      /* the 10% blue: labels and selected states */
   --art-dot: #A8C8B5;
   --scrim: rgba(20, 32, 26, .34);
   --shadow: 0 1px 2px rgba(31, 43, 36, .06), 0 8px 24px rgba(31, 43, 36, .08);
@@ -34,7 +40,7 @@
     --rail: #16241C; --ground: #0D1310; --page: #121A16; --card: #1A2620; --header: #2F5A44; --on-header: #FFFFFF;
     --ink: #EAF1EC; --ink-soft: #A9BBB0; --pill: #26382E; --line: #24332B;
     --action: #F6CB52; --on-action: #1F2B24; --danger: #F2B8B5; --danger-soft: #3A2120;
-    --art-cream: #EDE7D8; --art-dot: #7FB096; --scrim: rgba(0,0,0,.5);
+    --art-cream: #EDE7D8; --art-inner: #D9A9AB; --soft-btn: #E7B9BC; --client: #F2C4C6; --yellow-soft: #4A3F1A; --blue-soft: #263447; --art-dot: #7FB096; --scrim: rgba(0,0,0,.5);
     --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
     color-scheme: dark;
   }
@@ -43,7 +49,7 @@
   --rail: #16241C; --ground: #0D1310; --page: #121A16; --card: #1A2620; --header: #2F5A44; --on-header: #FFFFFF;
   --ink: #EAF1EC; --ink-soft: #A9BBB0; --pill: #26382E; --line: #24332B;
   --action: #F6CB52; --on-action: #1F2B24; --danger: #F2B8B5; --danger-soft: #3A2120;
-  --art-cream: #EDE7D8; --art-dot: #7FB096; --scrim: rgba(0,0,0,.5);
+  --art-cream: #EDE7D8; --art-inner: #D9A9AB; --soft-btn: #E7B9BC; --client: #F2C4C6; --yellow-soft: #4A3F1A; --blue-soft: #263447; --art-dot: #7FB096; --scrim: rgba(0,0,0,.5);
   --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
   color-scheme: dark;
 }
@@ -93,13 +99,13 @@ button { font: inherit; color: inherit; }
 .row-actions { position: absolute; inset: 0 0 0 auto; display: flex; }
 .row-actions button {
   width: 76px; border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 4px; font-size: 12px; font-weight: 600; cursor: pointer; background: var(--pill); color: var(--ink);
+  gap: 4px; font-size: 12px; font-weight: 600; cursor: pointer; background: var(--soft-btn); color: var(--on-soft-btn); color: var(--ink);
 }
 .row-actions button svg { width: 20px; height: 20px; }
-.row-actions .is-paid { background: #CFE3D6; }
+.row-actions .is-paid { background: var(--action); color: var(--on-action); }
 .row-actions .is-delete { background: var(--danger-soft); color: var(--danger); }
-:root[data-theme="dark"] .row-actions .is-paid { background: #2C4A3A; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .row-actions .is-paid { background: #2C4A3A; } }
+
+
 
 .row {
   position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px;
@@ -112,7 +118,7 @@ button { font: inherit; color: inherit; }
 .row .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .row .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .meta { font-size: 14px; color: var(--ink-soft); }
-.tag { flex: none; font-size: 13px; padding: 3px 9px; border-radius: 999px; background: var(--pill); white-space: nowrap; }
+.tag { flex: none; font-size: 13px; padding: 3px 9px; border-radius: 999px; background: var(--blue-soft); white-space: nowrap; }
 .tag.paid { background: #CFE3D6; }
 :root[data-theme="dark"] .tag.paid { background: #2C4A3A; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tag.paid { background: #2C4A3A; } }
@@ -121,10 +127,10 @@ button { font: inherit; color: inherit; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
-  border: 1.5px solid transparent; background: var(--card); border-radius: 999px; padding: 9px 14px;
+  border: 1.5px solid transparent; background: var(--soft-btn); color: var(--on-soft-btn); border-radius: 999px; padding: 9px 14px;
   font-size: 15px; font-weight: 600; cursor: pointer; min-height: 44px; font-variant-numeric: tabular-nums;
 }
-.chip[aria-pressed="true"] { background: var(--pill); border-color: var(--ink); }
+.chip[aria-pressed="true"] { background: var(--blue-soft); border-color: var(--ink); }
 
 /* The one yellow action, above the tab bar */
 .main-action {
@@ -160,7 +166,7 @@ button { font: inherit; color: inherit; }
 .day .n { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; font-size: 15px; font-variant-numeric: tabular-nums; }
 .day.out .n { color: var(--ink-soft); opacity: .5; }
 .day.today .n { box-shadow: inset 0 0 0 1.5px var(--ink); }
-.day[aria-pressed="true"] .n { background: var(--pill); font-weight: 700; }
+.day[aria-pressed="true"] .n { background: var(--blue-soft); font-weight: 700; }
 .dots { display: flex; gap: 2px; height: 5px; }
 .dots i { width: 5px; height: 5px; border-radius: 50%; }
 
@@ -183,7 +189,7 @@ button { font: inherit; color: inherit; }
 
 .opt { background: var(--card); border-radius: 18px; overflow: hidden; }
 .opt-head { width: 100%; border: 0; background: transparent; display: flex; align-items: center; gap: 14px; padding: 16px; min-height: 64px; cursor: pointer; text-align: left; }
-.opt-head .ic { width: 40px; height: 40px; border-radius: 12px; background: var(--pill); display: grid; place-items: center; flex: none; }
+.opt-head .ic { width: 40px; height: 40px; border-radius: 12px; background: var(--blue-soft); display: grid; place-items: center; flex: none; }
 .opt-head .ic svg { width: 20px; height: 20px; }
 .opt-head .txt { flex: 1; display: flex; flex-direction: column; }
 .opt-head .txt b { font-size: 17px; }
@@ -197,7 +203,7 @@ button { font: inherit; color: inherit; }
 .opt-panel .label { font-size: 14px; color: var(--ink-soft); margin: 0; }
 .seg { display: flex; background: var(--page); border-radius: 12px; padding: 3px; }
 .seg button { flex: 1; min-height: 44px; border: 0; border-radius: 10px; background: transparent; cursor: pointer; font-size: 15px; }
-.seg button[aria-pressed="true"] { background: var(--pill); font-weight: 700; }
+.seg button[aria-pressed="true"] { background: var(--blue-soft); font-weight: 700; }
 .check { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 16px; cursor: pointer; }
 .check input { width: 22px; height: 22px; accent-color: var(--header); }
 .do { min-height: 52px; border: 0; border-radius: 16px; background: var(--action); color: var(--on-action); font-size: 17px; font-weight: 700; cursor: pointer; }
@@ -215,7 +221,7 @@ button { font: inherit; color: inherit; }
 .back svg { width: 20px; height: 20px; }
 .nav-row { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 14px; padding: 14px 16px; min-height: 64px; }
 .nav-row + .nav-row { border-top: 1px solid var(--line); }
-.nav-row .ic { width: 40px; height: 40px; border-radius: 12px; background: var(--pill); display: grid; place-items: center; flex: none; }
+.nav-row .ic { width: 40px; height: 40px; border-radius: 12px; background: var(--blue-soft); display: grid; place-items: center; flex: none; }
 .nav-row .ic svg { width: 20px; height: 20px; }
 .nav-row .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .nav-row .txt b { font-size: 17px; }
@@ -228,7 +234,7 @@ button { font: inherit; color: inherit; }
 .section-title { margin: 6px 2px 0; font-size: 15px; font-weight: 700; }
 .pad { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .btns { display: flex; gap: 8px; flex-wrap: wrap; }
-.small-btn { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--pill); color: var(--ink); font-weight: 600; cursor: pointer; }
+.small-btn { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--soft-btn); color: var(--on-soft-btn); color: var(--ink); font-weight: 600; cursor: pointer; }
 .small-btn.yellow { background: var(--action); color: var(--on-action); }
 .bar { height: 8px; border-radius: 4px; background: var(--pill); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--header); border-radius: 4px; }
@@ -257,6 +263,8 @@ button { font: inherit; color: inherit; }
 .sheet.open { transform: none; visibility: visible; }
 .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); align-self: center; }
 .sheet h2 { margin: 0; font-size: 20px; }
+.sheet .seg button[aria-pressed="true"] { background: var(--blue-soft); }
+#b-new { gap: 10px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .select { min-height: 48px; border: 0; border-radius: 12px; padding: 0 12px; background: var(--page); color: var(--ink); font: inherit; font-size: 16px; }
 
@@ -271,6 +279,28 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
 }
+
+/* Client names in the pink family */
+.row .name, .srow .name, [data-client] b, [data-cl] b, .money-row .grow > b, .lrow .grow > b:not(.plain), .list-row b { color: var(--client); }
+[hidden] { display: none !important; }
+
+/* Free slots say how often they are free; suggested change card; soft pink buttons */
+#free-chips { display: grid; grid-template-columns: 1fr 1fr; }
+.free-chip { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0; border-radius: 16px; padding: 8px 14px; line-height: 1.25; }
+.free-chip { background: #FBE7A8; color: #1F2B24; min-height: 0; padding: 7px 12px; border-radius: 12px; text-align: left; }
+.free-chip b { font-size: 14px !important; }
+.free-chip span { font-size: 12px !important; white-space: nowrap; }
+#free-chips { gap: 8px; }
+.free-chip b { font-size: 15px; }
+.free-chip span { font-size: 13px; font-weight: 500; }
+.sugg { background: var(--card); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: inset 4px 0 0 var(--art-inner); }
+.sugg b { font-size: 17px; }
+.sugg p { margin: 0; }
+.cname { color: var(--client); font-weight: 600; }
+.soft-btn { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--soft-btn); color: var(--on-soft-btn); font-weight: 600; cursor: pointer; }
+.soft-btn:hover { background: var(--action); color: var(--on-action); }
+.quiet-btn { min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: var(--ink-soft); cursor: pointer; font: inherit; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
 </style>
 
 <div class="phone" id="app">
@@ -285,15 +315,16 @@ button { font: inherit; color: inherit; }
         <p class="hint">Swipe a client left for options, or tap them.</p>
       </div>
       <div class="group">
-        <h2 class="group-title">Free this week</h2>
+        <h2 class="group-title">Free times</h2>
         <div class="chips" id="free-chips"></div>
       </div>
+      <div class="group" id="sugg"></div>
     </div>
   </section>
 
   <!-- CALENDAR -->
   <section class="screen" id="s-calendar" aria-label="Calendar" hidden>
-    <div class="head" data-art data-title="Calendar" data-sub="December 2026"></div>
+    <div class="head" data-art data-title="Calendar" data-sub="Dec 2026"></div>
     <div class="content">
       <div class="group">
         <div class="month-head">
@@ -323,7 +354,7 @@ button { font: inherit; color: inherit; }
     <div class="content" id="more-list"></div>
   </section>
 
-  <button class="main-action" id="main-action" type="button">Book next session</button>
+  <button class="main-action" id="main-action" type="button">Book session</button>
 
   <nav class="tabs" aria-label="Main">
     <button class="tab" type="button" data-tab="today" aria-current="page">
@@ -364,8 +395,13 @@ button { font: inherit; color: inherit; }
   <div class="sheet-scrim" id="sheet-scrim"></div>
   <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" aria-hidden="true">
     <div class="grab" aria-hidden="true"></div>
-    <h2 id="sheet-title">Book next session</h2>
-    <label class="field"><span class="hint">Client</span><select class="select" id="b-client"></select></label>
+    <h2 id="sheet-title">Book session</h2>
+    <div class="seg" id="b-who" aria-label="Who is it for"></div>
+    <label class="field" id="b-existing"><span class="hint">Client</span><select class="select" id="b-client"></select></label>
+    <div class="field" id="b-new" hidden>
+      <label class="field"><span class="hint">Name</span><input class="select" id="b-name" type="text" autocomplete="off" placeholder="First and last name"></label>
+      <label class="field"><span class="hint">Email (for the welcome email and forms)</span><input class="select" id="b-email" type="email" autocomplete="off" placeholder="name@example.com"></label>
+    </div>
     <div class="field"><span class="hint">How</span><div class="seg" id="b-how"></div></div>
     <div class="field"><span class="hint">Repeats</span><div class="seg" id="b-rep"></div></div>
     <div class="field"><span class="hint">Time</span><div class="chips" id="b-time"></div></div>
@@ -380,10 +416,10 @@ button { font: inherit; color: inherit; }
   // ── Example data (fictional clients) ───────────────────
   const CLIENTS = [
     { id: 'a', name: 'Aoife Example', dot: 'var(--art-blue)', how: 'In person', rep: 'Every 2 wks', fee: 80 },
-    { id: 'b', name: 'Seán Sample', dot: 'var(--art-yellow)', how: 'In person', rep: 'Every 2 wks', fee: 60 },
-    { id: 'c', name: 'Niamh Placeholder', dot: 'var(--art-dot)', how: 'Online', rep: 'Weekly', fee: 80 },
-    { id: 'd', name: 'Darragh Invented', dot: 'var(--art-blue)', how: 'In person', rep: 'Every 2 wks', fee: 60 },
-    { id: 'e', name: 'Ciara Testcase', dot: 'var(--art-yellow)', how: 'Online', rep: 'Weekly', fee: 80 },
+    { id: 'b', name: 'Seán Example', dot: 'var(--art-yellow)', how: 'In person', rep: 'Every 2 wks', fee: 60 },
+    { id: 'c', name: 'Niamh Invented', dot: 'var(--art-dot)', how: 'Online', rep: 'Weekly', fee: 80 },
+    { id: 'd', name: 'Darragh Demo', dot: 'var(--art-blue)', how: 'In person', rep: 'Every 2 wks', fee: 60 },
+    { id: 'e', name: 'Ciara Sample', dot: 'var(--art-yellow)', how: 'Online', rep: 'Weekly', fee: 80 },
     { id: 'f', name: 'Fionn Fictional', dot: 'var(--art-dot)', how: 'In person', rep: 'Weekly', fee: 80 },
   ];
   const byId = id => CLIENTS.find(c => c.id === id);
@@ -391,12 +427,14 @@ button { font: inherit; color: inherit; }
   let uid = 0;
   const S = (cid, date, time, extra = {}) => ({ id: 's' + (++uid), cid, date, time, paid: false, formsSent: false, ...extra });
   let sessions = [
-    S('a', TODAY, '15:00'), S('b', TODAY, '16:00', { paid: true }), S('c', TODAY, '18:00'),
-    S('d', '2026-12-08', '16:00'), S('e', '2026-12-08', '17:00'), S('f', '2026-12-08', '19:00'),
-    S('b', '2026-12-11', '15:00'), S('a', '2026-12-11', '16:00'), S('c', '2026-12-11', '18:00'),
+    S('d', '2026-12-01', '16:00', {}), S('e', '2026-12-01', '17:00', {}), S('f', '2026-12-01', '19:00'),
+    S('a', TODAY, '15:00'), S('c', TODAY, '18:00'),
+    S('e', '2026-12-08', '17:00'), S('f', '2026-12-08', '19:00'),
+    S('b', '2026-12-11', '16:00'), S('c', '2026-12-11', '18:00'),
     S('d', '2026-12-15', '16:00'), S('e', '2026-12-15', '17:00'), S('f', '2026-12-15', '19:00'),
-    S('a', '2026-12-18', '15:00'), S('b', '2026-12-18', '16:00'), S('c', '2026-12-18', '18:00'),
+    S('a', '2026-12-18', '15:00'), S('c', '2026-12-18', '18:00'),
     S('e', '2026-12-22', '17:00'), S('f', '2026-12-22', '19:00'),
+    S('b', '2026-12-25', '16:00'), S('c', '2026-12-25', '18:00'),
   ];
   // Recent paid and unpaid sessions (November) for Money and client pages.
   sessions.push(
@@ -416,14 +454,15 @@ button { font: inherit; color: inherit; }
     { id: 'ending', name: 'Ending feedback', what: 'For the last session' },
   ];
   const WAITLIST = [
-    { name: 'Róisín Notreal', when: 'Joined 3 Nov', wants: 'Online, evenings' },
-    { name: 'Conor Madeup', when: 'Joined 19 Nov', wants: 'In person, Fridays' },
+    { name: 'Róisín Placeholder', when: 'Joined 3 Nov', wants: 'Online, evenings' },
+    { name: 'Conor Pretend', when: 'Joined 19 Nov', wants: 'In person, Fridays' },
   ];
-  const FREE = [['2026-12-04', '17:00'], ['2026-12-08', '18:00'], ['2026-12-11', '17:00']];
+  let FREE = [];
 
   // ── Helpers ────────────────────────────────────────────
   const $ = s => document.querySelector(s);
   const dateOf = iso => new Date(iso + 'T12:00:00');
+  const headDay = iso => dateOf(iso).toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'short' }).replace(',', '');
   const longDay = iso => dateOf(iso).toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' });
   const shortDay = iso => dateOf(iso).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short' });
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -442,17 +481,17 @@ button { font: inherit; color: inherit; }
   // Header art: sage band, soft wave edge, one fine line, the split circle.
   const ART = `<svg viewBox="0 0 330 198" preserveAspectRatio="none" aria-hidden="true">
     <path d="M0 0H330V160C270 190 210 152 150 168C95 182 45 180 0 166Z" fill="var(--header)"/>
-    <path d="M-10 66C60 36 110 92 180 60S290 24 340 48" fill="none" stroke="var(--art-cream)" stroke-width="1.4" stroke-opacity=".7"/>
+    <path d="M-10 164C50 170 118 170 158 148S206 80 244 88S302 116 345 64" fill="none" stroke="var(--art-inner)" stroke-width="2" stroke-linecap="round"/>
   </svg>
   <svg viewBox="0 0 132 132" style="left:auto;right:14px;top:30px;width:132px;height:132px" aria-hidden="true">
     <g transform="translate(66 66)">
       <circle r="62" fill="var(--art-blue)"/><path d="M0-62A62 62 0 0 1 0 62Z" fill="var(--art-yellow)"/>
-      <circle r="36" fill="var(--art-cream)"/><path d="M0-36A36 36 0 0 1 0 36Z" fill="var(--ink)"/>
+      <circle r="36" fill="var(--art-inner)"/><path d="M0-36A36 36 0 0 1 0 36Z" fill="var(--ink)"/>
       <circle r="11" fill="var(--art-dot)"/>
     </g>
   </svg>`;
   document.querySelectorAll('[data-art]').forEach(h => {
-    h.innerHTML = ART + `<h1>${esc(h.dataset.title || 'Today')}</h1><div class="sub">${esc(h.dataset.sub || longDay(TODAY))}</div>`;
+    h.innerHTML = ART + `<h1>${esc(h.dataset.title || 'Today')}</h1><div class="sub">${esc(h.dataset.sub || headDay(TODAY))}</div>`;
   });
 
   // ── Rows with swipe-left actions ───────────────────────
@@ -537,11 +576,84 @@ button { font: inherit; color: inherit; }
   document.addEventListener('pointerdown', e => { if (openRow && !openRow.contains(e.target)) closeOpenRow(); });
 
   // ── Today ──────────────────────────────────────────────
+  // ── Free slots and suggested changes ───────────────────
+  // Clinic hours (from Settings): Tue 4–8pm, Fri 3–7pm, 50-minute sessions on the hour.
+  const HOURS = { 2: ['16:00', '17:00', '18:00', '19:00'], 5: ['15:00', '16:00', '17:00', '18:00'] };
+  const MONDAYS = ['2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21'];   // the next four weeks
+  const DOW_NAME = { 2: 'Tue', 5: 'Fri' };
+  const isoPlus = (iso, n) => { const x = new Date(iso + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+  const dateFor = (monday, dow) => isoPlus(monday, dow - 1);
+  const busy = (date, time) => sessions.some(s => s.date === date && s.time === time);
+
+  /** Each free clinic hour and how often it is free: every week, every 2 weeks, or once. */
+  function freeSlots() {
+    const out = [];
+    for (const [dow, hours] of Object.entries(HOURS)) for (const time of hours) {
+      const dates = MONDAYS.map(m => dateFor(m, +dow));
+      const free = dates.map(d => !busy(d, time));
+      const next = dates.find((d, i) => free[i] && d >= TODAY);
+      if (!next) continue;
+      let cadence = 'This week only';
+      if (free.every(Boolean)) cadence = 'Every week';
+      else if (free[0] === free[2] && free[1] === free[3] && free[0] !== free[1]) cadence = 'Every 2 weeks';
+      out.push({ date: next, time, dow: +dow, cadence, label: `${DOW_NAME[dow]} ${time}` });
+    }
+    const rank = { 'Every week': 0, 'Every 2 weeks': 1, 'This week only': 2 };
+    return out.sort((a, b) => rank[a.cadence] - rank[b.cadence] || a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+  }
+
+  /**
+   * A change that frees a whole hour every week: two fortnightly clients on the
+   * same day, at different hours, on opposite weeks. Moving one into the
+   * other's hour leaves their old hour empty every week.
+   */
+  function suggestion() {
+    const fortnightly = CLIENTS.filter(c => c.rep === 'Every 2 wks').map(c => c.id);
+    for (const [dow, hours] of Object.entries(HOURS)) {
+      const weeksAt = (cid, time) => MONDAYS.map((m, i) => busy(dateFor(m, +dow), time) && sessions.some(s => s.cid === cid && s.date === dateFor(m, +dow) && s.time === time) ? i : -1).filter(i => i >= 0);
+      for (const keepT of hours) for (const moveT of hours) {
+        if (keepT === moveT) continue;
+        for (const keep of fortnightly) for (const move of fortnightly) {
+          if (keep === move) continue;
+          const kw = weeksAt(keep, keepT), mw = weeksAt(move, moveT);
+          if (kw.length !== 2 || mw.length !== 2 || kw.some(i => mw.includes(i))) continue;
+          // the hour being emptied must have nobody else in it
+          const others = MONDAYS.some((m, i) => !mw.includes(i) && busy(dateFor(m, +dow), moveT));
+          if (others) continue;
+          return { keep, move, from: moveT, to: keepT, dow: +dow };
+        }
+      }
+    }
+    return null;
+  }
+  function applySuggestion(sg) {
+    sessions.forEach(s => { if (s.cid === sg.move && s.time === sg.from && s.date >= TODAY && dateOf(s.date).getDay() === sg.dow) s.time = sg.to; });
+  }
+  function suggestionHTML(sg) {
+    const m = byId(sg.move), k = byId(sg.keep), day = DOW_NAME[sg.dow];
+    return `<div class="sugg"><b>Free up ${day} ${sg.from} every week</b>
+      <p>Move <span class="cname">${esc(m.name)}</span> from ${sg.from} to ${sg.to} on ${day === 'Tue' ? 'Tuesdays' : 'Fridays'}. They come every 2 weeks on the weeks <span class="cname">${esc(k.name.split(' ')[0])}</span> isn&rsquo;t there, so they never meet.</p>
+      <p class="hint" style="margin:0">Ask ${esc(m.name.split(' ')[0])} first. Nothing changes or is sent until you tap Apply.</p>
+      <div class="btns"><button type="button" class="soft-btn" data-sugg-apply>Apply change</button><button type="button" class="quiet-btn" data-sugg-skip>Not now</button></div></div>`;
+  }
+  let suggestionSkipped = false;
+  const dateOfShort = iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-IE', { day: 'numeric', month: 'short' });
+  function freeChipsHTML(list) {
+    return list.map(f => `<button type="button" class="chip free-chip" data-d="${f.date}" data-t="${f.time}"><b>${f.label}</b><span>${f.cadence === 'Every 2 weeks' ? 'Every 2 wks' : f.cadence}${f.cadence === 'This week only' ? '' : ` from ${dateOfShort(f.date)}`}</span></button>`).join('');
+  }
+
   function renderToday() {
     const list = sessions.filter(s => s.date === TODAY).sort((a, b) => a.time.localeCompare(b.time));
     $('#today-list').innerHTML = list.length ? list.map(s => rowHTML(s, false)).join('') : '<p class="empty">No clients today.</p>';
     wireRows($('#today-list'));
-    $('#free-chips').innerHTML = FREE.map(([d, t]) => `<button type="button" class="chip" data-d="${d}" data-t="${t}">${shortDay(d).split(' ')[0]} ${t}</button>`).join('');
+    const slots = freeSlots(); FREE = slots.map(f => [f.date, f.time]);
+    $('#free-chips').innerHTML = freeChipsHTML(slots.slice(0, 5));
+    const sg = suggestionSkipped ? null : suggestion();
+    $('#sugg').innerHTML = sg ? suggestionHTML(sg) : '';
+    if (sg) {
+      $('#sugg [data-sugg-apply]').addEventListener('click', () => { const before = snapshot(); applySuggestion(sg); refresh(); toast(`Moved ${byId(sg.move).name.split(' ')[0]} to ${sg.to}. ${DOW_NAME[sg.dow]} ${sg.from} is free every week`, () => { sessions = before; }); });
+      $('#sugg [data-sugg-skip]').addEventListener('click', () => { suggestionSkipped = true; renderToday(); });
+    }
     $('#free-chips').querySelectorAll('.chip').forEach(ch => ch.addEventListener('click', () => openSheet(null, ch.dataset.d, ch.dataset.t)));
   }
 
@@ -592,7 +704,7 @@ button { font: inherit; color: inherit; }
   renderMore();
 
   // ── Tabs ───────────────────────────────────────────────
-  const MAIN = { today: 'Book next session', calendar: 'Book a session', clients: 'Add a client', more: null };
+  const MAIN = { today: 'Book session', calendar: 'Book session', clients: 'Add a client', more: null };
   function show(tab) {
     closeOpenRow(); closePage();
     document.querySelectorAll('.screen').forEach(s => { s.hidden = s.id !== 's-' + tab; });
@@ -606,7 +718,7 @@ button { font: inherit; color: inherit; }
   }
   let current = 'today';
   document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => show(t.dataset.tab)));
-  $('#main-action').addEventListener('click', () => { if (current !== 'clients') openSheet(); else toast('Adding a client is not part of this prototype.'); });
+  $('#main-action').addEventListener('click', () => { openSheet(); if (current === 'clients') { segHTML($('#b-who'), ['Existing client', 'New client'], 'New client', v => setWho(v)); setWho('New client'); } });
 
   // ── Toast with undo ────────────────────────────────────
   let undoFn = null, tTimer = null;
@@ -841,21 +953,38 @@ button { font: inherit; color: inherit; }
 
   // ── Book sheet ─────────────────────────────────────────
   const HOW = ['In person', 'Online'], REP = ['Once', 'Weekly', 'Every 2 wks'];
-  let bHow = 'In person', bRep = 'Every 2 wks', bSlot = FREE[0];
+  let bHow = 'In person', bRep = 'Every 2 wks', bSlot = null;
   function segHTML(el, opts, val, set) {
     el.innerHTML = opts.map(o => `<button type="button" aria-pressed="${o === val}">${o}</button>`).join('');
     el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { set(b.textContent); el.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); updateGo(); }));
   }
+  let bWho = 'Existing client';
+  function setWho(v) {
+    bWho = v;
+    $('#b-existing').hidden = v !== 'Existing client';
+    $('#b-new').hidden = v === 'Existing client';
+    if (v === 'New client') { bHow = 'In person'; bRep = 'Weekly'; segHTML($('#b-how'), HOW, bHow, x => { bHow = x; }); segHTML($('#b-rep'), REP, bRep, x => { bRep = x; }); setTimeout(() => $('#b-name').focus(), 30); }
+    updateGo();
+  }
   function updateGo() {
     const n = bRep === 'Once' ? 1 : bRep === 'Weekly' ? 12 : 6;
-    $('#b-go').textContent = n === 1 ? `Book ${shortDay(bSlot[0])}, ${bSlot[1]}` : `Book ${n} sessions from ${shortDay(bSlot[0])}`;
+    const what = n === 1 ? `${shortDay(bSlot[0])}, ${bSlot[1]}` : `${n} sessions from ${shortDay(bSlot[0])}`;
+    if (bWho === 'New client') {
+      const ok = $('#b-name').value.trim().length > 1;
+      $('#b-go').disabled = !ok;
+      $('#b-go').textContent = ok ? 'Book and send welcome email' : 'Add their name to book';
+    } else { $('#b-go').disabled = false; $('#b-go').textContent = `Book ${what}`; }
   }
+  $('#b-name').addEventListener('input', updateGo);
   function openSheet(cid, d, t) {
     $('#b-client').innerHTML = CLIENTS.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
     const pre = cid || sessions.filter(s => s.date === TODAY).sort((a, b) => b.time.localeCompare(a.time)).find(s => s.time <= '18:00')?.cid || 'a';
     $('#b-client').value = pre;
     const c = byId(pre); bHow = c.how; bRep = c.rep;
     bSlot = d ? [d, t] : FREE[0];
+    $('#b-name').value = ''; $('#b-email').value = '';
+    segHTML($('#b-who'), ['Existing client', 'New client'], 'Existing client', v => setWho(v));
+    bWho = 'Existing client'; $('#b-existing').hidden = false; $('#b-new').hidden = true;
     segHTML($('#b-how'), HOW, bHow, v => { bHow = v; });
     segHTML($('#b-rep'), REP, bRep, v => { bRep = v; });
     $('#b-time').innerHTML = FREE.map(([dd, tt]) => `<button type="button" class="chip" data-d="${dd}" data-t="${tt}" aria-pressed="${dd === bSlot[0] && tt === bSlot[1]}">${shortDay(dd)}, ${tt}</button>`).join('');
@@ -868,11 +997,21 @@ button { font: inherit; color: inherit; }
   $('#sheet-scrim').addEventListener('click', closeSheet);
   $('#b-client').addEventListener('change', e => { const c = byId(e.target.value); bHow = c.how; bRep = c.rep; segHTML($('#b-how'), HOW, bHow, v => { bHow = v; }); segHTML($('#b-rep'), REP, bRep, v => { bRep = v; }); updateGo(); });
   $('#b-go').addEventListener('click', () => {
-    const before = snapshot(); const cid = $('#b-client').value; const c = byId(cid);
+    const before = snapshot(); const beforeClients = CLIENTS.length;
+    let cid = $('#b-client').value;
+    if (bWho === 'New client') {
+      const name = $('#b-name').value.trim(); if (name.length < 2) return;
+      cid = 'n' + Date.now();
+      CLIENTS.push({ id: cid, name, dot: 'var(--art-blue)', how: bHow, rep: bRep === 'Once' ? 'Once' : bRep, fee: 80 });
+    }
+    const c = byId(cid);
     const step = bRep === 'Once' ? 0 : bRep === 'Weekly' ? 7 : 14; const n = step ? (step === 7 ? 12 : 6) : 1;
     for (let i = 0; i < n; i++) { const d = dateOf(bSlot[0]); d.setDate(d.getDate() + step * i); const iso = d.toISOString().slice(0, 10); sessions.push(S(cid, iso, bSlot[1])); }
     closeSheet(); refresh();
-    toast(`Booked: ${c.name.split(' ')[0]}, ${bRep === 'Once' ? 'once' : bRep.toLowerCase().replace('wks', 'weeks')} from ${shortDay(bSlot[0])}`, () => { sessions = before; });
+    const isNew = bWho === 'New client';
+    toast(isNew ? `Booked ${c.name.split(' ')[0]}. Welcome email and forms sent${$('#b-email').value ? ' to ' + $('#b-email').value : ''}`
+                : `Booked: ${c.name.split(' ')[0]}, ${bRep === 'Once' ? 'once' : bRep.toLowerCase().replace('wks', 'weeks')} from ${shortDay(bSlot[0])}`,
+      () => { sessions = before; CLIENTS.length = beforeClients; });
   });
 
   document.addEventListener('keydown', e => {

@@ -86,6 +86,7 @@
   --sd-action-active: #E8B21F; /* ink on it: 7.6:1 */
   --sd-on-action:   #1F2B24;   /* text on yellow is always dark (9.5:1) */
   --sd-action-soft: color-mix(in srgb, var(--sd-action) 20%, var(--sd-card)); /* hover on light rows */
+  --sd-free:        #FBE7A8;   /* light yellow: free-time chips (ink on it 12:1) */
   --sd-danger:      #B3261E;
   --sd-danger-soft: #F8E3E1;
   --sd-art-blue:    #AFC3DE;   /* split circle: powder blue */
@@ -2722,3 +2723,18 @@ details.admin-qa-block summary { cursor: pointer; font-size: 14px; color: var(--
   .sf-actions > button { width: 100%; }
   .sf-confirm-text, .sf-msg { font-size: 16px; }
 }
+
+/* ── Suggested change (Today, phone + desktop; SuggestedChange.tsx) ───── */
+.admin-root .sc-card {
+  background: var(--sd-card); border-radius: var(--sd-radius-card); padding: 16px 18px;
+  box-shadow: inset 4px 0 0 var(--sd-art-blue); display: flex; flex-direction: column; gap: 8px;
+}
+.admin-root .sc-title { margin: 0; font-size: 17px; font-weight: 700; color: var(--sd-ink); }
+.admin-root .sc-body { margin: 0; font-size: 16px; line-height: 1.5; color: var(--sd-ink); }
+.admin-root .sc-name { font-weight: 600; }
+.admin-root .sc-hint { margin: 0; font-size: 14px; color: var(--sd-ink-soft); }
+.admin-root .sc-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 4px; }
+.admin-root .sc-btn { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--sd-pill); color: var(--sd-ink); font: inherit; font-weight: 600; cursor: pointer; }
+.admin-root .sc-btn:hover { background: var(--sd-action); color: var(--sd-on-action); }
+.admin-root .sc-quiet { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--sd-ink-soft); font: inherit; cursor: pointer; text-decoration: underline; }
+.admin-root .sc-btn:focus-visible, .admin-root .sc-quiet:focus-visible { outline: 2px solid var(--sd-ink); outline-offset: 2px; }
