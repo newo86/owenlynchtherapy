@@ -9,12 +9,13 @@
 //  - Values and Therapy preferences questionnaires: Send goes to the existing
 //    "Send a questionnaire" panel below (link or email, test mode, send to all,
 //    each with its confirm); there is no blank PDF of these.
-// Below: that panel and the questionnaire results (also shown on each client's
+// Between: "Sign the agreement again" (AgreementCard). Below: that panel and the questionnaire results (also shown on each client's
 // page), and the intake forms received / waiting.
 
 import { useState } from 'react';
 import { downloadAdminPdf } from './api';
 import { Analytics } from './Analytics';
+import { AgreementCard } from './AgreementCard';
 import { DesktopPage } from './DesktopPage';
 import { FormsTable } from './FormsTable';
 import type { ClientRow, SubmissionRow, TokenRow, FormsTab } from './types';
@@ -83,6 +84,8 @@ export function FormsBody({ clients, submissions, tokens, formsTab, onNewClient 
           </div>
         ))}
       </div>
+
+      <AgreementCard clients={clients} />
 
       <Analytics clients={clients} embedded sendPreset={preset} />
 

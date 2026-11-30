@@ -95,6 +95,7 @@ comes back poor, redo it one level up and log it under "Where the line is".
   is the Revolut/Cash/Card choice; `src/lib/paidVia.ts` stores it, migration
   `payments_paid_via.sql`, optional). "No receipt needed": `receiptNotNeeded.ts` (the one "needs receipt" rule), route `sessions/receipt-not-needed`, `ClearReceipts.tsx`, migration `sessions_receipt_not_needed.sql` (optional). Cancelled/missed: `src/lib/cancellations.ts` (the one "owes a fee" rule), route `sessions/outcome`, `OutcomeChooser.tsx`, `CancelledMissed.tsx`, `ClientCancellations.tsx`, migration `sessions_cancellations.sql` (optional). Dashboard times are 24-hour; client
   emails keep 12-hour (docs/OPERATIONS.md, "Times are 24-hour")
+- "Sign the agreement again" (consents only, emailed after Owen confirms): `src/lib/agreementRequests.ts` (token hash/expiry/7-day rule), `agreementCopy.ts` + `agreementEmail.ts`, routes `api/admin/agreements` (+ `/send`) and public `api/agreement/sign` + `/document`, page `(marketing)/agreement/[token]`, `AgreementCard.tsx` (Forms), `ClientAgreement.tsx` (client pages), `AgreementConfirm.tsx`, migration `agreement_requests.sql` (optional)
 - Sage Diary look (Nov 2026): tokens `--sd-*` in `admin.css` + `sageDiary` in
   `theme.ts`; shared pieces in `src/components/admin/sage/` (SageHeaderBand,
   SageButton, SageNavItem, SageOptionTile, SplitCircle, `sage.css`); Inter via

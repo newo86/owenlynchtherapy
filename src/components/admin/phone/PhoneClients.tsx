@@ -7,6 +7,7 @@
 
 import { owesFee } from '@/lib/cancellations';
 import { ClientCancellations } from '../ClientCancellations';
+import { ClientAgreement } from '../ClientAgreement';
 import { useMemo, useState } from 'react';
 import { dedupeSessions, displayFee } from '../api';
 import { ClientQuestionnaireResults } from '../Analytics';
@@ -107,6 +108,8 @@ export function PhoneClientPage({ client, onOpenSession, onBook, onSendForms, on
       </div>
 
       <ClientCancellations key={`cx-${client.id}`} client={client} onChanged={onChanged} phone />
+
+      <ClientAgreement key={`ag-${client.id}`} client={client} phone />
 
       <h3 className="ph-section-title">Questionnaire results</h3>
       <ClientQuestionnaireResults key={client.id} client={client} />

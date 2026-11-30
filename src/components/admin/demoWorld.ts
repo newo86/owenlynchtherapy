@@ -247,6 +247,11 @@ export function demoRoute(world: DemoWorld, method: string, rawUrl: string, body
       try { const ids = JSON.parse(String(body ?? '{}')).session_ids; if (Array.isArray(ids)) n = ids.length; } catch { /* one */ }
       return ok({ ok: true, demo: true, success: true, changed: n });
     }
+    if (path === '/api/admin/agreements/send') {
+      let ids: unknown[] = [];
+      try { const v = JSON.parse(String(body ?? '{}')).client_ids; if (Array.isArray(v)) ids = v; } catch { /* none */ }
+      return ok({ ok: true, demo: true, sent: ids.length, failed: 0, skipped: [], unrecorded: 0 });
+    }
     if (path.startsWith('/api/admin/calendar/followed')) return ok();
     return ok();
   }
@@ -271,6 +276,7 @@ export function demoRoute(world: DemoWorld, method: string, rawUrl: string, body
       const events = world.events.filter(e => { const t = new Date(e.start).getTime(); return t >= from && t < to; });
       return ok({ connected: true, events, changed: 0, drift: weekOffset === 0 ? world.drift : [] });
     }
+    case '/api/admin/agreements': return ok({ available: true, statuses: demoAgreementStatuses(world) });
     case '/api/admin/calendar/followed': return ok({ items: demoFollowed });
     case '/api/admin/payment-prompts': return ok({ prompts: world.prompts });
     case '/api/admin/settings': return ok({ settings: world.settings, saved: true, updated_at: null });
@@ -289,6 +295,16 @@ export function demoRoute(world: DemoWorld, method: string, rawUrl: string, body
     default:
       return { status: 404, body: { error: `Demo has no fixture for ${path}` } };
   }
+}
+
+/** Made-up agreement statuses: the first demo client signed, the second was sent one, the rest were never asked. */
+function demoAgreementStatuses(world: DemoWorld) {
+  const day = 86_400_000;
+  const [a, b] = world.clients;
+  return [
+    a && { client_id: a.id, state: 'signed', sent_at: new Date(world.nowMs - 5 * day).toISOString(), signed_at: new Date(world.nowMs - 4 * day).toISOString() },
+    b && { client_id: b.id, state: 'sent', sent_at: new Date(world.nowMs - 3 * day).toISOString(), signed_at: null },
+  ].filter(Boolean);
 }
 
 /** Made-up questionnaire results for the first demo client (two C–NIP–2 completions and one values worksheet). */
