@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { incomeCounts, owesFee, cancelKind, cancelStats, feeState, owedLabel } from './cancellations';
+import { incomeCounts, owesFee, cancelKind, cancelStats, feeState, owedLabel, freePassYear, freePassUsedIn, outcomePatch, receiptKind, isFreeCancellation, promptableStatus, KIND_LABEL, OUTCOME_CHOICES } from './cancellations';
 
 const NOW = new Date('2026-12-02T12:00:00Z');
 const s = (o: Record<string, unknown> = {}) => ({ status: 'attended', payment_status: 'unpaid', session_date: '2026-11-20T16:00:00Z', ...o });
@@ -55,5 +55,61 @@ describe('income', () => {
     expect(incomeCounts(s({ status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'client' }), 'paid')).toBe(false);
     expect(incomeCounts(s({ status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'client' }), 'attended')).toBe(true);
     expect(incomeCounts({ ...late, payment_status: 'refunded' }, 'paid')).toBe(false);
+  });
+});
+
+describe('yearly free pass', () => {
+  const pass = s({ status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'client', free_pass_used: true });
+  it('the choices: free pass sits between late and by_you, with the agreed labels', () => {
+    expect(OUTCOME_CHOICES.map(c => c.id)).toEqual(['early', 'late', 'late_free_pass', 'by_you', 'no_show', 'waive']);
+    expect(OUTCOME_CHOICES[1].label).toBe('They cancelled within 48 hours (charge the fee)');
+    expect(OUTCOME_CHOICES[2].label).toBe('They cancelled within 48 hours (use their free pass)');
+  });
+  it('year is the Dublin calendar year', () => {
+    expect(freePassYear('2026-06-15T10:00:00Z')).toBe(2026);
+    expect(freePassYear('2026-12-31T23:30:00Z')).toBe(2026); // 23:30 in Dublin (GMT)
+    expect(freePassYear('2026-12-31T23:30:00-05:00')).toBe(2027); // already 2027 in Dublin
+    expect(freePassYear('2026-06-30T23:30:00Z')).toBe(2026);
+  });
+  it('finds the session that used the pass that year, ignoring the one being changed', () => {
+    const list = [
+      { id: 'a', session_date: '2025-12-19T16:00:00Z', status: 'cancelled', free_pass_used: true },
+      { id: 'b', session_date: '2026-11-13T16:00:00Z', status: 'cancelled', free_pass_used: true },
+      { id: 'c', session_date: '2026-11-20T16:00:00Z', status: 'attended', free_pass_used: false },
+    ];
+    expect(freePassUsedIn(list, 2026)?.id).toBe('b');
+    expect(freePassUsedIn(list, 2025)?.id).toBe('a');
+    expect(freePassUsedIn(list, 2026, 'b')).toBeNull();
+    expect(freePassUsedIn(list, 2027)).toBeNull();
+  });
+  it('a free-pass session is not owed, not income, has no receipt, no prompt', () => {
+    expect(cancelKind(pass)).toBe('free_pass');
+    expect(KIND_LABEL.free_pass).toBe('Late cancellation (free pass)');
+    expect(owesFee(pass, NOW)).toBe(false);
+    expect(owedLabel(pass)).toBeNull();
+    expect(feeState(pass)).toBe('waived');
+    expect(incomeCounts(pass, 'attended')).toBe(false);
+    expect(incomeCounts(pass, 'paid')).toBe(false);
+    expect(receiptKind(pass)).toBeNull();
+    expect(isFreeCancellation(pass)).toBe(true);
+    expect(promptableStatus(pass)).toBe(false);
+  });
+  it('a late cancellation without the pass still owes', () => {
+    const late = { ...pass, free_pass_used: false };
+    expect(cancelKind(late)).toBe('late');
+    expect(owesFee(late, NOW)).toBe(true);
+    expect(receiptKind(late)).toBe('late_cancellation');
+  });
+  it('patch: free pass sets the flag and no fee; every other outcome gives it back', () => {
+    const now = new Date('2026-12-02T12:00:00Z');
+    expect(outcomePatch('cancelled', { cancelled_by: 'client', notice: 'late', free_pass: true }, now))
+      .toMatchObject({ status: 'cancelled', cancelled_by: 'client', cancellation_notice: 'late', free_pass_used: true, fee_waived_at: now.toISOString() });
+    expect(outcomePatch('cancelled', { cancelled_by: 'client', notice: 'late' }, now)).toMatchObject({ free_pass_used: false, fee_waived_at: null });
+    expect(outcomePatch('cancelled', { cancelled_by: 'client', notice: 'early' }, now).free_pass_used).toBe(false);
+    expect(outcomePatch('cancelled', { cancelled_by: 'therapist' }, now).free_pass_used).toBe(false);
+    expect(outcomePatch('no_show', {}, now).free_pass_used).toBe(false);
+    // the pass never covers a cancellation by Owen or early notice, even if asked
+    expect(outcomePatch('cancelled', { cancelled_by: 'therapist', free_pass: true }, now).free_pass_used).toBe(false);
+    expect(outcomePatch('cancelled', { cancelled_by: 'client', notice: 'early', free_pass: true }, now).free_pass_used).toBe(false);
   });
 });

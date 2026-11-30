@@ -59,7 +59,7 @@ export function CancelledMissed({ m, onChanged, phone = false }: { m: MoneySumma
             )}
             {openId === s.id && (
               <div className="oc-wrap">
-                <OutcomeChooser session={s} who={c.full_name.split(' ')[0]} onCancel={() => setOpenId(null)}
+                <OutcomeChooser session={s} clientSessions={c.sessions} who={c.full_name.split(' ')[0]} onCancel={() => setOpenId(null)}
                   onDone={d => { setOpenId(null); setNote(d); onChanged(); }} />
               </div>
             )}

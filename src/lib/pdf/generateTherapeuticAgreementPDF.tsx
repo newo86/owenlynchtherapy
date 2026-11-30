@@ -80,6 +80,10 @@ export async function generateTherapeuticAgreementPDF(): Promise<Buffer> {
       <P>Cancellation policy:</P>
       <Bullet>More than 48 hours&rsquo; notice: no charge</Bullet>
       <Bullet>Within 48 hours of the session: the full session fee is charged</Bullet>
+      <Bullet>
+        Once in each calendar year, I will not charge for one cancellation made
+        within 48 hours. This does not apply to a session missed without notice.
+      </Bullet>
       <View style={{ height: 6 }} />
       <P>
         This charge exists because late cancellations leave time that cannot

@@ -36,9 +36,12 @@ urgent.
   receipt. Optional: the app treats a missing column as null.
 - **Cancelled and missed sessions** — `sessions.cancelled_at` (timestamptz),
   `cancelled_by` (`client | therapist`), `cancellation_notice` (`early | late`,
-  CHECK constrained) and `fee_waived_at` (timestamptz), all nullable, added by
+  CHECK constrained) `fee_waived_at` (timestamptz), all nullable, and `free_pass_used`
+  (boolean, not null, default false; the yearly free pass for one late
+  cancellation), added by
   `sessions_cancellations.sql`. Early notice (more than 48h) or cancelled by
-  Owen = no charge; late or a no-show = fee due. Optional: missing columns read
+  Owen = no charge; late or a no-show = fee due, unless Owen uses the client's
+  free pass (once per Dublin calendar year, late cancellations only). Optional: missing columns read
   as null, and sessions cancelled the old way show "Not recorded".
 - **Fail-safe cron bookkeeping** — `reminder_runs` logs every run;
   `session_reminders` is claimed *before* sending (the flood-proof design).

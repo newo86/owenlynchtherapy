@@ -347,7 +347,7 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
           {canRecordMissed && (
             <PhoneOpt icon={<IconMove />} title={kind === 'not_recorded' ? 'Add cancellation details' : 'Cancelled or missed'}
               sub="Cancelled, didn’t come, or not charging" open={openOpt === 'missed'} onToggle={() => toggle('missed')} headRef={reg('missed')}>
-              <OutcomeChooser session={session} who={first} hideHeading onCancel={() => setOpenOpt(null)}
+              <OutcomeChooser session={session} clientSessions={client.sessions} who={first} hideHeading onCancel={() => setOpenOpt(null)}
                 onDone={d => {
                   onChanged();
                   onToast(d.text, d.undo ? async () => { await d.undo!(); onChanged(); } : undefined);

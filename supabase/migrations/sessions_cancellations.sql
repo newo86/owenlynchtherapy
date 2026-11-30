@@ -4,6 +4,10 @@
 --   cancelled_by          'client' or 'therapist'
 --   cancellation_notice   'early' (more than 48h, no charge) or 'late' (fee due)
 --   fee_waived_at         Owen chose not to charge for this session
+--   free_pass_used        true when this late cancellation used the client's
+--                         free pass for the calendar year (once a year, Owen's
+--                         choice each time; never for a no-show). Not null,
+--                         default false.
 -- All nullable. Sessions cancelled before this (or by the old Cancel button or
 -- by following Google) have no values and show as "Not recorded".
 --
@@ -16,3 +20,10 @@ alter table public.sessions add column if not exists cancelled_by text
 alter table public.sessions add column if not exists cancellation_notice text
   check (cancellation_notice in ('early', 'late'));
 alter table public.sessions add column if not exists fee_waived_at timestamptz;
+alter table public.sessions add column if not exists free_pass_used boolean not null default false;
+
+-- At most one free pass per client per calendar year (Europe/Dublin), enforced
+-- by the database so two saves at once cannot both win.
+create unique index if not exists sessions_free_pass_once_a_year
+  on public.sessions (client_id, (extract(year from (session_date at time zone 'Europe/Dublin'))))
+  where free_pass_used;

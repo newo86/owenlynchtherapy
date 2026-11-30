@@ -15,11 +15,12 @@ interface ReceiptFields {
   receipt_not_needed_at?: string | null;
   cancellation_notice?: string | null;
   cancelled_by?: string | null;
+  free_pass_used?: boolean | null;
 }
 
 export function needsReceipt(s: ReceiptFields): boolean {
   // Paid late cancellations and no-shows still count (the receipt says what they are); free cancellations never do.
-  const freeCancellation = s.status === 'cancelled' && receiptKind({ status: s.status, cancellation_notice: s.cancellation_notice, cancelled_by: s.cancelled_by }) === null;
+  const freeCancellation = s.status === 'cancelled' && receiptKind({ status: s.status, cancellation_notice: s.cancellation_notice, cancelled_by: s.cancelled_by, free_pass_used: s.free_pass_used }) === null;
   return s.payment_status === 'paid' && !freeCancellation
     && !s.receipt_sent_at && !s.receipt_not_needed_at;
 }
@@ -37,7 +38,7 @@ export function clearOlderConfirm(count: number, now: Date, days = CLEAR_OLDER_D
 }
 
 /** Database error meaning one of the optional new columns (receipt_not_needed_at, or the cancellation ones) is not there yet. */
-const NEW_COLUMNS = ['receipt_not_needed_at', 'cancelled_at', 'cancelled_by', 'cancellation_notice', 'fee_waived_at'];
+const NEW_COLUMNS = ['receipt_not_needed_at', 'cancelled_at', 'cancelled_by', 'cancellation_notice', 'fee_waived_at', 'free_pass_used'];
 export function isMissingColumn(err: { code?: string; message?: string } | null | undefined): boolean {
   if (!err) return false;
   const msg = (err.message ?? '').toLowerCase();

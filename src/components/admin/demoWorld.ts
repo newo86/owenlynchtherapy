@@ -48,6 +48,8 @@ function missedDemo(nowMs: number): Record<string, Partial<SessionRow>> {
   return {
     'demo-c1:-3': { status: 'cancelled', cancelled_at: iso(nowMs, 24), cancelled_by: 'client', cancellation_notice: 'early', fee_waived_at: iso(nowMs, 24) },
     'demo-c2:-2': { status: 'cancelled', cancelled_at: iso(nowMs, 15), cancelled_by: 'client', cancellation_notice: 'late' },
+    // Jamie Demo: this year's free pass used on a late cancellation (no charge).
+    'demo-c7:-3': { status: 'cancelled', cancelled_at: iso(nowMs, 15), cancelled_by: 'client', cancellation_notice: 'late', fee_waived_at: iso(nowMs, 15), free_pass_used: true },
     'demo-c4:-3': { status: 'no_show' },
     'demo-c5:-2': { status: 'cancelled' },
     'demo-c6:-4': { status: 'cancelled', cancelled_at: iso(nowMs, 30), cancelled_by: 'therapist', fee_waived_at: iso(nowMs, 30) },

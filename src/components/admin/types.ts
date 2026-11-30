@@ -24,6 +24,8 @@ export interface SessionRow {
   cancelled_by?: 'client' | 'therapist' | string | null;
   cancellation_notice?: 'early' | 'late' | string | null;
   fee_waived_at?: string | null;
+  /** This late cancellation used the client's free pass for the year. */
+  free_pass_used?: boolean | null;
   notes: string | null;
   gcal_event_id?: string | null;
   /** Reminder log rows for this session (nested from session_reminders). */

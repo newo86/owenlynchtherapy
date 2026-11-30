@@ -132,7 +132,7 @@ export function SessionRowActions({ session: s, client: c, onNote, onChanged, on
       case 'missed':
         return { ...base,
           view: api => (
-            <OutcomeChooser session={s} who={first} hideHeading
+            <OutcomeChooser session={s} clientSessions={c.sessions} who={first} hideHeading
               onCancel={api.back}
               onDone={d => { api.close(); onNote(d); onChanged(); }} />
           ) };

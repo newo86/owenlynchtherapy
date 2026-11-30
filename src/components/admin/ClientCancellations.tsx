@@ -5,7 +5,7 @@
 // "Add details". Nothing here emails anyone.
 
 import { useMemo, useState } from 'react';
-import { KIND_LABEL, cancelKind, feeState } from '@/lib/cancellations';
+import { KIND_LABEL, cancelKind, feeState, freePassUsedIn, freePassYear } from '@/lib/cancellations';
 import { dedupeSessions } from './api';
 import { clockTime, dublinYmd, shortDay } from './desktopToday';
 import { OutcomeChooser, OutcomeNote, type OutcomeDone } from './OutcomeChooser';
@@ -20,11 +20,22 @@ export function clientCancellations(client: ClientRow, now: Date) {
     .sort((a, b) => new Date(b.session_date).getTime() - new Date(a.session_date).getTime());
 }
 
+/** "Free pass 2026: available" or "used on Fri 13 Nov (late cancellation)". Owen's choice each time; never automatic. */
+export function freePassLine(client: ClientRow, now: Date): string {
+  const year = freePassYear(now.toISOString());
+  const used = freePassUsedIn(dedupeSessions(client.sessions), year);
+  return used
+    ? `Free pass ${year}: used on ${shortDay(dublinYmd(used.session_date))} (late cancellation)`
+    : `Free pass ${year}: available`;
+}
+
 export function ClientCancellations({ client, onChanged, phone = false }: { client: ClientRow; onChanged: () => void; phone?: boolean }) {
   const list = useMemo(() => clientCancellations(client, new Date()), [client]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [note, setNote] = useState<OutcomeDone | null>(null);
-  if (list.length === 0 && !note) return null;
+  const pass = useMemo(() => freePassLine(client, new Date()), [client]);
+  const passLine = <p className={phone ? 'ph-soft' : 'dt-soft'} data-free-pass>{pass}</p>;
+  if (list.length === 0 && !note) return <div className={phone ? undefined : 'dt-group'} data-client-cancellations>{passLine}</div>;
   const late = list.filter(s => cancelKind(s) === 'late').length;
   const missed = list.filter(s => cancelKind(s) === 'no_show').length;
   const card = phone ? 'ph-card' : 'dt-card';
@@ -34,6 +45,7 @@ export function ClientCancellations({ client, onChanged, phone = false }: { clie
       <h3 className={phone ? 'ph-section-title' : 'dt-h'}>
         Cancellations <small>last 6 months{late + missed > 0 ? ` · ${late} late, ${missed} no-show${missed === 1 ? '' : 's'}` : ''}</small>
       </h3>
+      {passLine}
       {note && <OutcomeNote note={note} onDismiss={() => { setNote(null); onChanged(); }} />}
       <div className={card}>
         {list.map(s => {
@@ -50,7 +62,7 @@ export function ClientCancellations({ client, onChanged, phone = false }: { clie
               )}
               {openId === s.id && (
                 <div className="oc-wrap">
-                  <OutcomeChooser session={s} who={client.full_name.split(' ')[0]} onCancel={() => setOpenId(null)}
+                  <OutcomeChooser session={s} clientSessions={client.sessions} who={client.full_name.split(' ')[0]} onCancel={() => setOpenId(null)}
                     onDone={d => { setOpenId(null); setNote(d); onChanged(); }} />
                 </div>
               )}

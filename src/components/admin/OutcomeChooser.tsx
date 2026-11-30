@@ -6,7 +6,7 @@
 // no charge; within 48 hours or a no-show = the fee is due. Nothing is emailed.
 
 import { useId, useState } from 'react';
-import { OUTCOME_CHOICES, OUTCOME_DONE, outcomeSummary, type OutcomeChoiceId } from '@/lib/cancellations';
+import { OUTCOME_CHOICES, OUTCOME_DONE, freePassUsedIn, freePassYear, outcomeSummary, type OutcomeChoiceId } from '@/lib/cancellations';
 import { recordOutcome } from './outcomeActions';
 import type { SessionRow } from './types';
 
@@ -18,8 +18,10 @@ export interface OutcomeDone {
   error?: boolean;
 }
 
-export function OutcomeChooser({ session, who, onDone, onCancel, main = false, hideHeading = false }: {
+export function OutcomeChooser({ session, clientSessions, who, onDone, onCancel, main = false, hideHeading = false }: {
   session: SessionRow;
+  /** The client's sessions, to show whether this year's free pass is still there. The server checks it either way. */
+  clientSessions?: SessionRow[];
   /** First name for the confirmation, e.g. "Aoife". */
   who: string;
   onDone: (d: OutcomeDone) => void;
@@ -33,6 +35,10 @@ export function OutcomeChooser({ session, who, onDone, onCancel, main = false, h
   const [pick, setPick] = useState<OutcomeChoiceId | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const year = freePassYear(session.session_date);
+  const passUsed = clientSessions ? freePassUsedIn(clientSessions, year, session.id) : null;
+  const passUsedOn = passUsed
+    ? new Date(passUsed.session_date).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', timeZone: 'Europe/Dublin' }) : null;
   const choice = OUTCOME_CHOICES.find(c => c.id === pick) ?? null;
 
   async function save() {
@@ -52,12 +58,15 @@ export function OutcomeChooser({ session, who, onDone, onCancel, main = false, h
   return (
     <fieldset className="oc" disabled={busy}>
       <legend className={`oc-legend${hideHeading ? ' sr-only' : ''}`}>Cancelled or missed</legend>
-      {OUTCOME_CHOICES.map(c => (
-        <label key={c.id} className={`oc-opt${pick === c.id ? ' is-on' : ''}`}>
-          <input type="radio" name={name} value={c.id} checked={pick === c.id} onChange={() => { setPick(c.id); setErr(null); }} />
-          <span>{c.label}</span>
-        </label>
-      ))}
+      {OUTCOME_CHOICES.map(c => {
+        const off = c.id === 'late_free_pass' && passUsedOn !== null;
+        return (
+          <label key={c.id} className={`oc-opt${pick === c.id ? ' is-on' : ''}${off ? ' is-off' : ''}`}>
+            <input type="radio" name={name} value={c.id} checked={pick === c.id} disabled={off} onChange={() => { setPick(c.id); setErr(null); }} />
+            <span>{c.label}{off && <small className="oc-note"> Free pass for {year} used on {passUsedOn}</small>}</span>
+          </label>
+        );
+      })}
       {choice && <p className="oc-sum" role="status">{outcomeSummary(choice.id, Boolean(session.gcal_event_id))}</p>}
       {err && <p className="oc-err" role="alert">{err}</p>}
       <div className="oc-btns">
