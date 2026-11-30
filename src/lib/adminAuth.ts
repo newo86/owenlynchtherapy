@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { sessionSigningKey } from './signingKeys';
 import { supabaseAdmin } from './supabase';
+import { verifyAdminPassword } from './adminPassword';
 
 /** Name of the admin session cookie. */
 export const ADMIN_COOKIE = 'ol_admin_session';
@@ -42,17 +43,18 @@ export function bearerMatches(req: NextRequest, expected: string | undefined): b
 // derived from a server-only secret plus the password (see signingKeys.ts), so
 // knowing the password alone can't forge a cookie and skip two-factor. Each
 // request re-verifies the HMAC (constant time) and the expiry. No server-side
-// session store is needed, and rotating the password invalidates all sessions.
+// session store is needed. Sessions are ended by the "valid after" stamp below
+// (sign out, password change or reset); rotating the INTAKE_ADMIN_SECRET env
+// var also invalidates them, because it is mixed into the key.
 
 function sign(data: string, key: string): string {
   return createHmac('sha256', key).update(data).digest('base64url');
 }
 
-/** Validates a plaintext admin secret (used only at login), in constant time. */
-export function adminSecretValid(provided: string): boolean {
-  const expected = process.env.INTAKE_ADMIN_SECRET;
-  if (!expected || !provided) return false;
-  return secretsMatch(provided, expected);
+/** Validates a plaintext admin password (login, change password), in constant time.
+ *  Uses the stored scrypt hash once one exists (adminPassword.ts), else the env secret. */
+export async function adminSecretValid(provided: string): Promise<boolean> {
+  return verifyAdminPassword(provided);
 }
 
 /** Mints a fresh signed session token, or null if the secret isn't configured. */

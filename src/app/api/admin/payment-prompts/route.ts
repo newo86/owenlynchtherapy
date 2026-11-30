@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/adminAuth';
+import { promptableStatus, receiptKind } from '@/lib/cancellations';
+import { fetchPromptSessions } from '@/lib/promptSessions';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { closeOutSession } from '@/lib/closeOutSession';
 import {
@@ -29,14 +31,9 @@ export async function GET(req: NextRequest) {
 
   const now = new Date();
   const since = new Date(now.getTime() - PROMPT_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  const { data: sessions, error } = await supabaseAdmin
-    .from('sessions')
-    .select('id, session_date, status, payment_status, fee, client_id, receipt_sent_at, clients(full_name, email)')
-    .in('status', ['scheduled', 'attended'])
-    .eq('payment_status', 'unpaid')
-    .gte('session_date', since)
-    .lte('session_date', now.toISOString())
-    .order('session_date', { ascending: true });
+  const { data: sessions, error } = await fetchPromptSessions(
+    'id, session_date, status, payment_status, fee, client_id, receipt_sent_at, clients(full_name, email)',
+    since, now.toISOString());
   if (error) {
     console.error('[payment-prompts] sessions query failed:', dbError(error));
     return NextResponse.json({ error: 'Failed to fetch sessions' }, { status: 500 });
@@ -55,6 +52,7 @@ export async function GET(req: NextRequest) {
   // (They are no longer unpaid, so the query above can't see them.)
   type FailedRow = {
     id: string; session_date: string; fee: number | null; receipt_sent_at: string | null;
+    status?: string; cancellation_notice?: string | null; cancelled_by?: string | null;
     clients: { full_name: string; email: string | null } | null;
   };
   let failedReceipts: FailedRow[] = [];
@@ -65,7 +63,7 @@ export async function GET(req: NextRequest) {
     if (failedIds.length > 0) {
       const { data: fs } = await supabaseAdmin
         .from('sessions')
-        .select('id, session_date, fee, receipt_sent_at, clients(full_name, email)')
+        .select('id, session_date, fee, receipt_sent_at, status, cancellation_notice, cancelled_by, clients(full_name, email)')
         .in('id', failedIds)
         .eq('payment_status', 'paid')
         .is('receipt_sent_at', null);
@@ -85,6 +83,7 @@ export async function GET(req: NextRequest) {
       receipt_sent_at: s.receipt_sent_at ?? null,
       snoozed: Boolean(until && new Date(until).getTime() > now.getTime()),
       receipt_failed: false,
+      missed_kind: receiptKind(s as unknown as { status: string }) ?? null,
     };
   });
   for (const f of failedReceipts) {
@@ -98,6 +97,7 @@ export async function GET(req: NextRequest) {
       receipt_sent_at: null,
       snoozed: false,
       receipt_failed: true,
+      missed_kind: receiptKind({ status: f.status ?? 'attended', cancellation_notice: f.cancellation_notice, cancelled_by: f.cancelled_by }),
     });
   }
   out.sort((a, b) => new Date(a.session_date).getTime() - new Date(b.session_date).getTime());
@@ -125,7 +125,7 @@ export async function POST(req: NextRequest) {
   // Re-read the session: never act on what the dashboard last showed.
   const { data: session, error: fetchErr } = await supabaseAdmin
     .from('sessions')
-    .select('id, status, payment_status')
+    .select('*')
     .eq('id', sessionId)
     .single();
   if (fetchErr || !session) {
@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
     await resolve('already_paid');
     return NextResponse.json({ ok: true, alreadyPaid: true, outcome: 'already_paid' }, { headers: noCache });
   }
-  if (session.payment_status !== 'unpaid' || (session.status !== 'scheduled' && session.status !== 'attended')) {
+  if (session.payment_status !== 'unpaid' || !promptableStatus(session)) {
     return NextResponse.json(
       { error: `This session is ${session.status === 'scheduled' || session.status === 'attended' ? session.payment_status : session.status}, so there's nothing to record.` },
       { status: 409 },

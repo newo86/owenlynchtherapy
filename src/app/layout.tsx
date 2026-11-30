@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Poppins, Montserrat } from 'next/font/google';
 import PrivateAnalytics from '@/components/ui/PrivateAnalytics';
+import CookieConsent from '@/components/ui/CookieConsent';
 import './globals.css';
 import ScrollToTop from '@/components/ui/ScrollToTop';
 import { PRACTICE, SITE_URL, DEFAULT_OG_IMAGE } from '@/practice.config';
@@ -78,20 +79,11 @@ export default function RootLayout({
   const gtm = PRACTICE.gtmId;
   return (
     <html lang="en" className={`${poppins.variable} ${montserrat.variable}`}>
-      <head>
-        {gtm && (
-          // Never load Tag Manager on the dashboard, the intake form, the
-          // client questionnaires (/values, /preferences) or the unsubscribe
-          // page: their URLs carry live tokens / client ids and the pages hold
-          // clinical data, none of which should reach Google. Keep this list in
-          // step with src/components/ui/PrivateAnalytics.tsx.
-          <script dangerouslySetInnerHTML={{ __html: `(function(w,d,s,l,i){if(/^\\/(admin|intake|unsubscribe|values|preferences|waitlist)(\\/|$)/.test(w.location.pathname))return;w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${gtm}');` }} />
-        )}
-      </head>
       <body className="min-h-screen flex flex-col antialiased bg-cream text-gray-900">
-        {gtm && (
-          <noscript dangerouslySetInnerHTML={{ __html: `<iframe src="https://www.googletagmanager.com/ns.html?id=${gtm}" height="0" width="0" style="display:none;visibility:hidden"></iframe>` }} />
-        )}
+        {/* First in the DOM so keyboard and screen-reader users meet it first; it
+            displays at the bottom. Google Tag Manager loads only after the visitor
+            accepts (see CookieConsent), never on private pages. */}
+        {gtm && <CookieConsent gtm={gtm} />}
         {children}
         <ScrollToTop />
         <PrivateAnalytics />

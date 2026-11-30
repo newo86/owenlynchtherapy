@@ -5,59 +5,48 @@
 // payment), and "How people paid". Methods come from the sessions themselves:
 // Stripe when a card payment is recorded, Cash for low-cost clients, anything
 // else is a bank transfer or similar (what the payments ledger calls
-// "manual"). There is no year-statement PDF in the app (statements are per
+// "manual"). Since the "how did they pay?" choice (Revolut, Cash, Card), the
+// recorded `paid_via` wins when a session has one (paymentMethods.ts). There is no year-statement PDF in the app (statements are per
 // client, on each client's record), so the right column points to the
 // existing income report and accountant CSV, which stay in full underneath
 // together with the monthly chart and the Revolut statement import.
 
 import { useMemo, useState, type ReactNode } from 'react';
-import { dedupeSessions } from './api';
 import { DesktopPage } from './DesktopPage';
 import { DtDisclosure } from './DtDisclosure';
 import { clockTime, dublinYmd, shortDay } from './desktopToday';
+import { moneySummary } from './moneySummary';
+import { owedLabel } from '@/lib/cancellations';
+import { CancelledMissed } from './CancelledMissed';
+import { OutcomeNote, type OutcomeDone } from './OutcomeChooser';
+import { SessionRowActions } from './SessionRowActions';
 import type { PanelOption } from './SessionPanel';
 import type { ClientRow, SessionRow } from './types';
 
 interface Props {
   clients: ClientRow[];
   onOpenPanel: (sessionId: string, option?: PanelOption | null) => void;
+  /** Reload the dashboard after a change. */
+  onChanged: () => void;
+  /** Opens the session editor (from a row's Actions). */
+  onEditSession?: (s: SessionRow, c: ClientRow) => void;
   /** The existing Revenue page and statement import, kept under the summary. */
   fullMoney: ReactNode;
 }
 
-// Sessions before this date predate proper payment tracking (as in Revenue).
-const OUTSTANDING_FLOOR = new Date('2026-06-01');
 const FIRST_ROWS = 6;
 
 /** Whole euros with a thousands separator: €1,140. */
 const eur = (cents: number) => `€${Math.round(cents / 100).toLocaleString('en-IE')}`;
-const monthOf = (iso: string) => dublinYmd(iso).slice(0, 7);
 
-export function DesktopMoney({ clients, onOpenPanel, fullMoney }: Props) {
+export function DesktopMoney({ clients, onOpenPanel, onChanged, onEditSession, fullMoney }: Props) {
   const [showAll, setShowAll] = useState(false);
+  const [note, setNote] = useState<OutcomeDone | null>(null);
   const now = new Date();
-  const thisMonth = dublinYmd(now.toISOString()).slice(0, 7);
   const monthName = now.toLocaleDateString('en-IE', { month: 'long', timeZone: 'Europe/Dublin' });
 
-  const all = useMemo(() => {
-    const out: Array<{ s: SessionRow; c: ClientRow }> = [];
-    for (const c of clients) for (const s of dedupeSessions(c.sessions)) if (s.status !== 'cancelled') out.push({ s, c });
-    return out;
-  }, [clients]);
-
-  const paidNow = all.filter(({ s }) => s.payment_status === 'paid' && monthOf(s.session_date) === thisMonth);
-  const paidCents = paidNow.reduce((n, { s }) => n + (s.fee ?? 0), 0);
-  const unpaid = all
-    .filter(({ s }) => s.payment_status !== 'paid' && s.payment_status !== 'refunded'
-      && new Date(s.session_date) <= now && new Date(s.session_date) >= OUTSTANDING_FLOOR)
-    .sort((a, b) => new Date(b.s.session_date).getTime() - new Date(a.s.session_date).getTime());
-  const unpaidCents = unpaid.reduce((n, { s }) => n + (s.fee ?? 0), 0);
-
-  const methods = [
-    { label: 'Cash', cents: paidNow.filter(({ s, c }) => !s.stripe_payment_intent_id && c.is_low_cost).reduce((n, { s }) => n + s.fee, 0) },
-    { label: 'Card (Stripe)', cents: paidNow.filter(({ s }) => s.stripe_payment_intent_id).reduce((n, { s }) => n + s.fee, 0) },
-    { label: 'Revolut or bank transfer', cents: paidNow.filter(({ s, c }) => !s.stripe_payment_intent_id && !c.is_low_cost).reduce((n, { s }) => n + s.fee, 0) },
-  ].filter(m => m.cents > 0);
+  const summary = useMemo(() => moneySummary(clients, new Date()), [clients]);
+  const { paidNow, paidCents, unpaid, unpaidCents, methods } = summary;
   const total = methods.reduce((n, m) => n + m.cents, 0) || 1;
   const rows = showAll ? unpaid : unpaid.slice(0, FIRST_ROWS);
 
@@ -81,12 +70,14 @@ export function DesktopMoney({ clients, onOpenPanel, fullMoney }: Props) {
         <div className="dt-cols dt-cols-money">
           <div className="dt-group">
             <h2 className="dt-h">Not paid yet</h2>
+            {note && <OutcomeNote note={note} onDismiss={() => { setNote(null); onChanged(); }} />}
             <div className="dt-card">
               {unpaid.length === 0 && <p className="dt-hint dt-empty">Everything is paid.</p>}
               {rows.map(({ s, c }) => (
-                <div key={s.id} className="dt-lrow dt-lrow-static">
+                <div key={s.id} className="dt-lrow dt-lrow-static dt-lrow-wrap">
                   <div className="dt-grow">
                     <b className="pii">{c.full_name}</b>
+                    {owedLabel(s) && <span className="dt-tagsm">{owedLabel(s)}</span>}
                     <div className="dt-soft">{shortDay(dublinYmd(s.session_date))}, {clockTime(s.session_date)}</div>
                   </div>
                   <span className="dt-amt">{eur(s.fee)}</span>
@@ -94,6 +85,8 @@ export function DesktopMoney({ clients, onOpenPanel, fullMoney }: Props) {
                     onClick={() => onOpenPanel(s.id, 'paid')}>
                     Mark paid
                   </button>
+                  <SessionRowActions session={s} client={c} exclude={['paid']}
+                    onNote={setNote} onChanged={onChanged} onOpen={id => onOpenPanel(id)} onEdit={onEditSession} />
                 </div>
               ))}
             </div>
@@ -105,6 +98,7 @@ export function DesktopMoney({ clients, onOpenPanel, fullMoney }: Props) {
           </div>
 
           <div className="dt-stack">
+            <CancelledMissed m={summary} onChanged={onChanged} />
             <div className="dt-group">
               <h2 className="dt-h">How people paid <small>{monthName}</small></h2>
               <div className="dt-card dt-pad">

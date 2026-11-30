@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isFreeCancellation } from '@/lib/cancellations';
 import { requireAdmin } from '@/lib/adminAuth';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { sendReceiptEmail } from '@/lib/sendReceiptEmail';
@@ -45,6 +46,12 @@ export async function POST(req: NextRequest) {
       { status: 400 },
     );
   }
+  if (isFreeCancellation(session)) {
+    return NextResponse.json(
+      { error: 'This session was cancelled with no charge, so there is no receipt to send.' },
+      { status: 409 },
+    );
+  }
   if (session.receipt_sent_at && !body.force) {
     // 409 tells the UI a receipt already went out; resending requires an
     // explicit force after the practitioner confirms.
@@ -60,6 +67,9 @@ export async function POST(req: NextRequest) {
       fee: session.fee as number,
       session_date: session.session_date as string,
       session_format: session.session_format as string,
+      status: session.status as string,
+      cancellation_notice: (session.cancellation_notice as string | null) ?? null,
+      cancelled_by: (session.cancelled_by as string | null) ?? null,
     },
     client,
     { force: body.force === true },

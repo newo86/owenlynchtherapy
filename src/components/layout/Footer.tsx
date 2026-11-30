@@ -1,6 +1,8 @@
+import { otherVenues } from '@/lib/venues';
 import Image from 'next/image';
 import Link from 'next/link';
 import { getPractice } from '@/lib/practiceSettings';
+import CookieSettingsLink from '@/components/ui/CookieSettingsLink';
 
 const navLinks = [
   { href: '/', label: 'Home' },
@@ -126,6 +128,9 @@ export default async function Footer() {
             <address className="text-sm text-cream/60 not-italic leading-relaxed">
               {addressLine}
               <br />
+              {p.hasInPerson && otherVenues().map(v => (
+                <span key={v.day}>{v.day}: {v.address}<br /></span>
+              ))}
               <a
                 href={`tel:${p.telephone}`}
                 className="h-hover:text-white h-can:transition-colors"
@@ -218,9 +223,12 @@ export default async function Footer() {
           </div>
 
           {/* Copyright */}
-          <p className="text-xs text-cream/40 md:text-right">
-            &copy; 2026 {p.businessName} · {p.accreditation.summary}
-          </p>
+          <div className="flex flex-col gap-2 md:items-end">
+            <p className="text-xs text-cream/40 md:text-right">
+              &copy; 2026 {p.businessName} · {p.accreditation.summary}
+            </p>
+            <CookieSettingsLink className="w-fit text-xs text-cream/70 underline underline-offset-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white h-hover:text-white" />
+          </div>
 
         </div>
 

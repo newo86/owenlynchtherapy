@@ -5,7 +5,7 @@ import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { sendSessionReminder } from '@/lib/sendSessionReminder';
 import { getAuthorizedClient } from '@/lib/googleOAuth';
 import { reconcileCalendar, buildCalendarPresence, partitionByCalendarPresence, type MappedEvent } from '@/lib/calendarSync';
-import { localDublinToUtcIso } from '@/lib/dateUtils';
+import { localDublinToUtcIso, formatClock24 } from '@/lib/dateUtils';
 import { getResend } from '@/lib/resend';
 import { EMAIL_FROM, CONTACT_EMAIL } from '@/lib/emailTemplates';
 import { SITE_URL } from '@/practice.config';
@@ -81,7 +81,7 @@ async function sendAbortAlert(reason: string, detail: string): Promise<void> {
       to: CONTACT_EMAIL,
       subject: "Heads-up: today's session reminders were held back",
       html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#333;line-height:1.7;max-width:560px;">
-        <p>This morning's automatic reminder run did <strong>not</strong> send any emails — a safety check stopped it.</p>
+        <p>This morning's automatic reminder run did <strong>not</strong> send any emails. A safety check stopped it.</p>
         <p><strong>Reason:</strong> ${reason}</p>
         <p>${detail}</p>
         <p>No client received a reminder this morning. Please review today's sessions and send any needed reminders by hand from the dashboard:
@@ -103,9 +103,7 @@ async function sendHeldAlert(items: Array<{ session_date: string; client_id: str
       .in('id', items.map(i => i.client_id));
     const nameOf = new Map((clients ?? []).map(c => [c.id as string, c.full_name as string]));
     const rows = items.map(i => {
-      const when = new Date(i.session_date).toLocaleTimeString('en-IE', {
-        hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Europe/Dublin',
-      });
+      const when = formatClock24(i.session_date); // to Owen: 24-hour
       return `<li style="margin:0 0 8px"><strong>${escapeHtml(nameOf.get(i.client_id) ?? 'A client')}</strong>, ${when}: ${escapeHtml(i.reason)}</li>`;
     }).join('');
     await getResend().emails.send({

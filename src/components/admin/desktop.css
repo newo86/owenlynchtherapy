@@ -223,7 +223,7 @@
 .admin-root .dt-more[open] .dt-more-chev { transform: rotate(180deg); }
 .admin-root .dt-more-body { padding: 8px 16px 20px; }
 /* The old calendar's own yellow "schedule" button: the band already has the one primary. */
-.admin-root .dt-more-body .admin-cal-actions { display: none; }
+.admin-root .dt-more-body .admin-cal-actions { display: none !important; }
 .admin-root .dt-qa { display: flex; flex-direction: column; gap: 14px; }
 .admin-root .dt-qa .admin-qa-clientpick { display: none; }
 /* Client page: section titles at the prototype's heading size, dates as quiet pill chips. */
@@ -262,3 +262,100 @@
   background: var(--sd-pill); color: var(--sd-ink); border-color: transparent; box-shadow: none;
 }
 .admin-root .pp-card.is-bare .pp-btn.admin-btn-primary:hover { background: var(--sd-action-soft); }
+
+/* "No receipt needed" and "Clear older than 30 days" */
+.admin-root .rcpt-quiet { background: transparent; box-shadow: inset 0 0 0 1px var(--sd-ink-soft); }
+.admin-root .rcpt-confirm { flex: 1 1 100%; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 14px; background: var(--sd-pill); }
+.admin-root .rcpt-confirm p { margin: 0; font-size: 15px; color: var(--sd-ink); line-height: 1.45; }
+.admin-root .rcpt-confirm-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-root .rcpt-confirm .dt-btn { background: var(--sd-page); }
+.admin-root .rcpt-note { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
+.admin-root .rcpt-note span { flex: 1 1 220px; }
+.admin-root .rcpt-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.admin-root .rcpt-row-btn { min-height: 44px; }
+.admin-root .rcpt-bar .rcpt-note { flex: 1 1 320px; }
+
+/* "Cancelled or missed" chooser and the Cancelled and missed group */
+.admin-root .oc { margin: 0; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--sd-pill); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.admin-root .oc-legend { padding: 0; font-weight: 600; font-size: 15px; color: var(--sd-ink); }
+.admin-root .oc-opt { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; border-radius: 12px; background: var(--sd-page); color: var(--sd-ink); font-size: 15px; line-height: 1.35; cursor: pointer; }
+.admin-root .oc-opt input { width: 20px; height: 20px; flex: none; accent-color: var(--sd-ink); }
+.admin-root .oc-opt.is-off { cursor: default; color: var(--sd-ink-soft); }
+.admin-root .oc-opt .oc-note { display: block; font-size: 14px; color: var(--sd-ink-soft); }
+.admin-root .dt-passline { margin: 2px 2px 10px; font-size: 14px; color: var(--sd-ink-soft); }
+.admin-root .oc-opt.is-on { box-shadow: inset 0 0 0 2px var(--sd-ink); }
+.admin-root .oc-opt:focus-within { outline: 2px solid var(--sd-ink); outline-offset: 2px; }
+.admin-root .oc-sum { margin: 0; font-size: 14px; color: var(--sd-ink-soft); }
+.admin-root .oc-err { margin: 0; font-size: 14px; color: var(--sd-danger); }
+.admin-root .oc-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.admin-root .oc-btns .dt-btn { background: var(--sd-page); }
+.admin-root .oc-btns .dt-btn.is-main { background: var(--sd-action); color: var(--sd-on-action); }
+.admin-root .oc-wrap { flex: 1 1 100%; }
+.admin-root .dt-lrow-wrap { flex-wrap: wrap; }
+.admin-root .dt-tagsm { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 8px; background: var(--sd-pill); font-size: 13px; font-weight: 600; color: var(--sd-ink); }
+.admin-root .cm-counts { width: 100%; border-collapse: collapse; font-size: 15px; }
+.admin-root .cm-counts th, .admin-root .cm-counts td { padding: 6px 4px; text-align: right; color: var(--sd-ink); }
+.admin-root .cm-counts th:first-child, .admin-root .cm-counts td:first-child { text-align: left; }
+.admin-root .cm-counts thead th { font-size: 13px; font-weight: 600; color: var(--sd-ink-soft); }
+.admin-root .cm-counts tbody th { font-weight: 400; }
+.admin-root .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── Row "Actions" menu (RowActionsMenu): a small menu on a desktop, a half-height bottom sheet on a phone ── */
+.admin-root .ra-trigger { min-height: 44px; }
+.admin-root .ra-trigger:focus-visible { outline: 2px solid var(--sd-ink); outline-offset: 2px; }
+.admin-root .ra-pop {
+  position: fixed; z-index: 72; box-sizing: border-box; width: min(300px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto;
+  padding: 6px; border-radius: 16px; background: var(--sd-card); box-shadow: 0 0 0 1px var(--sd-line), var(--sd-shadow);
+  text-align: left; text-transform: none; letter-spacing: 0; font-size: 15px;
+}
+.admin-root .ra-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px;
+  background: none; color: var(--sd-ink); font: inherit; font-size: 15px; font-weight: 500; text-align: left; cursor: pointer;
+}
+.admin-root .ra-item:hover:not(:disabled) { background: var(--sd-pill); }
+.admin-root .ra-item:focus-visible { outline: 2px solid var(--sd-ink); outline-offset: -2px; background: var(--sd-pill); }
+.admin-root .ra-item:disabled { opacity: 0.5; cursor: default; }
+.admin-root .ra-sep { height: 1px; margin: 6px 8px; background: var(--sd-line); }
+.admin-root .ra-stephead { display: flex; align-items: center; gap: 8px; padding: 0 2px 6px; }
+.admin-root .ra-stephead b { font-size: 15px; color: var(--sd-ink); }
+.admin-root .ra-back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 10px 0 6px; border: 0; border-radius: 10px; background: none; color: var(--sd-ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.admin-root .ra-back:hover { background: var(--sd-pill); }
+.admin-root .ra-back:focus-visible { outline: 2px solid var(--sd-ink); outline-offset: 2px; }
+.admin-root .ra-step { display: flex; flex-direction: column; gap: 10px; padding: 2px 6px 6px; }
+.admin-root .ra-step .dt-btn { width: 100%; }
+.admin-root .ra-sheet { max-height: 62dvh; gap: 8px; }
+.admin-root .ra-sheet .ra-item { min-height: 52px; padding: 0 6px; font-size: 17px; }
+.admin-root .ra-sheet .ra-stephead b { font-size: 17px; }
+.admin-root .ra-sheet .ra-step { padding: 2px 0 6px; }
+.admin-root .ra-sheet-sub { margin: 2px 0 0; font-size: 14px; color: var(--sd-ink-soft); }
+.admin-root .ra-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.admin-root .ra-err { margin: 0; font-size: 14px; color: var(--sd-danger); }
+/* In the dt-styled rows (Money, Waitlist) the Actions button looks like their other buttons. */
+.admin-root .dt-lrow .ra-trigger, .admin-root .dt-row-actions .ra-trigger {
+  padding: 0 16px; border: 0; border-radius: 12px; font-size: 15px; font-weight: 600; text-transform: none; letter-spacing: 0; gap: 6px; transform: none; box-shadow: none;
+}
+.admin-root .ra-step-sub { margin: 0 8px 6px; }
+.admin-root .ra-sheet .ra-stephead { justify-content: flex-start; }
+.admin-root .ra-sheet .ra-step-sub { margin: 0 0 6px; }
+
+/* "Sign the agreement again": the Forms card, the client-page line, the confirm. */
+.admin-root .ag-row { display: flex; align-items: center; gap: 14px; padding: 8px 18px; min-height: 56px; cursor: pointer; color: var(--sd-ink); }
+.admin-root .ag-row + .ag-row { border-top: 1px solid var(--sd-line); }
+.admin-root .ag-row input { width: 22px; height: 22px; flex: none; accent-color: var(--sd-ink); cursor: pointer; }
+.admin-root .ag-row:focus-within { outline: 2px solid var(--sd-ink); outline-offset: -2px; }
+.admin-root .ag-row.is-off { cursor: default; }
+.admin-root .ag-row.is-off input { cursor: default; opacity: 0.5; }
+.admin-root .ag-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 18px; border-top: 1px solid var(--sd-line); }
+.admin-root .ag-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 2px; font-size: 15px; color: var(--sd-ink); }
+.admin-root .ag-body { display: flex; flex-direction: column; gap: 12px; font-size: 15px; line-height: 1.5; color: var(--sd-ink); }
+.admin-root .ag-body p { margin: 0; }
+.admin-root .ag-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; }
+.admin-root .ag-preview { background: var(--sd-card); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.admin-root .ag-sub { color: var(--sd-ink-soft); font-size: 14px; }
+.admin-root .ag-error { color: var(--sd-danger); font-weight: 600; }
+.admin-root .ag-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+@media (min-width: 769px) {
+  .admin-root .ag-sheet .ph-grab { display: none; }
+  .admin-root .m-scrim:has(.ag-sheet) { align-items: center; justify-content: center; padding: 16px; }
+  .admin-root .ag-sheet { max-width: 520px; border-radius: 22px; }
+}

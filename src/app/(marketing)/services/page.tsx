@@ -1,3 +1,4 @@
+import { otherVenuesBracket } from '@/lib/venues';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import PageHeroCircles from '@/components/sections/PageHeroCircles';
@@ -53,49 +54,49 @@ const services = [
     name: 'OCD',
     url: '/ocd-therapy-dublin',
     description:
-      'Intrusive thoughts, compulsive behaviours, constant doubt – OCD can be exhausting and isolating. Therapy can help you break the cycle and reclaim your day-to-day life.',
+      'Intrusive thoughts, compulsive behaviours, constant doubt: OCD can be exhausting and isolating. Therapy can help you break the cycle and reclaim your day-to-day life.',
   },
   {
     name: 'Anxiety',
     url: '/anxiety-therapy-dublin',
     description:
-      "Racing thoughts, constant worry, a body that won't settle – anxiety can make everything feel harder than it should. Therapy offers a space to understand what's driving it and find steadier ground.",
+      "Racing thoughts, constant worry, a body that won't settle: anxiety can make everything feel harder than it should. Therapy offers a space to understand what's driving it and find steadier ground.",
   },
   {
     name: 'ADHD',
     url: '/adhd-therapy-dublin',
     description:
-      "Whether you're recently diagnosed or starting to wonder if ADHD might explain a lot, therapy can help you make sense of how your brain works – and build a life that works with it, not against it.",
+      "Whether you're recently diagnosed or starting to wonder if ADHD might explain a lot, therapy can help you make sense of how your brain works, and build a life that works with it, not against it.",
   },
   {
     name: 'Autism',
     url: '/autism-therapy-dublin',
     description:
-      "Late diagnosis, masking, sensory overwhelm, navigating a world that wasn't designed with you in mind – therapy can be a space to understand yourself better and live more comfortably as you are.",
+      "Late diagnosis, masking, sensory overwhelm, navigating a world that wasn't designed with you in mind: therapy can be a space to understand yourself better and live more comfortably as you are.",
   },
   {
     name: 'Depression',
     url: '/depression-therapy-dublin',
     description:
-      'Loss of motivation, withdrawing from the people and things you care about, a heaviness that won\'t lift – therapy can help you gently reconnect with yourself and find a way forward.',
+      'Loss of motivation, withdrawing from the people and things you care about, a heaviness that won\'t lift: therapy can help you gently reconnect with yourself and find a way forward.',
   },
   {
     name: 'Relationships',
     url: '/relationship-therapy-dublin',
     description:
-      'Patterns that keep repeating, communication that breaks down, feeling disconnected from the people closest to you – therapy can help you understand what\'s happening and start to shift it.',
+      'Patterns that keep repeating, communication that breaks down, feeling disconnected from the people closest to you: therapy can help you understand what\'s happening and start to shift it.',
   },
   {
     name: 'Trauma',
     url: '/trauma-therapy-dublin',
     description:
-      'When difficult experiences from the past keep showing up in the present – in your body, your reactions, your relationships – therapy offers a safe space to process what happened at your own pace.',
+      'When difficult experiences from the past keep showing up in the present (in your body, your reactions, your relationships), therapy offers a safe space to process what happened at your own pace.',
   },
   {
     name: 'LGBTQIA+',
     url: '/lgbtqia-therapy-dublin',
     description:
-      'Navigating identity, relationships, coming out, minority stress, chemsex, or just wanting a therapist who gets it without you having to explain – this is an affirming space where you can bring your whole self.',
+      'Navigating identity, relationships, coming out, minority stress, chemsex, or just wanting a therapist who gets it without you having to explain: this is an affirming space where you can bring your whole self.',
   },
 ];
 
@@ -168,7 +169,7 @@ export default function ServicesPage() {
           <p className="font-normal text-base text-gray-600 leading-[1.8] mb-5">
             A session is one therapeutic hour, which is 50 minutes, and sessions run between 50
             minutes and an hour. They take place in person at Insight Matters, 106 Capel Street,
-            Dublin 1, or online via a secure video call. I work with adults only.
+            Dublin 1{otherVenuesBracket() ? ` (${otherVenuesBracket()})` : ''}, or online via a secure video call. I work with adults only.
           </p>
           <p className="font-normal text-base text-gray-600 leading-[1.8] mb-5">
             I don&apos;t follow a fixed model or programme. We work at a pace that feels right for
@@ -266,7 +267,7 @@ export default function ServicesPage() {
             Ready to get started?
           </h2>
           <p className="font-normal text-base text-cream/70 leading-[1.8] mb-10">
-            Getting started can feel daunting. Send me a message and I&apos;ll get back to you
+            Getting started can feel daunting. Send me a message and I aim to get back to you
             within one working day.
           </p>
           <span

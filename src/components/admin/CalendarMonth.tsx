@@ -6,6 +6,7 @@
 // arrows to change month. Sessions come from the dashboard's data; Google
 // events for the visible weeks are fetched here as the month changes.
 
+import { owesFee } from '@/lib/cancellations';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { adminFetch, isSameDay, startOfWeek } from './api';
@@ -97,7 +98,7 @@ export function CalendarMonth({ clients, onClickSession, onScheduleDay, onEditGc
   function meta(e: MergedEvent): string {
     if (e.session) {
       const s = e.session;
-      const owed = s.payment_status !== 'paid' && s.payment_status !== 'refunded' && new Date(s.session_date) <= new Date();
+      const owed = owesFee(s, new Date());
       return `${s.session_format === 'online' ? 'Online' : 'In person'} · €${Math.round(s.fee / 100)}${owed ? ' · Not paid' : ''}`;
     }
     return e.gcalLocation || 'Calendar event';

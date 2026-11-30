@@ -7,9 +7,9 @@ import { PRACTICE } from '@/practice.config';
 
 // Public: someone on the waiting list answering "still interested?" from the
 // buttons in their email. Authorised only by the signed link, which can only
-// ever answer for the person it was sent to. A 'no' takes them off the
-// active list (status 'declined'); the practitioner then removes their
-// details from the dashboard.
+// ever answer for the person it was sent to. A 'no' deletes their entry
+// straight away (the privacy policy promises removal on request); a 'yes'
+// records the answer, which also restarts their 12 months.
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
@@ -45,12 +45,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'This link is from an older email. Please use the buttons in my latest email, or just reply to it.' }, { status: 400 });
   }
 
-  const patch: Record<string, unknown> = { response: answer, responded_at: new Date().toISOString() };
-  // Only move people between waiting and declined; leave 'contacted' (and
-  // anything else) as the practitioner set it.
-  if (row.status === 'waiting' || row.status === 'declined') {
-    patch.status = answer === 'no' ? 'declined' : 'waiting';
+  if (answer === 'no') {
+    const { error: delErr } = await supabaseAdmin.from('waitlist').delete().eq('id', token.id);
+    if (delErr) {
+      console.error('[waitlist/respond] delete error:', dbError(delErr));
+      return NextResponse.json({ error: `Sorry, something went wrong. Please email ${PRACTICE.email}.` }, { status: 500 });
+    }
+    console.log('[waitlist/respond] entry removed');
+    return NextResponse.json({ ok: true });
   }
+
+  const patch: Record<string, unknown> = { response: answer, responded_at: new Date().toISOString() };
+  // Only move a person back to waiting; leave 'contacted' (and anything else) as the practitioner set it.
+  if (row.status === 'waiting' || row.status === 'declined') patch.status = 'waiting';
   const { error } = await supabaseAdmin.from('waitlist').update(patch).eq('id', token.id);
   if (error) {
     console.error('[waitlist/respond] update error:', dbError(error));

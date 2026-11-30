@@ -23,6 +23,7 @@ const TABLES = [
   'waitlist',
   'practice_settings',
   'payment_prompts',
+  'agreement_requests',
   'session_series',
   'calendar_followed_changes',
 ] as const;

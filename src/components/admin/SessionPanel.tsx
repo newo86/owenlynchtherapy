@@ -19,11 +19,18 @@ import { PRACTICE } from '@/practice.config';
 import { adminFetch, displayFee } from './api';
 import { SessionDoneOptions, type SessionDoneChoice } from './SessionDoneOptions';
 import { SendReminderModal } from './SendReminderModal';
+import { OutcomeChooser, OutcomeNote, type OutcomeDone } from './OutcomeChooser';
+import { cancelKind, KIND_LABEL } from '@/lib/cancellations';
+import { setReceiptNotNeeded } from './receiptActions';
+import { PayHow } from './PayHow';
+import { defaultPayChoice, type PayChoice } from './paymentMethods';
 import { IconChart, IconClose, IconDone, IconMail, IconMoney, IconMove } from './sage';
 import { clockTime, dublinYmd, firstName, shortDay } from './desktopToday';
 import type { ClientRow, SessionRow } from './types';
 
-export type PanelOption = 'done' | 'paid' | 'receipt';
+export type PanelOption = 'done' | 'paid' | 'receipt' | 'missed';
+
+const PAY_LABEL: Record<PayChoice, string> = { revolut: 'Revolut', cash: 'Cash', card: 'Card' };
 
 interface Props {
   session: SessionRow;
@@ -69,18 +76,22 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [reminderOpen, setReminderOpen] = useState(false);
+  const [outcomeNote, setOutcomeNote] = useState<OutcomeDone | null>(null);
   const reminderTile = useRef<HTMLButtonElement>(null);
+  // How they paid: Revolut, or Cash for a low-cost client.
+  const [payVia, setPayVia] = useState<PayChoice>(() => defaultPayChoice(client));
 
   const paid = session.payment_status === 'paid';
   const viaStripe = paid && Boolean(session.stripe_payment_intent_id);
   const scheduled = session.status === 'scheduled';
   const attended = session.status === 'attended';
-  const lowCost = Boolean(client.is_low_cost);
   const online = session.session_format === 'online';
   const first = firstName(client.full_name);
   const firstReminder = session.session_reminders?.map(r => r.sent_at).sort()[0] ?? null;
   const upcoming = scheduled && new Date(session.session_date) > new Date(Date.now() - 60 * 60_000);
   const optedOut = Boolean(client.reminders_opted_out);
+  const kind = cancelKind(session);
+  const canRecordMissed = !paid && new Date(session.session_date) <= new Date();
 
   // Focus: into the panel on open (the option a quick action asked for, else
   // the close button, as in the prototype).
@@ -128,7 +139,9 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
   async function done(choice: SessionDoneChoice) {
     setBusy(true); setMsg(null);
     try {
-      const { res, json } = await post('/api/admin/mark-attended', { session_id: session.id, ...choice });
+      const { res, json } = await post('/api/admin/mark-attended', {
+        session_id: session.id, ...choice, ...(choice.record_payment && !paid ? { paid_via: payVia } : {}),
+      });
       if (!res.ok) { setMsg({ ok: false, text: (json.error as string) ?? 'That did not work. Nothing was changed.' }); return; }
       const parts = ['Marked attended'];
       if (choice.record_payment && json.paid) parts.push('payment recorded');
@@ -143,9 +156,9 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
   async function markPaid() {
     setBusy(true); setMsg(null);
     try {
-      const { res, json } = await post('/api/admin/mark-paid', { session_id: session.id });
+      const { res, json } = await post('/api/admin/mark-paid', { session_id: session.id, paid_via: payVia });
       if (!res.ok) { setMsg({ ok: false, text: (json.error as string) ?? 'That did not work. Nothing was changed.' }); return; }
-      setMsg({ ok: true, text: lowCost ? 'Cash payment recorded. No receipt was emailed.' : 'Marked paid. No receipt was emailed.' });
+      setMsg({ ok: true, text: `Marked paid (${PAY_LABEL[payVia]}). No receipt was emailed.` });
       setOpenOpt(null);
       onChanged();
     } catch { setMsg({ ok: false, text: 'No connection. Nothing was changed.' }); }
@@ -172,6 +185,16 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
     finally { setBusy(false); }
   }
 
+  async function receiptNotNeeded(undo: boolean) {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await setReceiptNotNeeded([session.id], undo);
+      if (!r.ok) { setMsg({ ok: false, text: r.error ?? 'That did not work. Nothing was changed.' }); return; }
+      setMsg({ ok: true, text: undo ? 'Put back. This session needs a receipt again.' : 'No receipt needed. Still paid; nothing was emailed.' });
+      onChanged();
+    } finally { setBusy(false); }
+  }
+
   const local = `${dublinYmd(session.session_date)}T${clockTime(session.session_date)}`;
   const reg = useCallback((k: string) => (el: HTMLButtonElement | null) => {
     if (el) optionRefs.current.set(k, el); else optionRefs.current.delete(k);
@@ -195,6 +218,7 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
         </div>
 
         <div className="dt-panel-body">
+          {outcomeNote && <OutcomeNote note={outcomeNote} onDismiss={() => { setOutcomeNote(null); onChanged(); }} />}
           {msg && <p className={`dt-msg${msg.ok ? '' : ' is-error'}`} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p>}
 
           <section className="dt-opt dt-status" aria-label="Where this session stands">
@@ -205,10 +229,11 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
               </li>
               {paid && (
                 <li className={session.receipt_sent_at ? 'is-ok' : ''}>
-                  <Receipt size={16} aria-hidden /> {session.receipt_sent_at ? `Receipt sent ${when(session.receipt_sent_at)}` : 'No receipt sent'}
+                  <Receipt size={16} aria-hidden /> {session.receipt_sent_at ? `Receipt sent ${when(session.receipt_sent_at)}` : session.receipt_not_needed_at ? 'No receipt needed' : 'No receipt sent'}
                 </li>
               )}
               {attended && <li className="is-ok"><IconDone /> Attended</li>}
+              {kind && <li>{KIND_LABEL[kind]}{session.fee_waived_at ? ' · not charged' : ''}</li>}
               {online && PRACTICE.telehealthUrl && (
                 <li><Video size={16} aria-hidden /> <a href={PRACTICE.telehealthUrl} target="_blank" rel="noopener noreferrer">Open video room</a></li>
               )}
@@ -225,6 +250,7 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
           {scheduled && (
             <Opt id="done" icon={<IconDone />} title="Session done" sub="Then choose payment and receipt"
               open={openOpt === 'done'} onToggle={() => toggle('done')} optRef={reg('done')}>
+              {!paid && <PayHow value={payVia} onChange={setPayVia} disabled={busy} label="If they paid, how?" />}
               <SessionDoneOptions variant="panel" session={session} client={client} busy={busy}
                 onChoose={c => void done(c)} onCancel={() => setOpenOpt(null)} />
             </Opt>
@@ -240,12 +266,22 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
           )}
 
           {!paid && session.status !== 'cancelled' && (
-            <Opt id="paid" icon={<IconMoney />} title={lowCost ? 'Cash received' : 'Mark as paid'} sub={`${displayFee(session.fee)} · no receipt is emailed`}
+            <Opt id="paid" icon={<IconMoney />} title="Mark as paid" sub={`${displayFee(session.fee)} · no receipt is emailed`}
               open={openOpt === 'paid'} onToggle={() => toggle('paid')} optRef={reg('paid')}>
-              <p className="dt-hint">{lowCost ? 'Records the cash you were given.' : 'Records that this session was paid.'} No email goes to <span className="pii">{first}</span>.</p>
+              <PayHow value={payVia} onChange={setPayVia} disabled={busy} />
+              <p className="dt-hint">Records that this session was paid. No email goes to <span className="pii">{first}</span>.</p>
               <button type="button" className="dt-btn is-main" disabled={busy} onClick={() => void markPaid()}>
-                {busy ? 'Saving…' : lowCost ? 'Cash received' : 'Mark as paid'}
+                {busy ? 'Saving…' : `Mark ${displayFee(session.fee)} as paid`}
               </button>
+            </Opt>
+          )}
+
+          {canRecordMissed && (
+            <Opt id="missed" icon={<IconMove />} title={kind === 'not_recorded' ? 'Add cancellation details' : 'Cancelled or missed'}
+              sub="Cancelled, didn’t come, or not charging"
+              open={openOpt === 'missed'} onToggle={() => toggle('missed')} optRef={reg('missed')}>
+              <OutcomeChooser session={session} clientSessions={client.sessions} who={first} main hideHeading onCancel={() => setOpenOpt(null)}
+                onDone={d => { setOpenOpt(null); setOutcomeNote(d); onChanged(); }} />
             </Opt>
           )}
 
@@ -260,6 +296,18 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
                 {busy ? 'Sending…' : session.receipt_sent_at ? 'Send it again' : 'Send receipt'}
               </button>
             </Opt>
+          )}
+
+          {paid && !session.receipt_sent_at && (
+            <div className="dt-opt">
+              <button type="button" className="dt-opt-head" disabled={busy} onClick={() => void receiptNotNeeded(Boolean(session.receipt_not_needed_at))}>
+                <span className="dt-opt-ic" aria-hidden><Receipt size={18} /></span>
+                <span className="dt-opt-txt">
+                  <b>{session.receipt_not_needed_at ? 'Needs a receipt again' : 'No receipt needed'}</b>
+                  <span>{session.receipt_not_needed_at ? 'Puts it back in Needs receipt' : 'Stays paid; nothing is emailed'}</span>
+                </span>
+              </button>
+            </div>
           )}
 
           <div className="dt-opt">

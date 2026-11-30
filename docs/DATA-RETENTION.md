@@ -10,6 +10,7 @@ what is retained, what is purged automatically, and the items still open.
 | Data | Rule | Where |
 |------|------|-------|
 | **Unused intake links** (`intake_tokens` with `is_used = false`) | Deleted 30 days after expiry. They hold a prospective client's name + email but serve no purpose once expired. | `GET /api/admin/maintenance/purge-tokens`, daily Vercel cron (`vercel.json`). |
+| **Waiting-list entries** (`waitlist`) | Deleted 12 months after sign-up if we don't go on to work together (the table has no client link; someone who becomes a client is removed by hand), at most 200 per run; only the count is logged. | `GET /api/admin/maintenance/purge-waitlist` (daily Vercel cron, 03:17 UTC). |
 | **Server logs** | No client names, emails, payment URLs, or secrets are written to logs — only opaque IDs. | `src/lib/adminAuth.ts` + sanitised `console.*` across API routes. |
 | **Google Calendar events** | Client **email** is no longer written to event descriptions; only the name (needed so the practitioner can identify sessions) remains. | `generate-token`, `admin/sessions` route. |
 

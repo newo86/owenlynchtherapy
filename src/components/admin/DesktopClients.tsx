@@ -11,6 +11,9 @@
 import { useMemo, useState } from 'react';
 import { dedupeSessions, displayFee } from './api';
 import { ClientQuestionnaireResults } from './Analytics';
+import { owesFee } from '@/lib/cancellations';
+import { ClientCancellations } from './ClientCancellations';
+import { ClientAgreement } from './ClientAgreement';
 import { DesktopPage } from './DesktopPage';
 import { DesktopSessionRow } from './DesktopSessionRow';
 import { IconPeople } from './sage';
@@ -26,6 +29,8 @@ interface Props {
   onEditSession: (s: SessionRow, c: ClientRow) => void;
   /** Opens the existing client record (ClientDetail). */
   onOpenClient: (c: ClientRow) => void;
+  /** Reload the dashboard after a change. */
+  onChanged: () => void;
 }
 
 // Sessions before this date predate proper payment tracking (as on Today and Money).
@@ -42,7 +47,7 @@ function lineOf(c: ClientRow): string {
   return sessions.length === 0 ? 'No sessions yet' : `${cadenceLabel(c)} · ${formatOf(c)}`;
 }
 
-export function DesktopClients({ clients, onNewClient, onOpenPanel, panelSessionId, onEditSession, onOpenClient }: Props) {
+export function DesktopClients({ clients, onNewClient, onOpenPanel, panelSessionId, onEditSession, onOpenClient, onChanged }: Props) {
   const [q, setQ] = useState('');
   const [selId, setSelId] = useState<string | null>(null);
 
@@ -62,8 +67,7 @@ export function DesktopClients({ clients, onNewClient, onOpenPanel, panelSession
   const soFar = mine.filter(s => new Date(s.session_date) <= now).length;
   const ahead = mine.filter(s => s.status === 'scheduled' && new Date(s.session_date) > now)
     .sort((a, b) => new Date(a.session_date).getTime() - new Date(b.session_date).getTime());
-  const owed = mine.filter(s => s.payment_status !== 'paid' && s.payment_status !== 'refunded'
-    && new Date(s.session_date) <= now && new Date(s.session_date) >= OUTSTANDING_FLOOR)
+  const owed = (current ? dedupeSessions(current.sessions) : []).filter(s => owesFee(s, now) && new Date(s.session_date) >= OUTSTANDING_FLOOR)
     .reduce((n, s) => n + (s.fee ?? 0), 0);
 
   return (
@@ -116,6 +120,10 @@ export function DesktopClients({ clients, onNewClient, onOpenPanel, panelSession
                 ))}
               </div>
             </div>
+
+            <ClientCancellations key={`cx-${current.id}`} client={current} onChanged={onChanged} />
+
+            <ClientAgreement key={`ag-${current.id}`} client={current} />
 
             <div className="dt-group">
               <h2 className="dt-h">Questionnaire results</h2>

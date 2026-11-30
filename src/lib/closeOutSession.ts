@@ -1,6 +1,7 @@
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { sessionKind } from '@/lib/emailTemplates';
 import { sendReceiptEmail } from '@/lib/sendReceiptEmail';
+import { insertPaymentRow, type PaidVia } from '@/lib/paidVia';
 
 // Shared "Session done" close-out, used by /api/admin/mark-attended and the
 // "Did they pay?" prompt (/api/admin/payment-prompts). One implementation so
@@ -15,6 +16,8 @@ import { sendReceiptEmail } from '@/lib/sendReceiptEmail';
 export interface CloseOutOptions {
   record_payment?: boolean;
   send_receipt?: boolean;
+  /** How they paid (already validated by the caller); stored on the ledger row. */
+  paid_via?: PaidVia;
 }
 
 export type CloseOutResult =
@@ -36,8 +39,10 @@ export async function closeOutSession(sessionId: string, opts: CloseOutOptions):
     clients: { id: string; full_name: string; email: string; is_low_cost?: boolean } | null;
   }).clients;
 
-  // 1. Mark attended.
-  const { error: updateErr } = await supabaseAdmin
+  // 1. Mark attended. A late cancellation or no-show (fee due) being paid
+  //    keeps its status: it was not attended.
+  const keepStatus = session.status === 'cancelled' || session.status === 'no_show';
+  const { error: updateErr } = keepStatus ? { error: null } : await supabaseAdmin
     .from('sessions')
     .update({ status: 'attended' })
     .eq('id', sessionId);
@@ -87,7 +92,7 @@ export async function closeOutSession(sessionId: string, opts: CloseOutOptions):
     }
 
     if (weFlipped) {
-      const { error: ledgerErr } = await supabaseAdmin.from('payments').insert({
+      const ledgerErr = await insertPaymentRow({
         session_id: sessionId,
         client_id: session.client_id,
         amount_cents: session.fee ?? 0,
@@ -95,7 +100,7 @@ export async function closeOutSession(sessionId: string, opts: CloseOutOptions):
         session_type: kind,
         method,
         paid_at: paidAt,
-      });
+      }, opts.paid_via);
       if (ledgerErr) {
         console.warn('[close-out] Could not log payment (run the payments migration):', ledgerErr.message);
       }
@@ -111,6 +116,9 @@ export async function closeOutSession(sessionId: string, opts: CloseOutOptions):
         fee: session.fee as number,
         session_date: session.session_date as string,
         session_format: session.session_format as string,
+        status: session.status as string,
+        cancellation_notice: (session.cancellation_notice as string | null) ?? null,
+        cancelled_by: (session.cancelled_by as string | null) ?? null,
       },
       client,
     );

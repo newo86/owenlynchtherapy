@@ -14,7 +14,18 @@ export interface SessionRow {
   stripe_payment_link_id?: string | null;
   stripe_payment_intent_id?: string | null;
   paid_at?: string | null;
+  /** How it was paid: revolut | cash | card | stripe | other. From the payments ledger; absent on older rows. */
+  paid_via?: string | null;
   receipt_sent_at: string | null;
+  /** Owen cleared it from "Needs receipt" without sending. Missing until the migration is applied. */
+  receipt_not_needed_at?: string | null;
+  /** Cancelled/missed tracking (sessions_cancellations.sql). Missing until the migration is applied = not recorded. */
+  cancelled_at?: string | null;
+  cancelled_by?: 'client' | 'therapist' | string | null;
+  cancellation_notice?: 'early' | 'late' | string | null;
+  fee_waived_at?: string | null;
+  /** This late cancellation used the client's free pass for the year. */
+  free_pass_used?: boolean | null;
   notes: string | null;
   gcal_event_id?: string | null;
   /** Reminder log rows for this session (nested from session_reminders). */

@@ -1,3 +1,4 @@
+import { receiptKind, missedReceiptSubject } from '@/lib/cancellations';
 import { NextRequest } from 'next/server';
 import Stripe from 'stripe';
 import { getStripe } from '@/lib/stripe';
@@ -11,6 +12,7 @@ import {
   STRIPE_LINK_IN_PERSON,
   STRIPE_LINK_ONLINE, EMAIL_FROM, CONTACT_EMAIL } from '@/lib/emailTemplates';
 import { escapeHtml } from '@/lib/sanitise';
+import { formatClock24, formatClientTime } from '@/lib/dateUtils';
 
 // Must be force-dynamic so Next.js never pre-renders or caches this route.
 // A cached response would consume request.body before Stripe's raw-body
@@ -318,16 +320,16 @@ async function matchSession(checkout: Stripe.Checkout.Session): Promise<SessionR
  *  a failed alert must never fail the webhook (Stripe would retry forever). */
 async function alertShortPayment(session: SessionRecord, amountPaid: number): Promise<void> {
   const euros = (cents: number) => `€${(cents / 100).toFixed(2)}`;
-  const when = new Date(session.session_date).toLocaleString('en-IE', {
-    weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true,
-    timeZone: 'Europe/Dublin',
-  });
+  // This alert goes to Owen (not a client), so it uses the 24-hour clock.
+  const when = `${new Date(session.session_date).toLocaleDateString('en-IE', {
+    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Dublin',
+  })}, ${formatClock24(session.session_date)}`;
   const name = escapeHtml(session.clients?.full_name ?? 'A client');
   try {
     await getResend().emails.send({
       from: EMAIL_FROM,
       to: CONTACT_EMAIL,
-      subject: 'Payment below the session fee — please review',
+      subject: 'Payment below the session fee: please review',
       html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#333;line-height:1.7;max-width:560px;">
         <p>A Stripe payment came in for less than the session fee, so the session was <strong>not</strong> marked paid and no receipt was sent.</p>
         <p><strong>Client:</strong> ${name}<br>
@@ -343,7 +345,7 @@ async function alertShortPayment(session: SessionRecord, amountPaid: number): Pr
 
 async function sendReceipt(
   client: { full_name: string; email: string },
-  session: { session_date: string; fee: number; session_format: string },
+  session: { session_date: string; fee: number; session_format: string; status?: string; cancellation_notice?: string | null; cancelled_by?: string | null },
   amountTotal: number | null,
 ): Promise<boolean> {
   const firstName = client.full_name.split(' ')[0];
@@ -352,9 +354,9 @@ async function sendReceipt(
   const formattedDate = sessionDate.toLocaleDateString('en-IE', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Dublin',
   });
-  const formattedTime = sessionDate.toLocaleTimeString('en-IE', {
-    hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Europe/Dublin',
-  });
+  const formattedTime = formatClientTime(sessionDate);
+  // A paid late-cancellation or no-show fee gets a receipt that says so.
+  const missedKind = receiptKind({ status: session.status ?? 'attended', cancellation_notice: session.cancellation_notice, cancelled_by: session.cancelled_by }) ?? undefined;
 
   // Kill switch: the disabled-send stub returns no error, which would look like
   // a successful send and leave receipt_sent_at stamped for an unsent receipt.
@@ -368,7 +370,9 @@ async function sendReceipt(
     emailResult = await getResend().emails.send({
     from: EMAIL_FROM,
     to: client.email,
-    subject: `Receipt — Psychotherapy Session with ${PRACTICE.practitionerName}`,
+    subject: missedKind
+      ? missedReceiptSubject(missedKind, PRACTICE.practitionerName)
+      : `Receipt — Psychotherapy Session with ${PRACTICE.practitionerName}`,
     html: buildReceiptHtml({
       firstName,
       fullName: client.full_name,
@@ -377,6 +381,7 @@ async function sendReceipt(
       feeEuros,
       sessionFormat: session.session_format,
       inPersonAddress: inPersonAddressFor(session.session_date),
+      ...(missedKind ? { missedKind } : {}),
     }),
   });
   } catch (err) {

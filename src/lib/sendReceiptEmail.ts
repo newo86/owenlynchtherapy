@@ -1,6 +1,8 @@
 import { supabaseAdmin, dbError } from '@/lib/supabase';
+import { formatClientTime } from '@/lib/dateUtils';
 import { getResend } from '@/lib/resend';
 import { buildReceiptHtml, inPersonAddressFor, EMAIL_FROM } from '@/lib/emailTemplates';
+import { receiptKind, missedReceiptSubject } from '@/lib/cancellations';
 import { PRACTICE } from '@/practice.config';
 
 interface ReceiptSession {
@@ -8,6 +10,10 @@ interface ReceiptSession {
   fee: number;
   session_date: string;
   session_format: string;
+  /** Set when this is a missed session, so the receipt says what it is. */
+  status?: string;
+  cancellation_notice?: string | null;
+  cancelled_by?: string | null;
 }
 
 export type ReceiptResult = 'sent' | 'already_sent' | 'failed';
@@ -56,16 +62,18 @@ export async function sendReceiptEmail(
   const formattedDate = sessionDate.toLocaleDateString('en-IE', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Dublin',
   });
-  const formattedTime = sessionDate.toLocaleTimeString('en-IE', {
-    hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Europe/Dublin',
-  });
+  const formattedTime = formatClientTime(sessionDate);
+
+  const missedKind = receiptKind({ status: session.status ?? 'attended', cancellation_notice: session.cancellation_notice, cancelled_by: session.cancelled_by }) ?? undefined;
 
   let emailResult;
   try {
     emailResult = await getResend().emails.send({
       from: EMAIL_FROM,
       to: client.email,
-      subject: `Receipt — Psychotherapy Session with ${PRACTICE.practitionerName}`,
+      subject: missedKind
+        ? missedReceiptSubject(missedKind, PRACTICE.practitionerName)
+        : `Receipt — Psychotherapy Session with ${PRACTICE.practitionerName}`,
       html: buildReceiptHtml({
         firstName,
         fullName: client.full_name,
@@ -74,6 +82,7 @@ export async function sendReceiptEmail(
         feeEuros,
         sessionFormat: session.session_format,
         inPersonAddress: inPersonAddressFor(session.session_date),
+        ...(missedKind ? { missedKind } : {}),
       }),
     });
   } catch (err) {

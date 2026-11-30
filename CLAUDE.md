@@ -56,7 +56,7 @@ comes back poor, redo it one level up and log it under "Where the line is".
 ## Project map (read this instead of the whole repo)
 
 - `src/app/(marketing)/` public site · `src/app/(admin)/admin/intake/` the dashboard
-- `src/components/admin/` dashboard UI (Dashboard, MobileHome, SessionsList,
+- `src/components/admin/` dashboard UI (Dashboard, SessionsList,
   SessionDoneOptions, StatementImport, SettingsPanel…)
 - `src/app/api/admin/*` dashboard API (auth: `requireAdmin`; crons: `CRON_SECRET` bearer)
 - `src/lib/` logic: `resend.ts` (email + kill switch), `emailTemplates.ts`,
@@ -84,6 +84,19 @@ comes back poor, redo it one level up and log it under "Where the line is".
   `api/admin/sessions/series` (+ `/interval`; `SeriesFrequency.tsx` in
   ClientDetail). Test bench: `src/lib/testing/fakeGoogleCalendar.ts` +
   `memoryFollowStore.ts`, scenarios in `src/lib/followGoogle.test.ts`
+- Sage Diary phone (stage 3, <= 768px): `phone/PhoneApp.tsx` (tab bar, main
+  action, sub-page stack, session page, Book sheet; AdminShell renders it
+  instead of the rail on a phone), `PhoneToday` / `PhoneCalendar` /
+  `PhoneClients` (+ client page) / `PhoneMore` (+ `PhoneMoney`),
+  `PhoneSessionPage`, `PhoneBookSheet`, `SwipeRow`, `phone.css`, pure
+  `phoneHelpers.ts`. "Needs a decision" (desktop and phone) is the shared
+  `NeedsDecision.tsx` (+ `needsAttention.ts`, `FollowedQuiet.tsx`). Money's
+  numbers: `moneySummary.ts`, `paymentMethods.ts` (how they paid; `PayHow.tsx`
+  is the Revolut/Cash/Card choice; `src/lib/paidVia.ts` stores it, migration
+  `payments_paid_via.sql`, optional). "No receipt needed": `receiptNotNeeded.ts` (the one "needs receipt" rule), route `sessions/receipt-not-needed`, `ClearReceipts.tsx`, migration `sessions_receipt_not_needed.sql` (optional). Cancelled/missed: `src/lib/cancellations.ts` (the one "owes a fee" rule), route `sessions/outcome`, `OutcomeChooser.tsx`, `CancelledMissed.tsx`, `ClientCancellations.tsx`, migration `sessions_cancellations.sql` (optional). Dashboard times are 24-hour; client
+  emails keep 12-hour (docs/OPERATIONS.md, "Times are 24-hour")
+- Cookie consent: `src/lib/analyticsConsent.ts` (pure rules, `PRIVATE_PREFIXES`), `components/ui/CookieConsent.tsx` (banner + consent-gated GTM), `CookieSettingsLink.tsx` (footer); GA loads only after Accept (docs/OPERATIONS.md)
+- "Sign the agreement again" (consents only, emailed after Owen confirms): `src/lib/agreementRequests.ts` (token hash/expiry/7-day rule), `agreementCopy.ts` + `agreementEmail.ts`, routes `api/admin/agreements` (+ `/send`) and public `api/agreement/sign` + `/document`, page `(marketing)/agreement/[token]`, `AgreementCard.tsx` (Forms), `ClientAgreement.tsx` (client pages), `AgreementConfirm.tsx`, migration `agreement_requests.sql` (optional)
 - Sage Diary look (Nov 2026): tokens `--sd-*` in `admin.css` + `sageDiary` in
   `theme.ts`; shared pieces in `src/components/admin/sage/` (SageHeaderBand,
   SageButton, SageNavItem, SageOptionTile, SplitCircle, `sage.css`); Inter via
@@ -91,6 +104,7 @@ comes back poor, redo it one level up and log it under "Where the line is".
   AdminShell on fake data (`DemoProvider.tsx`, `demoWorld.ts`, `demoGate.ts`,
   `demoClock.ts`; single cards at `/admin-demo/parts`). Notes and stage
   ownership: docs/design/prototypes/IMPLEMENTATION.md
+- Dashboard password: `src/lib/adminPassword.ts` (scrypt hash in `admin_credentials`, else env `INTAKE_ADMIN_SECRET`; reset tokens), `adminPasswordEmail.ts`, `adminSecondFactor.ts`, routes `api/admin/password/{forgot,reset,change}`, page `(admin)/admin/reset`, `ResetPasswordForm.tsx`, `ChangePasswordRow.tsx` (Settings > Account); migration `admin_credentials.sql` (optional)
 - `src/practice.config.ts` practice facts (overridden by Settings)
 - `vercel.json` crons · `supabase/migrations/` schema · tests are `*.test.ts` beside the code (vitest)
 - Docs: `docs/OPERATIONS.md` (how things run), `docs/SECURITY.md`,
@@ -116,6 +130,11 @@ Format: date · task · agent → caught by · why.
   following, race on frequency change). For calendar sync, always add a
   dedicated correctness review on top of security and design; the fake
   calendar must mimic real Google closely or tests give false comfort.
+- 30 Nov 2026 · "client emails unchanged" checks · `reviewer` (opus) has no
+  shell, so it can only compare code by reading → the lead proved it by
+  rendering the receipt from `origin/main` (git worktree) and the branch and
+  comparing bytes. For any "client output must not change" rule, the lead (or
+  an agent with Bash) runs that render diff; the reviewer judges wording.
 
 ## End of every session
 

@@ -1,3 +1,4 @@
+import { otherVenuesBracket } from '@/lib/venues';
 import Link from 'next/link';
 
 const p = 'font-normal text-base text-gray-700 leading-[1.75] mb-6';
@@ -21,7 +22,7 @@ export default function ServiceHowSessionsWork() {
           <p className={p}>
             A session is one therapeutic hour, which is 50 minutes, and sessions run between 50
             minutes and an hour. They take place in person at Insight Matters, 106 Capel Street,
-            Dublin 1, or online via secure video for clients across Ireland and the UK. Fees are €80
+            Dublin 1{otherVenuesBracket() ? ` (${otherVenuesBracket()})` : ''}, or online via secure video for clients across Ireland and the UK. Fees are €80
             in person and €70 online. I work with adults only.
           </p>
           <p className={p}>

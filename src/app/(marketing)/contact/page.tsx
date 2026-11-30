@@ -1,3 +1,4 @@
+import { otherVenues, otherVenuesPhrase } from '@/lib/venues';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import Image from 'next/image';
@@ -93,7 +94,7 @@ export default async function ContactPage() {
             Contact Owen Lynch
           </h1>
           <p className="font-normal text-base text-cream/75 leading-[1.8] max-w-lg">
-            I respond to all enquiries within one working day.
+            I aim to reply to all enquiries within one working day.
           </p>
         </div>
       </section>
@@ -137,7 +138,7 @@ export default async function ContactPage() {
               ))}
               <p className="font-normal text-base leading-[1.8]" style={{ color: '#555555' }}>
                 In-person sessions take place at Insight Matters, 106 Capel Street,
-                Dublin 1. Online sessions are available to clients across Ireland and
+                Dublin 1{otherVenuesPhrase() ? `, and ${otherVenuesPhrase()}` : ''}. Online sessions are available to clients across Ireland and
                 the UK.{' '}
                 {open
                   ? "If none of these times suit, join the waiting list below and I'll be in touch when another space opens up."
@@ -205,18 +206,32 @@ export default async function ContactPage() {
                   Dublin 1, D01 WY40
                 </address>
               </div>
+              {otherVenues().map(v => (
+                <div key={v.day}>
+                  <p className={labelClass}>{v.day}</p>
+                  <address className="font-normal text-base text-gray-700 not-italic leading-[1.8]">
+                    {v.address}
+                  </address>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.address)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+              className="inline-flex min-h-[44px] items-center w-fit font-normal text-base text-orange underline underline-offset-2 h-hover:opacity-80"
+                  >
+                    Open in Google Maps
+                  </a>
+                </div>
+              ))}
             </div>
 
-            <iframe
-              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2381.894320464544!2d-6.270040684229736!3d53.34883197997623!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x48670e87a5b8b8b7%3A0x1234567890abcdef!2s106%20Capel%20St%2C%20Dublin%201%2C%20D01%20WY40!5e0!3m2!1sen!2sie!4v1234567890123"
-              width="100%"
-              height="280"
-              style={{ border: 0, borderRadius: '8px', display: 'block' }}
-              allowFullScreen
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              title="Insight Matters, 106 Capel Street, Dublin 1"
-            />
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${practice.address.streetAddress}, ${practice.address.addressLocality}, ${practice.address.postalCode}`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[44px] items-center w-fit font-normal text-base text-orange underline underline-offset-2 h-hover:opacity-80"
+            >
+              Open in Google Maps
+            </a>
           </div>
 
           {/* Form column — client island so the page itself stays static */}

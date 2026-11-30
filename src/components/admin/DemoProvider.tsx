@@ -19,7 +19,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     const restoreClock = installDemoClock(demoNowMs(Date.now()));
     const world = buildDemoWorld(Date.now(), { calendarConnected: new URLSearchParams(window.location.search).get('calendar') !== 'off' });
     const installed = setDemoHandler((url, init) => {
-      const { status, body } = demoRoute(world, init.method ?? 'GET', url);
+      const { status, body } = demoRoute(world, init.method ?? 'GET', url, init.body);
       return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
     });
     if (!installed) { restoreClock(); return; }

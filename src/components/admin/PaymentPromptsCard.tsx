@@ -32,6 +32,8 @@ export interface PaymentPromptItem {
   snoozed: boolean;
   /** Already marked paid and a receipt was asked for, but it didn't go out. */
   receipt_failed?: boolean;
+  /** A late cancellation or no-show: the receipt says it is a fee for that. */
+  missed_kind?: 'late_cancellation' | 'no_show' | null;
 }
 
 export interface PendingChoice { sessionId: string; choice: PaymentChoice }
@@ -54,8 +56,12 @@ interface Props {
   limit?: number;
 }
 
-/** "Tue 2 Dec, 4:00pm" in Dublin time (same text on server and browser). */
+/** "Tue 2 Dec, 16:00" in Dublin time (same text on server and browser). */
 export const promptWhen = formatShortWhen;
+
+/** "for", or "the late cancellation fee for" / "the missed session fee for". */
+const feeWords = (p: PaymentPromptItem) =>
+  p.missed_kind === 'late_cancellation' ? 'the late cancellation fee for' : p.missed_kind === 'no_show' ? 'the missed session fee for' : 'for';
 
 const canReceiptFor = (p: PaymentPromptItem) => !p.receipt_sent_at && !!p.client_email;
 
@@ -112,7 +118,7 @@ function PromptActions({ p, open, isBusy, onOpen, onBack, onConfirm }: ActionsPr
     const quiet = !p.receipt_sent_at && !p.client_email;
     return (
       <div ref={wrap}>
-        <div className="pp-actions" role="group" aria-label={`Did ${p.label} pay for ${formatShortWhen(p.session_date)}?`}>
+        <div className="pp-actions" role="group" aria-label={`Did ${p.label} pay ${feeWords(p)} ${formatShortWhen(p.session_date)}?`}>
           {p.receipt_failed ? (
             canReceipt && (
               <button type="button" data-choice="paid_receipt" className="admin-btn-secondary pp-btn"
@@ -152,7 +158,7 @@ function PromptActions({ p, open, isBusy, onOpen, onBack, onConfirm }: ActionsPr
   return (
     <div className="pp-confirm" role="group" aria-labelledby={textId}>
       <p className="pp-confirm-text" id={textId}>
-        {open === 'paid_receipt' && <>Email a receipt for {amount} ({day}) to <span className="pii">{p.client_name}</span> at <span className="pii">{p.client_email}</span>?</>}
+        {open === 'paid_receipt' && <>Email a receipt for {amount} ({day}) to <span className="pii">{p.client_name}</span> at <span className="pii">{p.client_email}</span>?{p.missed_kind && <> The receipt will say it&apos;s a {p.missed_kind === 'late_cancellation' ? 'late cancellation fee' : 'missed session fee'}.</>}</>}
         {open === 'paid_no_receipt' && (
           <>
             Mark {amount} ({day}) as paid by <span className="pii">{p.client_name}</span>? No receipt will be sent.
@@ -191,7 +197,7 @@ function PromptSheet({ p, root, onClose, children }: { p: PaymentPromptItem; roo
       (sheet.current?.querySelector<HTMLElement>('[data-choice]') ?? focusables()[0])?.focus();
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { closeRef.current(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeRef.current(); return; }
       if (e.key !== 'Tab') return;
       const els = focusables();
       if (els.length === 0) return;
@@ -201,10 +207,11 @@ function PromptSheet({ p, root, onClose, children }: { p: PaymentPromptItem; roo
       else if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
     };
-    document.addEventListener('keydown', onKey);
+    // Capture phase, so Escape closes only this sheet and not the page behind it.
+    document.addEventListener('keydown', onKey, true);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+    return () => { document.removeEventListener('keydown', onKey, true); document.body.style.overflow = prev; };
   }, []);
   const titleId = `pp-sheet-${p.session_id}`;
   return createPortal(
@@ -296,7 +303,7 @@ export function PaymentPromptsCard({ prompts, onChoose, busy = null, initialConf
             ref={el => { if (el) rowRefs.current.set(p.session_id, el); else rowRefs.current.delete(p.session_id); }}>
             <span className="dt-ndot" aria-hidden />
             <div className="dt-notice-body">
-              <p className="dt-notice-line"><b className="pii">{p.label}</b> hasn&apos;t paid for {formatShortDay(p.session_date)}.</p>
+              <p className="dt-notice-line"><b className="pii">{p.label}</b> hasn&apos;t paid {feeWords(p)} {formatShortDay(p.session_date)}.</p>
               <p className="dt-notice-hint">{displayFee(p.fee)} · reminders don&apos;t chase payment{p.snoozed ? ' · Reminding you tomorrow' : ''}</p>
               {busy === p.session_id ? <p className="pp-saving" role="status">Saving…</p> : (
                 <div className="dt-notice-actions">

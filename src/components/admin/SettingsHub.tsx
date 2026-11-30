@@ -12,6 +12,7 @@ import { SettingsPanel } from './SettingsPanel';
 import { HoursPage } from './HoursPage';
 import { SettingsOverview } from './SettingsOverview';
 import { useIsPhone } from './useIsPhone';
+import { ChangePasswordRow } from './ChangePasswordRow';
 import type { AdminSection, CalendarStatus, ClientRow } from './types';
 
 export interface AccountProps {
@@ -68,7 +69,7 @@ export function SettingsHub({ section, onSection, clients, ...account }: Props) 
   );
 }
 
-function AccountTab({ calendar, onConnectCalendar, onDisconnectCalendar, privacy, onTogglePrivacy, onOpenMfa, onSignOut }: AccountProps) {
+export function AccountTab({ calendar, onConnectCalendar, onDisconnectCalendar, privacy, onTogglePrivacy, onOpenMfa, onSignOut }: AccountProps) {
   const row = (title: string, sub: string, button: React.ReactNode) => (
     <div className="sd-account-row">
       <div><b>{title}</b><span>{sub}</span></div>
@@ -94,6 +95,7 @@ function AccountTab({ calendar, onConnectCalendar, onDisconnectCalendar, privacy
       )}
       {row('Two-factor sign-in', 'A code from your authenticator app when you sign in.',
         <button type="button" className="admin-btn-secondary" onClick={onOpenMfa}>Manage</button>)}
+      <ChangePasswordRow />
       {row('Sign out', 'Signs you out on this device.',
         <button type="button" className="admin-btn-secondary" onClick={onSignOut}>Sign out</button>)}
     </section>

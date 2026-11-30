@@ -35,6 +35,28 @@ const SPECS: Spec[] = [
   { id: 'demo-c9', name: 'Declan Sample', email: 'declan@example.com', day: 'fri', time: '19:00', every: 1, fee: 8000, format: 'online', status: 'completed', from: -6, to: -3 },
 ];
 
+const PAID_VIA_DEMO: Record<string, string> = { 'demo-c1': 'revolut', 'demo-c2': 'cash', 'demo-c3': 'card', 'demo-c7': 'revolut' };
+
+/** Old paid sessions that never got a receipt (week offsets): the "Needs receipt" pile. */
+const NO_RECEIPT_WEEKS: Record<string, number[]> = {
+  'demo-c1': [-6, -5], 'demo-c2': [-6], 'demo-c3': [-6], 'demo-c5': [-6, -5], 'demo-c7': [-5],
+};
+
+/** Cancelled and missed sessions (made-up): "spec id:week offset" -> what happened. All unpaid. */
+const iso = (nowMs: number, daysAgo: number) => new Date(nowMs - daysAgo * 86_400_000).toISOString();
+function missedDemo(nowMs: number): Record<string, Partial<SessionRow>> {
+  return {
+    'demo-c1:-3': { status: 'cancelled', cancelled_at: iso(nowMs, 24), cancelled_by: 'client', cancellation_notice: 'early', fee_waived_at: iso(nowMs, 24) },
+    'demo-c2:-2': { status: 'cancelled', cancelled_at: iso(nowMs, 15), cancelled_by: 'client', cancellation_notice: 'late' },
+    // Jamie Demo: this year's free pass used on a late cancellation (no charge).
+    'demo-c7:-3': { status: 'cancelled', cancelled_at: iso(nowMs, 15), cancelled_by: 'client', cancellation_notice: 'late', fee_waived_at: iso(nowMs, 15), free_pass_used: true },
+    'demo-c4:-3': { status: 'no_show' },
+    'demo-c5:-2': { status: 'cancelled' },
+    'demo-c6:-4': { status: 'cancelled', cancelled_at: iso(nowMs, 30), cancelled_by: 'therapist', fee_waived_at: iso(nowMs, 30) },
+    'demo-c3:-4': { status: 'cancelled', cancelled_at: iso(nowMs, 29), cancelled_by: 'client', cancellation_notice: 'late', fee_waived_at: iso(nowMs, 20) },
+  };
+}
+
 export interface DemoWorld {
   nowMs: number;
   clients: ClientRow[];
@@ -104,6 +126,7 @@ export function buildDemoWorld(nowMs: number, opts: { calendarConnected?: boolea
   const prompts: DemoWorld['prompts'] = [];
   const venue = PRACTICE.address.venue;
 
+  const missed = missedDemo(nowMs);
   for (const spec of SPECS) {
     const own: SessionRow[] = [];
     for (let w = spec.from; w <= spec.to; w++) {
@@ -123,12 +146,19 @@ export function buildDemoWorld(nowMs: number, opts: { calendarConnected?: boolea
         payment_status: past && !unpaid ? 'paid' : 'unpaid',
         stripe_payment_link_url: null,
         paid_at: past && !unpaid ? when : null,
+        // How they paid, where recorded (the rest show Money's older derivation).
+        paid_via: past && !unpaid ? PAID_VIA_DEMO[spec.id] ?? null : null,
         // Most past sessions had a receipt; one paid Friday did not (shows "needs receipt").
-        receipt_sent_at: past && !unpaid && !(spec.id === 'demo-c6' && w === -1) ? when : null,
+        receipt_sent_at: past && !unpaid && !(spec.id === 'demo-c6' && w === -1) && !(NO_RECEIPT_WEEKS[spec.id] ?? []).includes(w) ? when : null,
         notes: null,
         gcal_event_id: spec.status === 'completed' ? null : `demo-evt-${spec.id}-${w + 10}`,
         session_reminders: [],
       };
+      const m = missed[`${spec.id}:${w}`];
+      if (m && past) {
+        Object.assign(s, m, { payment_status: 'unpaid', paid_at: null, paid_via: null, receipt_sent_at: null });
+        if (m.status === 'cancelled') s.gcal_event_id = null;
+      }
       own.push(s);
       if (unpaid) {
         prompts.push({
@@ -152,6 +182,13 @@ export function buildDemoWorld(nowMs: number, opts: { calendarConnected?: boolea
       sessions: own,
     });
   }
+
+  // A Google event that is not a client session (shows the "not linked to a client" notice).
+  const supStart = new Date(new Date(isoAt(nowMs, 0, 'tue', '12:30')).getTime() + 24 * 3600_000).toISOString();
+  events.push({
+    id: 'demo-evt-supervision', title: 'Supervision', start: supStart,
+    end: new Date(new Date(supStart).getTime() + 3600_000).toISOString(),
+  });
 
   const jamie = sessions.find(s => s.client_id === 'demo-c7' && s.status === 'scheduled');
   const drift: DriftItem[] = jamie ? [{
@@ -197,7 +234,7 @@ const ok = (body: unknown = { ok: true, demo: true }): DemoReply => ({ status: 2
 
 /** Answer one admin API call. Reads come from the world; writes are accepted
  *  and ignored (the screen shows its normal success message). */
-export function demoRoute(world: DemoWorld, method: string, rawUrl: string): DemoReply {
+export function demoRoute(world: DemoWorld, method: string, rawUrl: string, body?: unknown): DemoReply {
   const url = new URL(rawUrl, 'http://demo.invalid');
   const path = url.pathname;
   const m = method.toUpperCase();
@@ -205,6 +242,18 @@ export function demoRoute(world: DemoWorld, method: string, rawUrl: string): Dem
   if (m !== 'GET') {
     if (path === '/api/admin/mark-attended') return ok({ ok: true, demo: true, paid: false, receipt_sent: false });
     if (path === '/api/admin/payment-prompts') return ok({ ok: true, demo: true, outcome: 'paid', receipt_requested: false });
+    if (path === '/api/admin/questionnaires/send') return ok({ ok: true, demo: true, urls: {}, emailed: true, email_error: null });
+    if (path === '/api/admin/sessions') return ok({ ok: true, demo: true, calendarAdded: true });
+    if (path === '/api/admin/sessions/receipt-not-needed') {
+      let n = 1;
+      try { const ids = JSON.parse(String(body ?? '{}')).session_ids; if (Array.isArray(ids)) n = ids.length; } catch { /* one */ }
+      return ok({ ok: true, demo: true, success: true, changed: n });
+    }
+    if (path === '/api/admin/agreements/send') {
+      let ids: unknown[] = [];
+      try { const v = JSON.parse(String(body ?? '{}')).client_ids; if (Array.isArray(v)) ids = v; } catch { /* none */ }
+      return ok({ ok: true, demo: true, sent: ids.length, failed: 0, skipped: [], unrecorded: 0, sent_ids: ids, failed_ids: [], unconfirmed_ids: [], not_sent_yet_ids: [] });
+    }
     if (path.startsWith('/api/admin/calendar/followed')) return ok();
     return ok();
   }
@@ -229,6 +278,7 @@ export function demoRoute(world: DemoWorld, method: string, rawUrl: string): Dem
       const events = world.events.filter(e => { const t = new Date(e.start).getTime(); return t >= from && t < to; });
       return ok({ connected: true, events, changed: 0, drift: weekOffset === 0 ? world.drift : [] });
     }
+    case '/api/admin/agreements': return ok({ available: true, statuses: demoAgreementStatuses(world) });
     case '/api/admin/calendar/followed': return ok({ items: demoFollowed });
     case '/api/admin/payment-prompts': return ok({ prompts: world.prompts });
     case '/api/admin/settings': return ok({ settings: world.settings, saved: true, updated_at: null });
@@ -247,6 +297,16 @@ export function demoRoute(world: DemoWorld, method: string, rawUrl: string): Dem
     default:
       return { status: 404, body: { error: `Demo has no fixture for ${path}` } };
   }
+}
+
+/** Made-up agreement statuses: the first demo client signed, the second was sent one, the rest were never asked. */
+function demoAgreementStatuses(world: DemoWorld) {
+  const day = 86_400_000;
+  const [a, b] = world.clients;
+  return [
+    a && { client_id: a.id, state: 'signed', asked_at: new Date(world.nowMs - 5 * day).toISOString(), sent_at: new Date(world.nowMs - 5 * day).toISOString(), signed_at: new Date(world.nowMs - 4 * day).toISOString() },
+    b && { client_id: b.id, state: 'sent', asked_at: new Date(world.nowMs - 3 * day).toISOString(), sent_at: new Date(world.nowMs - 3 * day).toISOString(), signed_at: null },
+  ].filter(Boolean);
 }
 
 /** Made-up questionnaire results for the first demo client (two C–NIP–2 completions and one values worksheet). */

@@ -187,23 +187,23 @@ export function initials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-/** `h23`: 24-hour clock (the desktop Sage Diary pages); default is the 12-hour clock. */
-export function formatDateTime(iso: string, h23 = false): string {
+/** Dashboard times are on the 24-hour clock (Owen, Nov 2026). `h23 = false` is the old 12-hour form, kept only for callers that must show a client's view. */
+export function formatDateTime(iso: string, h23 = true): string {
   return new Date(iso).toLocaleString('en-IE', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-    hour: 'numeric',
+    hour: h23 ? '2-digit' : 'numeric',
     minute: '2-digit',
     ...(h23 ? { hourCycle: 'h23' as const } : { hour12: true }),
     timeZone: 'Europe/Dublin',
   });
 }
 
-export function formatTime(iso: string, h23 = false): string {
+export function formatTime(iso: string, h23 = true): string {
   return new Date(iso).toLocaleTimeString('en-IE', {
-    hour: 'numeric',
+    hour: h23 ? '2-digit' : 'numeric',
     minute: '2-digit',
     ...(h23 ? { hourCycle: 'h23' as const } : { hour12: true }),
     timeZone: 'Europe/Dublin',

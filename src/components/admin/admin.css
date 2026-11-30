@@ -2260,7 +2260,7 @@ details.admin-qa-block summary { cursor: pointer; font-size: 14px; color: var(--
   .admin-root .admin-status-pill,
   .admin-root .admin-segmented-btn { min-height: 44px; }
   .admin-root .admin-link { display: inline-flex; align-items: center; min-height: 44px; }
-  .admin-root button:not(.admin-tab):not(.admin-client-card):not(.m-slot):not(.m-today-who):not(.m-client):not(.admin-more-item):has(> svg:only-child),
+  .admin-root button:not(.admin-tab):not(.admin-client-card):not(.m-slot):not(.m-today-who):not(.m-client):not(.admin-more-item):not(.ph-tab):has(> svg:only-child),
   .admin-root .admin-event-action-btn { min-width: 44px; min-height: 44px; }
 
   /* Tables → stacked cards. No sideways scrolling, every button reachable. */
@@ -2353,7 +2353,7 @@ details.admin-qa-block summary { cursor: pointer; font-size: 14px; color: var(--
   .admin-segmented:not(.admin-cal-view) { display: flex; width: 100%; box-sizing: border-box; }
   .admin-segmented:not(.admin-cal-view) .admin-segmented-btn { flex: 1 1 0; justify-content: center; text-align: center; padding-left: 6px; padding-right: 6px; }
   .admin-cal-filters { flex-wrap: wrap; }
-  .admin-cal-filters .admin-segmented-btn { flex: 1 1 auto; }
+  .admin-segmented.admin-cal-filters .admin-segmented-btn { flex: 1 1 auto; }
 
   /* Pop-ups become bottom sheets: grabber, light header, one close button. */
   .admin-sheet:not(.admin-sheet-flow) {
@@ -2580,11 +2580,11 @@ details.admin-qa-block summary { cursor: pointer; font-size: 14px; color: var(--
     scrollbar-width: none; -webkit-overflow-scrolling: touch;
   }
   .admin-cal-filters::-webkit-scrollbar { display: none; }
-  .admin-cal-filters .admin-segmented-btn {
+  .admin-segmented.admin-cal-filters .admin-segmented-btn {
     flex: 0 0 auto; white-space: nowrap; padding: 0 16px; border-radius: 999px;
     background: rgba(255, 255, 255, 0.72); border: 1px solid var(--line);
   }
-  .admin-cal-filters .admin-segmented-btn.is-active { background: var(--forest-deep); color: #fff; border-color: transparent; }
+  .admin-segmented.admin-cal-filters .admin-segmented-btn.is-active { background: var(--forest-deep); color: #fff; border-color: transparent; }
 
   /* The differences list */
   .drift-card .admin-h2 { font-size: 20px; }

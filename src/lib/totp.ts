@@ -61,6 +61,19 @@ export function verifyTotp(token: string, secret: string): boolean {
   return false;
 }
 
+/** The time step a 6-digit code belongs to (current step, or one either side for
+ *  clock drift), or null if it matches none. Lets callers refuse a code that was
+ *  already used. */
+export function matchTotpStep(token: string, secret: string): number | null {
+  if (!secret || !/^\d{6}$/.test(token)) return null;
+  const key = base32Decode(secret);
+  const counter = Math.floor(Date.now() / 30_000);
+  for (let w = -1; w <= 1; w++) {
+    if (codesEqual(hotp(key, counter + w), token)) return counter + w;
+  }
+  return null;
+}
+
 /** Build the otpauth:// URL to enrol the secret in an authenticator app. */
 import { PRACTICE } from '@/practice.config';
 

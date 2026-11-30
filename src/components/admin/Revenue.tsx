@@ -3,8 +3,10 @@
 import { useMemo, useState } from 'react';
 import { TrendingUp, Video, MapPin, Wallet, X, Send, Download, AlertCircle, GraduationCap } from 'lucide-react';
 import { startOfWeek, formatDateTime, adminFetch, dedupeSessions } from './api';
+import { formatClock24 } from '@/lib/dateUtils';
 import { useAccreditationSettings, useAccreditationHours } from './accreditation';
 import type { ClientRow, SessionRow } from './types';
+import { incomeCounts, owesFee } from '@/lib/cancellations';
 import { PRACTICE } from '@/practice.config';
 
 interface Props {
@@ -106,9 +108,7 @@ export function Revenue({ clients }: Props) {
       // Collapse duplicate rows (recurring-sync artefact) so a paid session
       // isn't counted twice or shadowed by an unpaid duplicate.
       for (const s of dedupeSessions(c.sessions)) {
-        if (s.status === 'cancelled') continue;
-        if (s.payment_status === 'refunded') continue; // refunds are not revenue
-        if (basis === 'paid' ? s.payment_status !== 'paid' : s.status !== 'attended') continue;
+        if (!incomeCounts(s, basis)) continue; // refunds and unpaid cancellations are not revenue
         if (!inScope(s.session_date, scope, now)) continue;
         out[categoryOf(s, c)].push({ s, c });
       }
@@ -158,7 +158,8 @@ export function Revenue({ clients }: Props) {
     let gross = 0, net = 0;
     for (const c of clients) {
       for (const s of dedupeSessions(c.sessions)) {
-        if (s.status === 'cancelled' || s.payment_status !== 'paid') continue;
+        if (s.status === 'cancelled' && s.payment_status !== 'paid') continue;
+        if (s.payment_status !== 'paid') continue;
         const d = new Date(s.session_date);
         if (d < cutoff || d > now) continue;
         rows.push({ s, c });
@@ -185,9 +186,8 @@ export function Revenue({ clients }: Props) {
     const rows: DrillRow[] = [];
     for (const c of clients) {
       for (const s of dedupeSessions(c.sessions)) {
-        if (s.status === 'cancelled' || s.payment_status === 'paid' || s.payment_status === 'refunded') continue;
         const d = new Date(s.session_date);
-        if (d < OUTSTANDING_FLOOR || d > now) continue;
+        if (!owesFee(s, now) || d < OUTSTANDING_FLOOR) continue;
         rows.push({ s, c });
       }
     }
@@ -211,7 +211,7 @@ export function Revenue({ clients }: Props) {
       ['Date', 'Time', 'Client', 'Format', 'Fee (EUR)', 'Payment', 'Paid on'].join(','),
       ...rows.map(({ s, c }) => [
         dublinDay(s.session_date),
-        new Date(s.session_date).toLocaleTimeString('en-IE', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Europe/Dublin' }).replace(',', ''),
+        formatClock24(s.session_date),
         esc(c.full_name),
         s.session_format === 'online' ? 'Online' : 'In person',
         ((s.fee ?? 0) / 100).toFixed(2),
@@ -637,7 +637,8 @@ function buildWeekly(clients: ClientRow[], now: Date): ChartBucket[] {
     const bucket: ChartBucket = { label: DAY_LABELS[i], online: 0, inPerson: 0, low: 0, rows: [] };
     for (const c of clients) {
       for (const s of dedupeSessions(c.sessions)) {
-        if (s.status === 'cancelled' || s.payment_status === 'refunded') continue;
+        if (s.status === 'cancelled' && s.payment_status !== 'paid') continue;
+        if (s.payment_status === 'refunded') continue;
         if (s.payment_status !== 'paid') continue;
         if (dublinDay(s.session_date) !== dublinDay(day)) continue;
         addToBucket(bucket, s, c);
@@ -655,8 +656,7 @@ function buildYearly(clients: ClientRow[], basis: Basis, now: Date): ChartBucket
     const bucket: ChartBucket = { label, online: 0, inPerson: 0, low: 0, rows: [] };
     for (const c of clients) {
       for (const s of dedupeSessions(c.sessions)) {
-        if (s.status === 'cancelled' || s.payment_status === 'refunded') continue;
-        if (basis === 'paid' ? s.payment_status !== 'paid' : s.status !== 'attended') continue;
+        if (!incomeCounts(s, basis)) continue;
         if (dublinYM(s.session_date) !== key) continue;
         addToBucket(bucket, s, c);
       }
@@ -680,8 +680,7 @@ function buildMonthly(clients: ClientRow[], basis: Basis, now: Date): ChartBucke
     const bucket: ChartBucket = { label, online: 0, inPerson: 0, low: 0, rows: [] };
     for (const c of clients) {
       for (const s of dedupeSessions(c.sessions)) {
-        if (s.status === 'cancelled' || s.payment_status === 'refunded') continue;
-        if (basis === 'paid' ? s.payment_status !== 'paid' : s.status !== 'attended') continue;
+        if (!incomeCounts(s, basis)) continue;
         if (dublinYM(s.session_date) !== key) continue;
         addToBucket(bucket, s, c);
       }

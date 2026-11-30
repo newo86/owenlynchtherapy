@@ -1,5 +1,6 @@
 'use client';
 
+import { inPersonLabel } from '@/lib/venues';
 import { useState } from 'react';
 import { WAITLIST_CONSENT_TEXT } from '@/lib/waitlistConsent';
 import { PRACTICE } from '@/practice.config';
@@ -75,7 +76,7 @@ export default function WaitlistForm({ hasInPerson = true }: { hasInPerson?: boo
         Join the waiting list
       </p>
       <p className="font-normal text-sm text-gray-600 leading-[1.7] mb-5">
-        Leave your details and I&apos;ll contact you as soon as another space opens up.
+        Leave your details and I&apos;ll contact you as soon as another space opens up. I keep them for 12 months, or longer if you tell me you&apos;re still looking, and you&apos;re welcome to join again after that.
       </p>
 
       {/* Honeypot — hidden from people, filled by bots. */}
@@ -107,11 +108,11 @@ export default function WaitlistForm({ hasInPerson = true }: { hasInPerson?: boo
           <div className="flex flex-wrap gap-x-6 gap-y-2 mt-1">
             {([
               ['online', 'Online'],
-              ['in_person', 'In person (Capel Street, Dublin 1)'],
+              ['in_person', inPersonLabel()],
               ['either', 'Either is fine'],
             ] as const).map(([value, label]) => (
-              <label key={value} className="inline-flex items-center gap-2 cursor-pointer text-base text-gray-700">
-                <input type="radio" name="format_preference" value={value} required className="h-4 w-4 accent-[#C85A1A]" />
+              <label key={value} className="inline-flex items-start gap-2 cursor-pointer text-base text-gray-700">
+                <input type="radio" name="format_preference" value={value} required className="mt-1 h-4 w-4 accent-[#C85A1A]" />
                 {label}
               </label>
             ))}

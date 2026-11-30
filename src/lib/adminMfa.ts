@@ -1,5 +1,5 @@
 import { supabaseAdmin } from './supabase';
-import { verifyTotp } from './totp';
+import { matchTotpStep } from './totp';
 
 // Storage + state for admin two-factor (TOTP). The secret lives in the
 // admin_mfa table (see supabase/migrations/admin_mfa.sql).
@@ -47,13 +47,32 @@ export async function setEnabled(enabled: boolean): Promise<boolean> {
   return !error;
 }
 
-/** Verify a 6-digit code against the stored secret. */
+/** Verify a 6-digit code against the stored secret, and use its time step up:
+ *  a code (or an older one) that was already accepted is refused, so a code
+ *  seen over a shoulder or in a log can't be replayed. The step is stored with
+ *  a conditional update, so two requests can't both spend the same code.
+ *  Until the `last_step` column exists (admin_credentials.sql) codes simply
+ *  aren't tracked. */
 export async function verifyStored(code: string): Promise<boolean> {
-  const { data, error } = await supabaseAdmin
+  let { data, error } = await supabaseAdmin
     .from('admin_mfa')
-    .select('secret')
+    .select('secret, last_step')
     .eq('owner', OWNER)
     .maybeSingle();
+  let tracked = true;
+  if (error && (error.message ?? '').includes('last_step')) {
+    tracked = false;
+    ({ data, error } = await supabaseAdmin.from('admin_mfa').select('secret').eq('owner', OWNER).maybeSingle());
+  }
   if (error || !data?.secret) return false;
-  return verifyTotp(code, data.secret as string);
+  const step = matchTotpStep(code, data.secret as string);
+  if (step === null) return false;
+  if (!tracked) return true;
+  const last = (data as { last_step?: number | string | null }).last_step;
+  if (last !== null && last !== undefined && step <= Number(last)) return false;
+  const { data: won, error: upErr } = await supabaseAdmin
+    .from('admin_mfa').update({ last_step: step }).eq('owner', OWNER)
+    .or(`last_step.is.null,last_step.lt.${step}`).select('owner');
+  if (upErr) return (upErr.message ?? '').includes('last_step'); // column missing: allow; any other fault: refuse
+  return (won?.length ?? 0) === 1;
 }

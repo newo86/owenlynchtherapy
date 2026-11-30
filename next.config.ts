@@ -23,12 +23,12 @@ const nextConfig: NextConfig = {
     // verified rollout because of those third-party widgets.
     const adminCsp = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://va.vercel-scripts.com https://www.google-analytics.com",
+      "script-src 'self' 'unsafe-inline' https://va.vercel-scripts.com",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data:",
-      "connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://va.vercel-scripts.com https://vitals.vercel-insights.com",
-      "frame-src 'self' https://www.googletagmanager.com",
+      "connect-src 'self' https://va.vercel-scripts.com https://vitals.vercel-insights.com",
+      "frame-src 'self'",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
@@ -36,9 +36,10 @@ const nextConfig: NextConfig = {
     ].join('; ');
 
     // Baseline CSP for the whole site (incl. marketing pages). More permissive
-    // than adminCsp because the public pages load Google Tag Manager, Google
-    // Maps embeds, the Psychology Today badge, Cloudflare Turnstile and Vercel
-    // Analytics. 'unsafe-inline' is required for GTM, JSON-LD, the PT badge and
+    // than adminCsp because the public pages load Google Tag Manager (only after
+    // the visitor accepts cookies; never on admin), the Psychology Today badge,
+    // Cloudflare Turnstile and Vercel Analytics. The map on /contact is a link,
+    // not an embed, so no Google Maps frame is allowed. 'unsafe-inline' is required for GTM, JSON-LD, the PT badge and
     // Next's inline hydration scripts; img-src is broad so analytics pixels and
     // CMS images aren't blocked. The stricter adminCsp is ALSO applied to
     // /admin/* (browsers enforce both policies there).
@@ -49,7 +50,7 @@ const nextConfig: NextConfig = {
       "img-src 'self' data: blob: https:",
       "font-src 'self' data:",
       "connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://stats.g.doubleclick.net https://va.vercel-scripts.com https://vitals.vercel-insights.com https://challenges.cloudflare.com https://*.psychologytoday.com",
-      "frame-src 'self' https://challenges.cloudflare.com https://www.google.com https://maps.google.com https://www.googletagmanager.com",
+      "frame-src 'self' https://challenges.cloudflare.com https://www.googletagmanager.com",
       "base-uri 'self'",
       "form-action 'self'",
       "object-src 'none'",
@@ -81,10 +82,24 @@ const nextConfig: NextConfig = {
           { key: 'Content-Security-Policy', value: adminCsp },
         ],
       },
+      // Private pages never pass their URL on as a referrer (a link opened in a
+      // new tab would otherwise hand a token URL to analytics as page_referrer).
+      // Listed AFTER the global rule so this one wins.
+      ...[
+        '/intake', '/values', '/preferences', '/unsubscribe', '/payment-confirmed',
+        '/waitlist/:path*', '/agreement/:path*', '/admin/:path*', '/admin-demo/:path*',
+      ].map(source => ({
+        source,
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      })),
     ];
   },
   async redirects() {
     return [
+      // Short way into the dashboard (Owen, 30 Nov 2026): /admin → /admin/intake.
+      // Same host and an exact path, so it can't loop; temporary so it can change.
+      { source: '/admin', destination: '/admin/intake', permanent: false },
+
       // High-intent legacy Wix URLs (catch trailing-slash variants too).
       {
         source: '/f{/}?',

@@ -6,6 +6,7 @@
 // address) are re-exported from the master config so a cloned practice's
 // emails and calendar events use ITS details, never Owen's.
 import { PRACTICE } from '@/practice.config';
+import { missedReceiptLine } from '@/lib/cancellations';
 import { messageBlocks } from './waitlistMessage';
 import { escapeHtml } from '@/lib/sanitise';
 
@@ -232,7 +233,7 @@ export interface ReceiptEmailInput {
   firstName: string;
   /** Client's full name — printed on the receipt ("Issued to"). */
   fullName: string;
-  /** e.g. "Thursday, 12 June 2026" */
+  /** e.g. "Friday 20 November 2026" */
   date: string;
   /** e.g. "5:00 pm" */
   time: string;
@@ -241,6 +242,8 @@ export interface ReceiptEmailInput {
   /** Where an in-person session took place (use inPersonAddressFor(session_date)).
    *  Falls back to the main venue when omitted. */
   inPersonAddress?: string;
+  /** A paid late-cancellation or no-show fee: the receipt says so instead of "Psychotherapy Session". */
+  missedKind?: 'late_cancellation' | 'no_show';
 }
 
 export function buildReceiptHtml(input: ReceiptEmailInput): string {
@@ -270,12 +273,12 @@ export function buildReceiptHtml(input: ReceiptEmailInput): string {
         </tr>
         <tr>
           <td style="padding:7px 0;color:#777;border-bottom:1px solid #F0EAE0;">Service</td>
-          <td style="padding:7px 0;text-align:right;border-bottom:1px solid #F0EAE0;">Psychotherapy Session (${PRACTICE.sessionMinutes} minutes)</td>
-        </tr>
+          <td style="padding:7px 0;text-align:right;border-bottom:1px solid #F0EAE0;">${input.missedKind ? escapeHtml(missedReceiptLine(input.missedKind)) : `Psychotherapy Session (${PRACTICE.sessionMinutes} minutes)`}</td>
+        </tr>${input.missedKind ? '' : `
         <tr>
           <td style="padding:7px 0;color:#777;border-bottom:1px solid #F0EAE0;">Format</td>
           <td style="padding:7px 0;text-align:right;border-bottom:1px solid #F0EAE0;">${formatCell}</td>
-        </tr>
+        </tr>`}
         <tr>
           <td style="padding:10px 0;font-weight:600;color:#2A4D3C;font-size:15px;">Amount</td>
           <td style="padding:10px 0;text-align:right;font-weight:600;color:#2A4D3C;font-size:15px;">&euro;${feeEuros}</td>
@@ -286,7 +289,7 @@ export function buildReceiptHtml(input: ReceiptEmailInput): string {
         </tr>
       </table>
     </div>
-    ${isOnline && TELEHEALTH_URL ? `<div style="background:#EEF6F0;border:1px solid #C3DDD0;border-radius:8px;padding:18px 20px;margin:0 0 24px;">
+    ${isOnline && TELEHEALTH_URL && !input.missedKind ? `<div style="background:#EEF6F0;border:1px solid #C3DDD0;border-radius:8px;padding:18px 20px;margin:0 0 24px;">
       <p style="margin:0 0 6px;font-size:12px;font-weight:600;color:#2A4D3C;letter-spacing:1px;text-transform:uppercase;">Your online waiting room</p>
       <p style="margin:0;font-size:13px;color:#555;line-height:1.6;">For future online sessions, join via your dedicated waiting room:<br>
       <a href="${TELEHEALTH_URL}" style="color:#4F8A68;font-weight:600;text-decoration:none;">${TELEHEALTH_URL}</a></p>
@@ -295,7 +298,7 @@ export function buildReceiptHtml(input: ReceiptEmailInput): string {
       If you have any questions, please email
       <a href="mailto:${CONTACT_EMAIL}" style="color:#C85A1A;text-decoration:none;">${CONTACT_EMAIL}</a>.
     </p>
-    <p style="color:#555;font-size:14px;line-height:1.7;margin:0 0 16px;">See you at your next session.</p>
+    <p style="color:#555;font-size:14px;line-height:1.7;margin:0 0 16px;">${input.missedKind ? 'Thank you, and take care.' : 'See you at your next session.'}</p>
     <p style="color:#2A4D3C;font-size:14px;margin:0;font-weight:500;">${PRACTICE.practitionerFirstName}</p>`);
 }
 
@@ -305,12 +308,14 @@ export interface PaymentPromptDigestItem {
   sessionId: string;
   /** e.g. "Aoife E." */
   label: string;
-  /** e.g. "Tue 2 Dec, 4:00pm" */
+  /** e.g. "Tue 2 Dec, 16:00" */
   when: string;
   /** An email address is on file and no receipt has gone yet. */
   canEmailReceipt: boolean;
   /** A receipt was already emailed for this session. */
   receiptAlreadySent?: boolean;
+  /** A late cancellation or no-show: the question and the receipt say so. */
+  missedKind?: 'late_cancellation' | 'no_show';
 }
 
 export interface PaymentPromptDigestInput {
@@ -337,7 +342,7 @@ export function buildPaymentPromptDigestHtml(input: PaymentPromptDigestInput): s
   const rows = input.items.map(i => `
     <div style="border:1px solid #E0D8CE;border-radius:8px;padding:18px 20px;background:#FAF7F2;margin:0 0 16px;">
       <p style="margin:0 0 12px;font-size:15px;color:#2A4D3C;line-height:1.5;">
-        Did <strong>${escapeHtml(i.label)}</strong> pay for ${escapeHtml(i.when)}?
+        Did <strong>${escapeHtml(i.label)}</strong> pay ${i.missedKind === 'late_cancellation' ? 'the late cancellation fee' : i.missedKind === 'no_show' ? 'the missed session fee' : 'for'} ${i.missedKind ? 'for ' : ''}${escapeHtml(i.when)}?
       </p>
       ${i.canEmailReceipt ? btn(paymentPromptLink(input.origin, i.sessionId, 'paid_receipt'), 'Paid, email receipt', true) : ''}
       ${btn(paymentPromptLink(input.origin, i.sessionId, 'paid_no_receipt'), 'Paid, no receipt', !i.canEmailReceipt)}
