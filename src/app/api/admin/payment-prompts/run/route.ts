@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { bearerMatches, requireAdmin } from '@/lib/adminAuth';
+import { fetchPromptSessions } from '@/lib/promptSessions';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { getResend } from '@/lib/resend';
 import { EMAIL_FROM, CONTACT_EMAIL, buildPaymentPromptDigestHtml } from '@/lib/emailTemplates';
@@ -91,14 +92,9 @@ async function run(): Promise<NextResponse> {
   }
 
   const since = new Date(now.getTime() - PROMPT_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  const { data: sessions, error } = await supabaseAdmin
-    .from('sessions')
-    .select('id, session_date, status, payment_status, fee, client_id, clients(full_name, email), receipt_sent_at')
-    .in('status', ['scheduled', 'attended'])
-    .eq('payment_status', 'unpaid')
-    .gte('session_date', since)
-    .lte('session_date', now.toISOString())
-    .order('session_date', { ascending: true });
+  const { data: sessions, error } = await fetchPromptSessions(
+    'id, session_date, status, payment_status, fee, client_id, clients(full_name, email), receipt_sent_at',
+    since, now.toISOString());
   if (error) {
     console.error('[payment-prompts] sessions query failed:', dbError(error));
     return NextResponse.json({ error: 'Failed to fetch sessions' }, { status: 500 });

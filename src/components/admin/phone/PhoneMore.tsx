@@ -11,6 +11,9 @@ import { clockTime, dublinYmd, shortDay } from '../desktopToday';
 import { DtDisclosure } from '../DtDisclosure';
 import { moneySummary } from '../moneySummary';
 import { howPaid } from '../paymentMethods';
+import { owedLabel } from '@/lib/cancellations';
+import { CancelledMissed } from '../CancelledMissed';
+import { OutcomeChooser, OutcomeNote, type OutcomeDone } from '../OutcomeChooser';
 import { IconChevronRight, IconCog, IconForms, IconMoney, IconWait } from '../sage';
 import type { ClientRow } from '../types';
 import { PhoneBand } from './PhoneBand';
@@ -62,13 +65,16 @@ export function PhoneMore({ clients, waiting, privacy, onTogglePrivacy, onOpenPa
 interface MoneyProps {
   clients: ClientRow[];
   onOpenSession: (id: string, option: 'paid') => void;
+  onChanged: () => void;
   /** The existing Revenue page and statement import, kept under the summary. */
   fullMoney: ReactNode;
 }
 
 /** Money sub-page: three numbers, what isn't paid, how people paid, paid recently. */
-export function PhoneMoney({ clients, onOpenSession, fullMoney }: MoneyProps) {
+export function PhoneMoney({ clients, onOpenSession, onChanged, fullMoney }: MoneyProps) {
   const [showAll, setShowAll] = useState(false);
+  const [chooseId, setChooseId] = useState<string | null>(null);
+  const [note, setNote] = useState<OutcomeDone | null>(null);
   const m = useMemo(() => moneySummary(clients, new Date()), [clients]);
   const total = m.methods.reduce((n, x) => n + x.cents, 0) || 1;
   const rows = showAll ? m.unpaid : m.unpaid.slice(0, 6);
@@ -83,19 +89,31 @@ export function PhoneMoney({ clients, onOpenSession, fullMoney }: MoneyProps) {
       </div>
 
       <h3 className="ph-section-title">Not paid yet</h3>
+      {note && <OutcomeNote note={note} onDismiss={() => { setNote(null); onChanged(); }} />}
       <div className="ph-card">
         {m.unpaid.length === 0 && <p className="ph-empty">Everyone has paid.</p>}
         {rows.map(({ s, c }) => (
-          <div key={s.id} className="ph-moneyrow">
-            <div className="ph-grow"><b className="pii">{c.full_name}</b><div className="ph-soft">{shortDay(dublinYmd(s.session_date))}, {clockTime(s.session_date)}</div></div>
+          <div key={s.id} className="ph-moneyrow" style={{ flexWrap: 'wrap' }}>
+            <div className="ph-grow"><b className="pii">{c.full_name}</b><div className="ph-soft">{shortDay(dublinYmd(s.session_date))}, {clockTime(s.session_date)}{owedLabel(s) ? ` · ${owedLabel(s)}` : ''}</div></div>
             <span className="ph-amt">{eur(s.fee)}</span>
             <button type="button" className="ph-smallbtn" aria-label={`Mark paid: ${c.full_name}, ${shortDay(dublinYmd(s.session_date))}`} onClick={() => onOpenSession(s.id, 'paid')}>Mark paid</button>
+            {chooseId !== s.id && (
+              <button type="button" className="ph-smallbtn" aria-label={`Cancelled or missed: ${c.full_name}, ${shortDay(dublinYmd(s.session_date))}`} onClick={() => setChooseId(s.id)}>Cancelled or missed</button>
+            )}
+            {chooseId === s.id && (
+              <div className="oc-wrap">
+                <OutcomeChooser session={s} who={c.full_name.split(' ')[0]} onCancel={() => setChooseId(null)}
+                  onDone={d => { setChooseId(null); setNote(d); onChanged(); }} />
+              </div>
+            )}
           </div>
         ))}
       </div>
       {m.unpaid.length > 6 && (
         <button type="button" className="ph-linkbtn" aria-expanded={showAll} onClick={() => setShowAll(a => !a)}>{showAll ? 'Show fewer' : `Show all (${m.unpaid.length})`}</button>
       )}
+
+      <CancelledMissed m={m} onChanged={onChanged} phone />
 
       <h3 className="ph-section-title">How people paid</h3>
       <div className="ph-card ph-pad">

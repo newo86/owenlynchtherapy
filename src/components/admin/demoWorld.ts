@@ -42,6 +42,19 @@ const NO_RECEIPT_WEEKS: Record<string, number[]> = {
   'demo-c1': [-6, -5], 'demo-c2': [-6], 'demo-c3': [-6], 'demo-c5': [-6, -5], 'demo-c7': [-5],
 };
 
+/** Cancelled and missed sessions (made-up): "spec id:week offset" -> what happened. All unpaid. */
+const iso = (nowMs: number, daysAgo: number) => new Date(nowMs - daysAgo * 86_400_000).toISOString();
+function missedDemo(nowMs: number): Record<string, Partial<SessionRow>> {
+  return {
+    'demo-c1:-3': { status: 'cancelled', cancelled_at: iso(nowMs, 24), cancelled_by: 'client', cancellation_notice: 'early', fee_waived_at: iso(nowMs, 24) },
+    'demo-c2:-2': { status: 'cancelled', cancelled_at: iso(nowMs, 15), cancelled_by: 'client', cancellation_notice: 'late' },
+    'demo-c4:-3': { status: 'no_show' },
+    'demo-c5:-2': { status: 'cancelled' },
+    'demo-c6:-4': { status: 'cancelled', cancelled_at: iso(nowMs, 30), cancelled_by: 'therapist', fee_waived_at: iso(nowMs, 30) },
+    'demo-c3:-4': { status: 'cancelled', cancelled_at: iso(nowMs, 29), cancelled_by: 'client', cancellation_notice: 'late', fee_waived_at: iso(nowMs, 20) },
+  };
+}
+
 export interface DemoWorld {
   nowMs: number;
   clients: ClientRow[];
@@ -111,6 +124,7 @@ export function buildDemoWorld(nowMs: number, opts: { calendarConnected?: boolea
   const prompts: DemoWorld['prompts'] = [];
   const venue = PRACTICE.address.venue;
 
+  const missed = missedDemo(nowMs);
   for (const spec of SPECS) {
     const own: SessionRow[] = [];
     for (let w = spec.from; w <= spec.to; w++) {
@@ -138,6 +152,11 @@ export function buildDemoWorld(nowMs: number, opts: { calendarConnected?: boolea
         gcal_event_id: spec.status === 'completed' ? null : `demo-evt-${spec.id}-${w + 10}`,
         session_reminders: [],
       };
+      const m = missed[`${spec.id}:${w}`];
+      if (m && past) {
+        Object.assign(s, m, { payment_status: 'unpaid', paid_at: null, paid_via: null, receipt_sent_at: null });
+        if (m.status === 'cancelled') s.gcal_event_id = null;
+      }
       own.push(s);
       if (unpaid) {
         prompts.push({

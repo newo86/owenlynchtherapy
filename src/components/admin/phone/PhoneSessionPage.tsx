@@ -21,6 +21,8 @@ import { clockTime, dublinYmd, firstName, longDay, shortDay } from '../desktopTo
 import { IconChart, IconClose, IconDone, IconForms, IconMail, IconMoney, IconMove, IconTrash } from '../sage';
 import type { FreeTimes } from '../useFreeTimes';
 import type { ClientRow, SessionRow } from '../types';
+import { OutcomeChooser } from '../OutcomeChooser';
+import { cancelKind, KIND_LABEL } from '@/lib/cancellations';
 import { setReceiptNotNeeded } from '../receiptActions';
 import { PhoneOpt } from './PhoneOpt';
 import type { PhoneOption } from './SwipeRow';
@@ -58,6 +60,8 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
   const [confirmForms, setConfirmForms] = useState(false);
 
   const paid = session.payment_status === 'paid';
+  const kind = cancelKind(session);
+  const canRecordMissed = !paid && new Date(session.session_date) <= new Date();
   const viaStripe = paid && Boolean(session.stripe_payment_intent_id);
   const scheduled = session.status === 'scheduled';
   const cancelled = session.status === 'cancelled';
@@ -256,6 +260,7 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
               <li className={paid ? 'is-ok' : ''}><Wallet aria-hidden /> {paid ? (viaStripe ? 'Paid by Stripe' : 'Paid') : cancelled ? 'Cancelled' : `Not paid yet · ${fee}`}</li>
               {paid && <li className={session.receipt_sent_at ? 'is-ok' : ''}><Receipt aria-hidden /> {session.receipt_sent_at ? `Receipt sent ${when(session.receipt_sent_at)}` : session.receipt_not_needed_at ? 'No receipt needed' : 'No receipt sent'}</li>}
               {attended && <li className="is-ok"><IconDone /> Attended</li>}
+              {kind && <li>{KIND_LABEL[kind]}{session.fee_waived_at ? ' · not charged' : ''}</li>}
               {online && PRACTICE.telehealthUrl && <li><Video aria-hidden /> <a href={PRACTICE.telehealthUrl} target="_blank" rel="noopener noreferrer">Open video room</a></li>}
             </ul>
           </section>
@@ -336,6 +341,18 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
             <PhoneOpt icon={<IconDone />} title="Session done" sub="Then choose payment and receipt" open={openOpt === 'done'} onToggle={() => toggle('done')} headRef={reg('done')}>
               {!paid && <PayHow value={payVia} onChange={setPayVia} disabled={busy} label="If they paid, how?" />}
               <SessionDoneOptions variant="panel" session={session} client={client} busy={busy} onChoose={c => void done(c)} onCancel={() => setOpenOpt(null)} />
+            </PhoneOpt>
+          )}
+
+          {canRecordMissed && (
+            <PhoneOpt icon={<IconMove />} title={kind === 'not_recorded' ? 'Add cancellation details' : 'Cancelled or missed'}
+              sub="Cancelled, didn’t come, or not charging" open={openOpt === 'missed'} onToggle={() => toggle('missed')} headRef={reg('missed')}>
+              <OutcomeChooser session={session} who={first} onCancel={() => setOpenOpt(null)}
+                onDone={d => {
+                  onChanged();
+                  onToast(d.text, d.undo ? async () => { await d.undo!(); onChanged(); } : undefined);
+                  onClose();
+                }} />
             </PhoneOpt>
           )}
 

@@ -19,6 +19,11 @@ export interface SessionRow {
   receipt_sent_at: string | null;
   /** Owen cleared it from "Needs receipt" without sending. Missing until the migration is applied. */
   receipt_not_needed_at?: string | null;
+  /** Cancelled/missed tracking (sessions_cancellations.sql). Missing until the migration is applied = not recorded. */
+  cancelled_at?: string | null;
+  cancelled_by?: 'client' | 'therapist' | string | null;
+  cancellation_notice?: 'early' | 'late' | string | null;
+  fee_waived_at?: string | null;
   notes: string | null;
   gcal_event_id?: string | null;
   /** Reminder log rows for this session (nested from session_reminders). */

@@ -13,6 +13,7 @@ import { CalendarMonth } from './CalendarMonth';
 import { SessionDoneOptions, type SessionDoneChoice } from './SessionDoneOptions';
 import { ClearOlderReceipts, ReceiptNote, type ReceiptNoteState } from './ClearReceipts';
 import { setReceiptNotNeeded } from './receiptActions';
+import { owesFee } from '@/lib/cancellations';
 import { needsReceipt, olderThan } from '@/lib/receiptNotNeeded';
 import { PRACTICE } from '@/practice.config';
 
@@ -116,8 +117,7 @@ export function SessionsList({ clients, events, weekOffset, onWeekOffsetChange, 
       // future recurring bookings are created unpaid and are not debt.
       if (filter === 'unpaid') {
         const d = new Date(s.session_date);
-        return s.payment_status !== 'paid' && s.payment_status !== 'refunded'
-          && s.status !== 'cancelled' && d <= now;
+        return owesFee(s, now) && d <= now;
       }
       if (filter === 'needs_receipt') {
         // Paid, no receipt sent, and not cleared with "No receipt needed".
@@ -129,8 +129,7 @@ export function SessionsList({ clients, events, weekOffset, onWeekOffsetChange, 
       }
       if (filter === 'unpaid_this_week') {
         const d = new Date(s.session_date);
-        return s.payment_status !== 'paid' && s.payment_status !== 'refunded'
-          && s.status !== 'cancelled' && d >= monday && d < sunday && d <= now;
+        return owesFee(s, now) && d >= monday && d < sunday && d <= now;
       }
       return true;
     });

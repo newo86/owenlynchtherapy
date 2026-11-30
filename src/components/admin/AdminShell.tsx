@@ -389,12 +389,14 @@ export function AdminShell() {
                   panelSessionId={sp.panel?.id ?? null}
                   onEditSession={(session, client) => setEditSession({ session, client })}
                   onOpenClient={setOpenClient}
+                  onChanged={() => void reload()}
                 />
               )}
               {section === 'revenue' && (
                 <DesktopMoney
                   clients={clients}
                   onOpenPanel={sp.open}
+                  onChanged={() => void reload()}
                   fullMoney={fullMoney}
                 />
               )}

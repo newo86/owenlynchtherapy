@@ -5,6 +5,8 @@
 // back button): three numbers, questionnaire results, what's coming up, and
 // "Details and records", which opens the existing client record.
 
+import { owesFee } from '@/lib/cancellations';
+import { ClientCancellations } from '../ClientCancellations';
 import { useMemo, useState } from 'react';
 import { dedupeSessions, displayFee } from '../api';
 import { ClientQuestionnaireResults } from '../Analytics';
@@ -66,18 +68,19 @@ interface PageProps {
   onSendForms: () => void;
   /** The existing client record (ClientDetail). */
   onDetails: () => void;
+  /** Reload the dashboard after a change. */
+  onChanged: () => void;
 }
 
 /** The body of a client's page (the sub-page frame comes from PhoneApp). */
-export function PhoneClientPage({ client, onOpenSession, onBook, onSendForms, onDetails }: PageProps) {
+export function PhoneClientPage({ client, onOpenSession, onBook, onSendForms, onDetails, onChanged }: PageProps) {
   const rows = useOpenRow();
   const now = new Date();
   const mine = dedupeSessions(client.sessions).filter(s => s.status !== 'cancelled');
   const soFar = mine.filter(s => new Date(s.session_date) <= now).length;
   const ahead = mine.filter(s => s.status === 'scheduled' && new Date(s.session_date) > now)
     .sort((a, b) => new Date(a.session_date).getTime() - new Date(b.session_date).getTime());
-  const owed = mine.filter(s => s.payment_status !== 'paid' && s.payment_status !== 'refunded'
-    && new Date(s.session_date) <= now && new Date(s.session_date) >= OUTSTANDING_FLOOR)
+  const owed = dedupeSessions(client.sessions).filter(s => owesFee(s, now) && new Date(s.session_date) >= OUTSTANDING_FLOOR)
     .reduce((n, s) => n + (s.fee ?? 0), 0);
 
   return (
@@ -102,6 +105,8 @@ export function PhoneClientPage({ client, onOpenSession, onBook, onSendForms, on
         <button type="button" className="ph-smallbtn is-yellow" onClick={() => onBook(client.id)}>Book next session</button>
         <button type="button" className="ph-smallbtn" onClick={onSendForms}>Send forms</button>
       </div>
+
+      <ClientCancellations key={`cx-${client.id}`} client={client} onChanged={onChanged} phone />
 
       <h3 className="ph-section-title">Questionnaire results</h3>
       <ClientQuestionnaireResults key={client.id} client={client} />

@@ -39,8 +39,10 @@ export async function closeOutSession(sessionId: string, opts: CloseOutOptions):
     clients: { id: string; full_name: string; email: string; is_low_cost?: boolean } | null;
   }).clients;
 
-  // 1. Mark attended.
-  const { error: updateErr } = await supabaseAdmin
+  // 1. Mark attended. A late cancellation or no-show (fee due) being paid
+  //    keeps its status: it was not attended.
+  const keepStatus = session.status === 'cancelled' || session.status === 'no_show';
+  const { error: updateErr } = keepStatus ? { error: null } : await supabaseAdmin
     .from('sessions')
     .update({ status: 'attended' })
     .eq('id', sessionId);

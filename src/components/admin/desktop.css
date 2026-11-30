@@ -274,3 +274,24 @@
 .admin-root .rcpt-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
 .admin-root .rcpt-row-btn { min-height: 44px; }
 .admin-root .rcpt-bar .rcpt-note { flex: 1 1 320px; }
+
+/* "Cancelled or missed" chooser and the Cancelled and missed group */
+.admin-root .oc { margin: 0; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--sd-pill); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.admin-root .oc-legend { padding: 0; font-weight: 600; font-size: 15px; color: var(--sd-ink); }
+.admin-root .oc-opt { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; border-radius: 12px; background: var(--sd-page); color: var(--sd-ink); font-size: 15px; line-height: 1.35; cursor: pointer; }
+.admin-root .oc-opt input { width: 20px; height: 20px; flex: none; accent-color: var(--sd-ink); }
+.admin-root .oc-opt.is-on { box-shadow: inset 0 0 0 2px var(--sd-ink); }
+.admin-root .oc-opt:focus-within { outline: 2px solid var(--sd-ink); outline-offset: 2px; }
+.admin-root .oc-sum { margin: 0; font-size: 14px; color: var(--sd-ink-soft); }
+.admin-root .oc-err { margin: 0; font-size: 14px; color: var(--sd-danger); }
+.admin-root .oc-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.admin-root .oc-btns .dt-btn { background: var(--sd-page); }
+.admin-root .oc-wrap { flex: 1 1 100%; }
+.admin-root .dt-lrow-wrap { flex-wrap: wrap; }
+.admin-root .dt-tagsm { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 8px; background: var(--sd-pill); font-size: 13px; font-weight: 600; color: var(--sd-ink); }
+.admin-root .cm-counts { width: 100%; border-collapse: collapse; font-size: 15px; }
+.admin-root .cm-counts th, .admin-root .cm-counts td { padding: 6px 4px; text-align: right; color: var(--sd-ink); }
+.admin-root .cm-counts th:first-child, .admin-root .cm-counts td:first-child { text-align: left; }
+.admin-root .cm-counts thead th { font-size: 13px; font-weight: 600; color: var(--sd-ink-soft); }
+.admin-root .cm-counts tbody th { font-weight: 400; }
+.admin-root .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

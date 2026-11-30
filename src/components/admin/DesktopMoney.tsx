@@ -16,12 +16,17 @@ import { DesktopPage } from './DesktopPage';
 import { DtDisclosure } from './DtDisclosure';
 import { clockTime, dublinYmd, shortDay } from './desktopToday';
 import { moneySummary } from './moneySummary';
+import { owedLabel } from '@/lib/cancellations';
+import { CancelledMissed } from './CancelledMissed';
+import { OutcomeChooser, OutcomeNote, type OutcomeDone } from './OutcomeChooser';
 import type { PanelOption } from './SessionPanel';
 import type { ClientRow } from './types';
 
 interface Props {
   clients: ClientRow[];
   onOpenPanel: (sessionId: string, option?: PanelOption | null) => void;
+  /** Reload the dashboard after a change. */
+  onChanged: () => void;
   /** The existing Revenue page and statement import, kept under the summary. */
   fullMoney: ReactNode;
 }
@@ -31,12 +36,15 @@ const FIRST_ROWS = 6;
 /** Whole euros with a thousands separator: €1,140. */
 const eur = (cents: number) => `€${Math.round(cents / 100).toLocaleString('en-IE')}`;
 
-export function DesktopMoney({ clients, onOpenPanel, fullMoney }: Props) {
+export function DesktopMoney({ clients, onOpenPanel, onChanged, fullMoney }: Props) {
   const [showAll, setShowAll] = useState(false);
+  const [chooseId, setChooseId] = useState<string | null>(null);
+  const [note, setNote] = useState<OutcomeDone | null>(null);
   const now = new Date();
   const monthName = now.toLocaleDateString('en-IE', { month: 'long', timeZone: 'Europe/Dublin' });
 
-  const { paidNow, paidCents, unpaid, unpaidCents, methods } = useMemo(() => moneySummary(clients, new Date()), [clients]);
+  const summary = useMemo(() => moneySummary(clients, new Date()), [clients]);
+  const { paidNow, paidCents, unpaid, unpaidCents, methods } = summary;
   const total = methods.reduce((n, m) => n + m.cents, 0) || 1;
   const rows = showAll ? unpaid : unpaid.slice(0, FIRST_ROWS);
 
@@ -60,12 +68,14 @@ export function DesktopMoney({ clients, onOpenPanel, fullMoney }: Props) {
         <div className="dt-cols dt-cols-money">
           <div className="dt-group">
             <h2 className="dt-h">Not paid yet</h2>
+            {note && <OutcomeNote note={note} onDismiss={() => { setNote(null); onChanged(); }} />}
             <div className="dt-card">
               {unpaid.length === 0 && <p className="dt-hint dt-empty">Everything is paid.</p>}
               {rows.map(({ s, c }) => (
-                <div key={s.id} className="dt-lrow dt-lrow-static">
+                <div key={s.id} className="dt-lrow dt-lrow-static dt-lrow-wrap">
                   <div className="dt-grow">
                     <b className="pii">{c.full_name}</b>
+                    {owedLabel(s) && <span className="dt-tagsm">{owedLabel(s)}</span>}
                     <div className="dt-soft">{shortDay(dublinYmd(s.session_date))}, {clockTime(s.session_date)}</div>
                   </div>
                   <span className="dt-amt">{eur(s.fee)}</span>
@@ -73,6 +83,18 @@ export function DesktopMoney({ clients, onOpenPanel, fullMoney }: Props) {
                     onClick={() => onOpenPanel(s.id, 'paid')}>
                     Mark paid
                   </button>
+                  {chooseId !== s.id && (
+                    <button type="button" className="dt-btn" aria-label={`Cancelled or missed: ${c.full_name}, ${shortDay(dublinYmd(s.session_date))}`}
+                      onClick={() => setChooseId(s.id)}>
+                      Cancelled or missed
+                    </button>
+                  )}
+                  {chooseId === s.id && (
+                    <div className="oc-wrap">
+                      <OutcomeChooser session={s} who={c.full_name.split(' ')[0]} onCancel={() => setChooseId(null)}
+                        onDone={d => { setChooseId(null); setNote(d); onChanged(); }} />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -84,6 +106,7 @@ export function DesktopMoney({ clients, onOpenPanel, fullMoney }: Props) {
           </div>
 
           <div className="dt-stack">
+            <CancelledMissed m={summary} onChanged={onChanged} />
             <div className="dt-group">
               <h2 className="dt-h">How people paid <small>{monthName}</small></h2>
               <div className="dt-card dt-pad">

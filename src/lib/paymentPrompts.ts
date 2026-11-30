@@ -6,6 +6,7 @@
 // All instants are UTC; Dublin wall-clock is only used where a human sees it.
 
 import { PRACTICE } from '@/practice.config';
+import { promptableStatus } from '@/lib/cancellations';
 import { localDublinToUtcIso } from '@/lib/dateUtils';
 
 const MIN = 60_000;
@@ -30,6 +31,9 @@ export interface PromptSession {
   status: string;
   payment_status: string;
   fee: number | null;
+  cancellation_notice?: string | null;
+  cancelled_by?: string | null;
+  fee_waived_at?: string | null;
 }
 
 export interface PromptRow {
@@ -67,7 +71,7 @@ export function sessionsNeedingPrompt<S extends PromptSession>(
       const end = start + PRACTICE.sessionMinutes * MIN;
       if (end + PROMPT_AFTER_END_MINUTES * MIN > nowMs) return false;
       if (start < nowMs - PROMPT_WINDOW_DAYS * DAY) return false;
-      if (s.status !== 'scheduled' && s.status !== 'attended') return false;
+      if (!promptableStatus(s)) return false;
       if (s.payment_status !== 'unpaid') return false;
       if (!s.fee || s.fee <= 0) return false;
       const p = byId.get(s.id);

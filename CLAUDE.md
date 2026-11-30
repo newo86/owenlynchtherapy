@@ -93,7 +93,7 @@ comes back poor, redo it one level up and log it under "Where the line is".
   `NeedsDecision.tsx` (+ `needsAttention.ts`, `FollowedQuiet.tsx`). Money's
   numbers: `moneySummary.ts`, `paymentMethods.ts` (how they paid; `PayHow.tsx`
   is the Revolut/Cash/Card choice; `src/lib/paidVia.ts` stores it, migration
-  `payments_paid_via.sql`, optional). "No receipt needed": `receiptNotNeeded.ts` (the one "needs receipt" rule), route `sessions/receipt-not-needed`, `ClearReceipts.tsx`, migration `sessions_receipt_not_needed.sql` (optional). Dashboard times are 24-hour; client
+  `payments_paid_via.sql`, optional). "No receipt needed": `receiptNotNeeded.ts` (the one "needs receipt" rule), route `sessions/receipt-not-needed`, `ClearReceipts.tsx`, migration `sessions_receipt_not_needed.sql` (optional). Cancelled/missed: `src/lib/cancellations.ts` (the one "owes a fee" rule), route `sessions/outcome`, `OutcomeChooser.tsx`, `CancelledMissed.tsx`, `ClientCancellations.tsx`, migration `sessions_cancellations.sql` (optional). Dashboard times are 24-hour; client
   emails keep 12-hour (docs/OPERATIONS.md, "Times are 24-hour")
 - Sage Diary look (Nov 2026): tokens `--sd-*` in `admin.css` + `sageDiary` in
   `theme.ts`; shared pieces in `src/components/admin/sage/` (SageHeaderBand,

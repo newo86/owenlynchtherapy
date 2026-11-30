@@ -19,6 +19,8 @@ import { PRACTICE } from '@/practice.config';
 import { adminFetch, displayFee } from './api';
 import { SessionDoneOptions, type SessionDoneChoice } from './SessionDoneOptions';
 import { SendReminderModal } from './SendReminderModal';
+import { OutcomeChooser, OutcomeNote, type OutcomeDone } from './OutcomeChooser';
+import { cancelKind, KIND_LABEL } from '@/lib/cancellations';
 import { setReceiptNotNeeded } from './receiptActions';
 import { PayHow } from './PayHow';
 import { defaultPayChoice, type PayChoice } from './paymentMethods';
@@ -26,7 +28,7 @@ import { IconChart, IconClose, IconDone, IconMail, IconMoney, IconMove } from '.
 import { clockTime, dublinYmd, firstName, shortDay } from './desktopToday';
 import type { ClientRow, SessionRow } from './types';
 
-export type PanelOption = 'done' | 'paid' | 'receipt';
+export type PanelOption = 'done' | 'paid' | 'receipt' | 'missed';
 
 const PAY_LABEL: Record<PayChoice, string> = { revolut: 'Revolut', cash: 'Cash', card: 'Card' };
 
@@ -74,6 +76,7 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [reminderOpen, setReminderOpen] = useState(false);
+  const [outcomeNote, setOutcomeNote] = useState<OutcomeDone | null>(null);
   const reminderTile = useRef<HTMLButtonElement>(null);
   // How they paid: Revolut, or Cash for a low-cost client.
   const [payVia, setPayVia] = useState<PayChoice>(() => defaultPayChoice(client));
@@ -87,6 +90,8 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
   const firstReminder = session.session_reminders?.map(r => r.sent_at).sort()[0] ?? null;
   const upcoming = scheduled && new Date(session.session_date) > new Date(Date.now() - 60 * 60_000);
   const optedOut = Boolean(client.reminders_opted_out);
+  const kind = cancelKind(session);
+  const canRecordMissed = !paid && new Date(session.session_date) <= new Date();
 
   // Focus: into the panel on open (the option a quick action asked for, else
   // the close button, as in the prototype).
@@ -213,6 +218,7 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
         </div>
 
         <div className="dt-panel-body">
+          {outcomeNote && <OutcomeNote note={outcomeNote} onDismiss={() => { setOutcomeNote(null); onChanged(); }} />}
           {msg && <p className={`dt-msg${msg.ok ? '' : ' is-error'}`} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p>}
 
           <section className="dt-opt dt-status" aria-label="Where this session stands">
@@ -227,6 +233,7 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
                 </li>
               )}
               {attended && <li className="is-ok"><IconDone /> Attended</li>}
+              {kind && <li>{KIND_LABEL[kind]}{session.fee_waived_at ? ' · not charged' : ''}</li>}
               {online && PRACTICE.telehealthUrl && (
                 <li><Video size={16} aria-hidden /> <a href={PRACTICE.telehealthUrl} target="_blank" rel="noopener noreferrer">Open video room</a></li>
               )}
@@ -266,6 +273,15 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
               <button type="button" className="dt-btn is-main" disabled={busy} onClick={() => void markPaid()}>
                 {busy ? 'Saving…' : `Mark ${displayFee(session.fee)} as paid`}
               </button>
+            </Opt>
+          )}
+
+          {canRecordMissed && (
+            <Opt id="missed" icon={<IconMove />} title={kind === 'not_recorded' ? 'Add cancellation details' : 'Cancelled or missed'}
+              sub="Cancelled, didn’t come, or not charging"
+              open={openOpt === 'missed'} onToggle={() => toggle('missed')} optRef={reg('missed')}>
+              <OutcomeChooser session={session} who={first} onCancel={() => setOpenOpt(null)}
+                onDone={d => { setOpenOpt(null); setOutcomeNote(d); onChanged(); }} />
             </Opt>
           )}
 

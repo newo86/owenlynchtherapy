@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/adminAuth';
+import { promptableStatus } from '@/lib/cancellations';
+import { fetchPromptSessions } from '@/lib/promptSessions';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { closeOutSession } from '@/lib/closeOutSession';
 import {
@@ -29,14 +31,9 @@ export async function GET(req: NextRequest) {
 
   const now = new Date();
   const since = new Date(now.getTime() - PROMPT_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  const { data: sessions, error } = await supabaseAdmin
-    .from('sessions')
-    .select('id, session_date, status, payment_status, fee, client_id, receipt_sent_at, clients(full_name, email)')
-    .in('status', ['scheduled', 'attended'])
-    .eq('payment_status', 'unpaid')
-    .gte('session_date', since)
-    .lte('session_date', now.toISOString())
-    .order('session_date', { ascending: true });
+  const { data: sessions, error } = await fetchPromptSessions(
+    'id, session_date, status, payment_status, fee, client_id, receipt_sent_at, clients(full_name, email)',
+    since, now.toISOString());
   if (error) {
     console.error('[payment-prompts] sessions query failed:', dbError(error));
     return NextResponse.json({ error: 'Failed to fetch sessions' }, { status: 500 });
@@ -125,7 +122,7 @@ export async function POST(req: NextRequest) {
   // Re-read the session: never act on what the dashboard last showed.
   const { data: session, error: fetchErr } = await supabaseAdmin
     .from('sessions')
-    .select('id, status, payment_status')
+    .select('*')
     .eq('id', sessionId)
     .single();
   if (fetchErr || !session) {
@@ -146,7 +143,7 @@ export async function POST(req: NextRequest) {
     await resolve('already_paid');
     return NextResponse.json({ ok: true, alreadyPaid: true, outcome: 'already_paid' }, { headers: noCache });
   }
-  if (session.payment_status !== 'unpaid' || (session.status !== 'scheduled' && session.status !== 'attended')) {
+  if (session.payment_status !== 'unpaid' || !promptableStatus(session)) {
     return NextResponse.json(
       { error: `This session is ${session.status === 'scheduled' || session.status === 'attended' ? session.payment_status : session.status}, so there's nothing to record.` },
       { status: 409 },

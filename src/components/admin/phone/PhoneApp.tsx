@@ -190,7 +190,7 @@ export function PhoneApp(p: Props) {
     const monthName = new Date().toLocaleDateString('en-IE', { month: 'long', timeZone: 'Europe/Dublin' });
     switch (pg.kind) {
       case 'money':
-        return { title: 'Money', sub: `${monthName} so far`, body: <PhoneMoney clients={clients} onOpenSession={(id, o) => openSession(id, o)} fullMoney={p.fullMoney} /> };
+        return { title: 'Money', sub: `${monthName} so far`, body: <PhoneMoney clients={clients} onChanged={refresh} onOpenSession={(id, o) => openSession(id, o)} fullMoney={p.fullMoney} /> };
       case 'forms':
         return { title: 'Forms', sub: 'Send to a client, or download a PDF', body: <FormsBody clients={clients} submissions={p.submissions} tokens={p.tokens} formsTab={p.formsTab} onNewClient={p.onNewClient} /> };
       case 'waitlist':
@@ -229,7 +229,7 @@ export function PhoneApp(p: Props) {
           body: <PhoneClientPage client={c} onOpenSession={(id, o) => openSession(id, o)}
             onBook={id => openSheet({ title: 'Book next session', clientId: id })}
             onSendForms={() => push({ kind: 'forms', back: firstName(c.full_name) })}
-            onDetails={() => p.onOpenClientRecord(c)} />,
+            onDetails={() => p.onOpenClientRecord(c)} onChanged={refresh} />,
         };
       }
     }

@@ -10,6 +10,7 @@
 //  - forms: intake forms sent, not returned, still valid.
 //  - unlinked: Google Calendar events that match no client session.
 import { PROMPT_WINDOW_DAYS } from '@/lib/paymentPrompts';
+import { owesFee } from '@/lib/cancellations';
 import { needsReceipt, olderThan } from '@/lib/receiptNotNeeded';
 import { dedupeSessions, displayFee, isSameDay } from './api';
 import type { CalendarEvent, ClientRow, TokenRow } from './types';
@@ -65,8 +66,8 @@ export function attentionNotices(
   const nowMs = now.getTime();
   const past = all.filter(s => s.status !== 'cancelled' && new Date(s.session_date).getTime() <= nowMs && new Date(s.session_date) >= FLOOR);
 
-  const unpaid = past.filter(s =>
-    s.payment_status !== 'paid' && s.payment_status !== 'refunded'
+  // Still owed: late cancellations and no-shows count; free cancellations and waived sessions do not.
+  const unpaid = all.filter(s => owesFee(s, now) && new Date(s.session_date) >= FLOOR
     && new Date(s.session_date).getTime() < nowMs - PROMPT_WINDOW_DAYS * DAY);
   const unpaidCents = unpaid.reduce((n, s) => n + (s.fee ?? 0), 0);
 

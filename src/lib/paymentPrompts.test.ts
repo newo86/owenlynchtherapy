@@ -27,14 +27,18 @@ describe('sessionsNeedingPrompt', () => {
   it('ignores sessions that started more than 7 days ago', () => {
     expect(sessionsNeedingPrompt([sess('old', '2026-11-24T16:00:00Z'), sess('ok', '2026-11-26T16:00:00Z')], [], now).map(s => s.id)).toEqual(['ok']);
   });
-  it('only scheduled or attended, never cancelled or no-show', () => {
+  it('scheduled, attended, no-show and late cancellations; never free or waived ones', () => {
     const list = [
       sess('s', '2026-12-02T10:00:00Z', { status: 'scheduled' }),
       sess('a', '2026-12-02T11:00:00Z', { status: 'attended' }),
       sess('c', '2026-12-02T12:00:00Z', { status: 'cancelled' }),
+      sess('free', '2026-12-02T12:30:00Z', { status: 'cancelled', cancellation_notice: 'early' }),
+      sess('late', '2026-12-02T12:40:00Z', { status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'client' }),
+      sess('me', '2026-12-02T12:50:00Z', { status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'therapist' }),
       sess('n', '2026-12-02T13:00:00Z', { status: 'no_show' }),
+      sess('w', '2026-12-02T13:10:00Z', { status: 'no_show', fee_waived_at: '2026-12-03T09:00:00Z' }),
     ];
-    expect(ids(sessionsNeedingPrompt(list, [], now))).toEqual(['s', 'a']);
+    expect(ids(sessionsNeedingPrompt(list, [], now))).toEqual(['s', 'a', 'late', 'n']);
   });
   it('skips paid, refunded and zero-fee sessions', () => {
     const list = [
