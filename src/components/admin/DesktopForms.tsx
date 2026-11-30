@@ -6,7 +6,7 @@
 //    private intake link and emails it after you confirm); PDF is the blank.
 //  - Therapeutic agreement, Privacy policy: PDFs only (the agreement goes with
 //    the intake form).
-//  - Values and Therapy preferences questionnaires: Send goes to the existing
+//  - Values, Therapy preferences and OCI-R questionnaires: Send goes to the existing
 //    "Send a questionnaire" panel below (link or email, test mode, send to all,
 //    each with its confirm); there is no blank PDF of these.
 // Between: "Sign the agreement again" (AgreementCard). Below: that panel and the questionnaire results (also shown on each client's
@@ -31,7 +31,7 @@ interface Props {
 
 type Row = {
   id: string; title: string; desc: string;
-  send?: 'intake' | 'values' | 'cnip';
+  send?: 'intake' | 'values' | 'cnip' | 'ocir';
   pdf?: { form: string; file: string };
   note?: string;
 };
@@ -41,6 +41,7 @@ const ROWS: Row[] = [
   { id: 'privacy', title: 'Privacy policy', desc: 'How client information is kept and deleted', pdf: { form: 'privacy', file: 'privacy-policy.pdf' }, note: 'Sent with the intake form' },
   { id: 'values', title: 'Values questionnaire', desc: 'What matters to them, at the start', send: 'values' },
   { id: 'cnip', title: 'Therapy preferences (C–NIP–2)', desc: 'What they want from therapy', send: 'cnip' },
+  { id: 'ocir', title: 'OCI-R', desc: 'Obsessive-compulsive experiences, past month (scores for you only)', send: 'ocir' },
 ];
 
 export function DesktopForms({ clients, submissions, tokens, formsTab, onNewClient }: Props) {
@@ -54,9 +55,9 @@ export function DesktopForms({ clients, submissions, tokens, formsTab, onNewClie
 /** The Forms page without its band (also the phone's Forms sub-page). */
 export function FormsBody({ clients, submissions, tokens, formsTab, onNewClient }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
-  const [preset, setPreset] = useState<{ kind: 'values' | 'cnip'; n: number } | undefined>();
+  const [preset, setPreset] = useState<{ kind: 'values' | 'cnip' | 'ocir'; n: number } | undefined>();
 
-  function send(kind: 'intake' | 'values' | 'cnip') {
+  function send(kind: 'intake' | 'values' | 'cnip' | 'ocir') {
     if (kind === 'intake') { onNewClient(); return; }
     setPreset(p => ({ kind, n: (p?.n ?? 0) + 1 }));
     window.setTimeout(() => {

@@ -370,7 +370,7 @@ export function buildPaymentPromptDigestHtml(input: PaymentPromptDigestInput): s
 
 export interface QuestionnaireEmailInput {
   firstName: string;
-  kind: 'values' | 'cnip';
+  kind: 'values' | 'cnip' | 'ocir';
   url: string;
   ttlDays: number;
 }
@@ -378,7 +378,9 @@ export interface QuestionnaireEmailInput {
 export function buildQuestionnaireHtml(input: QuestionnaireEmailInput): string {
   const firstName = escapeHtml(input.firstName);
   if (input.kind === 'values') return buildValuesQuestionnaireHtml(firstName, input.url, input.ttlDays);
-  const intro = `I&rsquo;d like therapy to fit you as well as it can. This short questionnaire asks how you&rsquo;d like a therapist to work with you. It takes about five minutes, there are no right or wrong answers, and we can talk through it together in a session.`;
+  const intro = input.kind === 'ocir'
+    ? `This short questionnaire ${OCIR_ASKS} It takes about five minutes and there are no right or wrong answers.`
+    : `I&rsquo;d like therapy to fit you as well as it can. This short questionnaire asks how you&rsquo;d like a therapist to work with you. It takes about five minutes, there are no right or wrong answers, and we can talk through it together in a session.`;
   const button = 'Open the questionnaire';
   return emailShell(`
     <p style="color:#2A4D3C;font-size:16px;margin:0 0 16px;font-weight:400;">Hi ${firstName},</p>
@@ -518,33 +520,56 @@ function buildValuesQuestionnaireHtml(firstName: string, url: string, ttlDays: n
 
 // ── Both questionnaires in one email (Owen's wording, Nov 2026) ─────────────
 
+/** The OCI-R in a client email: what it asks, without naming a condition. */
+const OCIR_ASKS = 'asks how much some common experiences, like checking things, keeping things in order or unwanted thoughts, have bothered you over the past month. It gives me a clearer picture of how things have been for you day to day.';
+
 export interface QuestionnaireBundleEmailInput {
   firstName: string;
-  valuesUrl: string;
-  cnipUrl: string;
+  /** Two or three private links; sections appear in the order values, C–NIP–2, OCI-R. */
+  urls: { values?: string; cnip?: string; ocir?: string };
   ttlDays: number;
 }
 
+/** One email carrying several questionnaires. With values + C–NIP–2 it is the
+ *  wording Owen approved (Nov 2026); the OCI-R adds its own short section. */
 export function buildQuestionnaireBundleHtml(input: QuestionnaireBundleEmailInput): string {
   const firstName = escapeHtml(input.firstName);
   const p = (t: string) => `<p style="color:#555;font-size:14px;line-height:1.7;margin:0 0 16px;">${t}</p>`;
   const h = (t: string) => `<p style="color:#2A4D3C;font-size:15px;font-weight:600;margin:28px 0 8px;">${t}</p>`;
   const btn = (url: string, label: string) =>
     `<a href="${url}" style="display:inline-block;background-color:#C85A1A;color:#FFFFFF;padding:13px 28px;border-radius:6px;text-decoration:none;font-size:13px;font-weight:600;margin:4px 0 8px;">${label}</a>`;
+
+  const sections: string[] = [];
+  const n = () => sections.length + 1;
+  if (input.urls.values) {
+    sections.push(`${h(`${n()}. Finding your values <span style="font-weight:400;color:#777;">(about 10 minutes)</span>`)}
+    ${VALUES_PARAGRAPHS.map(p).join('\n    ')}
+    ${btn(input.urls.values, 'Find your values')}`);
+  }
+  if (input.urls.cnip) {
+    sections.push(`${h(`${n()}. Your therapy preferences <span style="font-weight:400;color:#777;">(about 5 minutes)</span>`)}
+    ${p('This one is about how you&rsquo;d like therapy to be for you: for example, how much you&rsquo;d like me to lead, whether you&rsquo;d like things to do between sessions, or how much you&rsquo;d like to focus on feelings. It helps me make our work fit you as well as it can, and we can talk through it together in a session.')}
+    ${btn(input.urls.cnip, 'Your therapy preferences')}`);
+  }
+  if (input.urls.ocir) {
+    sections.push(`${h(`${n()}. How things have been <span style="font-weight:400;color:#777;">(about 5 minutes)</span>`)}
+    ${p(`This one ${OCIR_ASKS}`)}
+    ${btn(input.urls.ocir, 'Open the questionnaire')}`);
+  }
+  const count = sections.length;
+  const intro = count >= 3
+    ? 'Just a quick email with three short questionnaires. All three are completely optional, and there are no right or wrong answers.'
+    : 'Just a quick email with two short questionnaires. Both are completely optional, and there are no right or wrong answers.';
+
   return emailShell(`
     <p style="color:#2A4D3C;font-size:16px;margin:0 0 16px;font-weight:400;">Hi ${firstName},</p>
-    ${p('Just a quick email with two short questionnaires. Both are completely optional, and there are no right or wrong answers.')}
-    ${h('1. Finding your values <span style="font-weight:400;color:#777;">(about 10 minutes)</span>')}
-    ${VALUES_PARAGRAPHS.map(p).join('\n    ')}
-    ${btn(input.valuesUrl, 'Find your values')}
-    ${h('2. Your therapy preferences <span style="font-weight:400;color:#777;">(about 5 minutes)</span>')}
-    ${p('This one is about how you&rsquo;d like therapy to be for you: for example, how much you&rsquo;d like me to lead, whether you&rsquo;d like things to do between sessions, or how much you&rsquo;d like to focus on feelings. It helps me make our work fit you as well as it can, and we can talk through it together in a session.')}
-    ${btn(input.cnipUrl, 'Your therapy preferences')}
+    ${p(intro)}
+    ${sections.join('\n    ')}${input.urls.cnip ? `
     <div style="background:#F5F0E8;border-radius:8px;padding:16px 18px;margin:24px 0 0;">
       <p style="color:#555;font-size:13px;line-height:1.7;margin:0;">
         On the therapy preferences one, each row has two options with a scale from 3 to &minus;3 between them. The minus numbers on the right-hand side don&rsquo;t mean anything negative. They just show which side you lean towards: 3 is a strong preference for the left-hand option, &minus;3 a strong preference for the right-hand option, and 0 means no preference either way. Both sides are equally fine.
       </p>
-    </div>
+    </div>` : ''}
     <p style="color:#777;font-size:13px;line-height:1.7;margin:24px 0 0;">
       The links are private to you and stay open for ${input.ttlDays} days. If one runs out or anything doesn&rsquo;t work, just let me know.
     </p>

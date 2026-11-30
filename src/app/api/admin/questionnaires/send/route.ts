@@ -5,14 +5,15 @@ import { rateLimit } from '@/lib/rateLimit';
 import { CONTACT_EMAIL } from '@/lib/emailTemplates';
 import { PRACTICE } from '@/practice.config';
 import { TEST_CLIENT_ID } from '@/lib/questionnaires/tokens';
-import { issueQuestionnaires, SEND_CHOICES, type SendChoice } from '@/lib/questionnaires/send';
+import { issueQuestionnaires, parseKinds } from '@/lib/questionnaires/send';
 
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * POST /api/admin/questionnaires/send
- * body: { client_id, kind: 'values' | 'cnip' | 'both', email?: boolean }
+ * body: { client_id, kinds: ('values' | 'cnip' | 'ocir')[], email?: boolean }
+ *       (or the older `kind`: 'values' | 'cnip' | 'ocir' | 'both')
  *
  * client_id 'test' makes test links for the practitioner: no client record,
  * emails (the links and, for values, the results copy) go to CONTACT_EMAIL.
@@ -30,15 +31,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Too many requests. Please try again later.' }, { status: 429 });
   }
 
-  let body: { client_id?: unknown; kind?: unknown; email?: unknown };
+  let body: { client_id?: unknown; kind?: unknown; kinds?: unknown; email?: unknown };
   try { body = await req.json(); } catch {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
   const clientId = typeof body.client_id === 'string' ? body.client_id : '';
-  const choice = body.kind as SendChoice;
+  const kinds = parseKinds(body);
   const isTest = clientId === TEST_CLIENT_ID;
   if (!isTest && !UUID_RE.test(clientId)) return NextResponse.json({ error: 'client_id is required' }, { status: 400 });
-  if (!SEND_CHOICES.includes(choice)) return NextResponse.json({ error: 'Unknown questionnaire' }, { status: 400 });
+  if (!kinds) return NextResponse.json({ error: 'Unknown questionnaire' }, { status: 400 });
 
   let client: { full_name: string; email: string };
   if (isTest) {
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest) {
   const r = await issueQuestionnaires({
     clientId: isTest ? null : clientId,
     isTest,
-    choice,
+    kinds,
     email: body.email === true,
     firstName: client.full_name.trim().split(/\s+/)[0] ?? '',
     recipientEmail: client.email,
@@ -63,7 +64,7 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json(
-    { urls: r.urls, url: r.urls.values ?? r.urls.cnip, expires_at: r.expiresAt, emailed: r.emailed, email_error: r.emailError },
+    { urls: r.urls, url: r.urls.values ?? r.urls.cnip ?? r.urls.ocir, expires_at: r.expiresAt, emailed: r.emailed, email_error: r.emailError },
     { headers: noCache },
   );
 }

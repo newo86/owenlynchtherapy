@@ -2,22 +2,32 @@ import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { getResend } from '@/lib/resend';
 import { EMAIL_FROM, buildQuestionnaireHtml, buildQuestionnaireBundleHtml } from '@/lib/emailTemplates';
 import { SITE_URL } from '@/practice.config';
-import { KIND_PATHS, LINK_TTL_DAYS, newToken, type QuestionnaireKind } from './tokens';
+import { KIND_PATHS, LINK_TTL_DAYS, QUESTIONNAIRE_KINDS, newToken, type QuestionnaireKind } from './tokens';
 
 // Server-only. Creates private questionnaire links for one recipient and,
 // when asked, emails them. Shared by the single send and the bulk send.
 
-export type SendChoice = QuestionnaireKind | 'both';
-export const SEND_CHOICES: SendChoice[] = ['values', 'cnip', 'both'];
-
-export function kindsFor(choice: SendChoice): QuestionnaireKind[] {
-  return choice === 'both' ? ['values', 'cnip'] : [choice];
+/**
+ * Which questionnaires a request asks for: `kinds` (a list, any combination)
+ * or the older single `kind` ('values' | 'cnip' | 'ocir' | 'both', where
+ * 'both' means values + C–NIP–2: older app versions still send it). Returns
+ * them unique and in canonical order, or null if the request is malformed.
+ */
+export function parseKinds(body: { kind?: unknown; kinds?: unknown }): QuestionnaireKind[] | null {
+  let wanted: unknown[];
+  if (Array.isArray(body.kinds)) wanted = body.kinds;
+  else if (body.kind === 'both') wanted = ['values', 'cnip'];
+  else if (typeof body.kind === 'string') wanted = [body.kind];
+  else return null;
+  if (wanted.length === 0 || wanted.length > QUESTIONNAIRE_KINDS.length) return null;
+  if (wanted.some(k => typeof k !== 'string' || !(QUESTIONNAIRE_KINDS as string[]).includes(k))) return null;
+  return QUESTIONNAIRE_KINDS.filter(k => wanted.includes(k));
 }
 
 export interface IssueInput {
   clientId: string | null;      // null for the practitioner's own test
   isTest: boolean;
-  choice: SendChoice;
+  kinds: QuestionnaireKind[];   // from parseKinds: unique, canonical order, non-empty
   email: boolean;
   firstName: string;
   recipientEmail: string;       // from the client record (or CONTACT_EMAIL for tests); never from a request
@@ -39,7 +49,7 @@ export interface IssueResult {
 const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL ?? SITE_URL).replace(/\/$/, '');
 
 export async function issueQuestionnaires(input: IssueInput): Promise<IssueResult> {
-  const kinds = kindsFor(input.choice);
+  const kinds = input.kinds;
   const expiresAt = new Date(Date.now() + LINK_TTL_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
   const rows = kinds.map(kind => ({
@@ -65,12 +75,13 @@ export async function issueQuestionnaires(input: IssueInput): Promise<IssueResul
   }
 
   const prefix = input.isTest ? '[Test] ' : '';
-  const subject = input.choice === 'both'
-    ? `${prefix}Two short questionnaires`
-    : `${prefix}${input.choice === 'values' ? 'Values questionnaire for our sessions' : 'A short questionnaire before we continue'}`;
-  const html = input.choice === 'both'
-    ? buildQuestionnaireBundleHtml({ firstName: input.firstName, valuesUrl: urls.values!, cnipUrl: urls.cnip!, ttlDays: LINK_TTL_DAYS })
-    : buildQuestionnaireHtml({ firstName: input.firstName, kind: input.choice, url: urls[input.choice]!, ttlDays: LINK_TTL_DAYS });
+  const single = kinds.length === 1 ? kinds[0] : null;
+  const subject = single
+    ? `${prefix}${single === 'values' ? 'Values questionnaire for our sessions' : 'A short questionnaire before we continue'}`
+    : `${prefix}${kinds.length >= 3 ? 'Three' : 'Two'} short questionnaires`;
+  const html = single
+    ? buildQuestionnaireHtml({ firstName: input.firstName, kind: single, url: urls[single]!, ttlDays: LINK_TTL_DAYS })
+    : buildQuestionnaireBundleHtml({ firstName: input.firstName, urls, ttlDays: LINK_TTL_DAYS });
 
   try {
     const result = await getResend().emails.send(

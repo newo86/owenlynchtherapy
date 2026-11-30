@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/adminAuth';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { rateLimit } from '@/lib/rateLimit';
-import { issueQuestionnaires, kindsFor, SEND_CHOICES, type SendChoice } from '@/lib/questionnaires/send';
+import { issueQuestionnaires, parseKinds } from '@/lib/questionnaires/send';
 
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -27,7 +27,7 @@ type Outcome = 'sent' | 'already_sent' | 'skipped_recent' | 'skipped_no_email' |
 
 /**
  * POST /api/admin/questionnaires/send-bulk
- * body: { client_ids: string[], kind: 'values' | 'cnip' | 'both' }
+ * body: { client_ids: string[], kinds: ('values' | 'cnip' | 'ocir')[] }  (or the older `kind`)
  *
  * Emails questionnaire links to several clients, one email each. Only ACTIVE
  * clients with an email on their record are sent to; anyone already emailed
@@ -44,12 +44,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Too many bulk sends. Please try again later.' }, { status: 429 });
   }
 
-  let body: { client_ids?: unknown; kind?: unknown };
+  let body: { client_ids?: unknown; kind?: unknown; kinds?: unknown };
   try { body = await req.json(); } catch {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
-  const choice = body.kind as SendChoice;
-  if (!SEND_CHOICES.includes(choice)) return NextResponse.json({ error: 'Unknown questionnaire' }, { status: 400 });
+  const kinds = parseKinds(body);
+  if (!kinds) return NextResponse.json({ error: 'Unknown questionnaire' }, { status: 400 });
   if (!Array.isArray(body.client_ids) || body.client_ids.length === 0) {
     return NextResponse.json({ error: 'Choose at least one client' }, { status: 400 });
   }
@@ -68,9 +68,9 @@ export async function POST(req: NextRequest) {
     console.error('[questionnaires/send-bulk] cap check error:', dbError(capErr));
     return NextResponse.json({ error: 'Could not check today’s sending limit' }, { status: 500 });
   }
-  if ((sentToday ?? 0) + ids.length * kindsFor(choice).length > DAILY_EMAIL_CAP) {
+  if ((sentToday ?? 0) + ids.length * kinds.length > DAILY_EMAIL_CAP) {
     return NextResponse.json({
-      error: `That would go over today’s limit of ${DAILY_EMAIL_CAP} questionnaire links (${sentToday ?? 0} emailed in the last 24 hours; “Both” counts as two). Send to fewer clients, or try again tomorrow.`,
+      error: `That would go over today’s limit of ${DAILY_EMAIL_CAP} questionnaire links (${sentToday ?? 0} emailed in the last 24 hours; each questionnaire counts as one). Send to fewer clients, or try again tomorrow.`,
     }, { status: 429 });
   }
 
@@ -82,7 +82,6 @@ export async function POST(req: NextRequest) {
   }
 
   // Recent sends of the same questionnaire(s), for the duplicate guard.
-  const kinds = kindsFor(choice);
   const since = new Date(Date.now() - DUPLICATE_WINDOW_MS).toISOString();
   const { data: recent, error: recentErr } = await supabaseAdmin
     .from('questionnaire_tokens')
@@ -119,11 +118,11 @@ export async function POST(req: NextRequest) {
     const r = await issueQuestionnaires({
       clientId: id,
       isTest: false,
-      choice,
+      kinds,
       email: true,
       firstName: ((c.full_name as string) ?? '').trim().split(/\s+/)[0] ?? '',
       recipientEmail: email,
-      idempotencyKey: `questionnaire-bulk/${id}/${choice}/${day}`,
+      idempotencyKey: `questionnaire-bulk/${id}/${kinds.join('+')}/${day}`,
     });
     sentSoFar++;
     if (r.emailed) results.push({ client_id: id, outcome: 'sent' });

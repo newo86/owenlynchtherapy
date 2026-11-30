@@ -156,9 +156,11 @@ Numbers 1–20 match the "20 ways someone hacks your vibecoded app" list.
 - **Data minimisation and logs**: no health data, notes or full emails in
   `console.log`, error messages, analytics events or URLs. Retention follows
   docs/DATA-RETENTION.md.
-- **Tokenised public pages** (intake, unsubscribe, the `/values` and
-  `/preferences` questionnaires, and any future one): the path is in
-  `PRIVATE_PREFIXES` in `src/lib/analyticsConsent.ts`, the one list used by the
+- **Tokenised public pages** (intake, unsubscribe, the `/values`,
+  `/preferences` and `/ocir` questionnaires, and any future one): the path is
+  in BOTH `PRIVATE_PREFIXES` in `src/lib/analyticsConsent.ts` AND the
+  `Referrer-Policy: no-referrer` list in `next.config.ts`
+  (`src/lib/privatePaths.test.ts` fails if they drift). `PRIVATE_PREFIXES` is the one list used by the
   Vercel Analytics filter (`PrivateAnalytics.tsx`) and by the consent-gated
   Google Tag Manager loader and cookie banner (`CookieConsent.tsx`), so neither
   the token nor the fact of being a client reaches an analytics provider. A

@@ -165,8 +165,7 @@ describe('Both-questionnaires email', () => {
     const { buildQuestionnaireBundleHtml } = await import('@/lib/emailTemplates');
     const html = buildQuestionnaireBundleHtml({
       firstName: '<b>Jane</b>',
-      valuesUrl: 'https://example.test/values?token=aaa',
-      cnipUrl: 'https://example.test/preferences?token=bbb',
+      urls: { values: 'https://example.test/values?token=aaa', cnip: 'https://example.test/preferences?token=bbb' },
       ttlDays: 14,
     });
     expect(html).toContain('href="https://example.test/values?token=aaa"');
@@ -175,5 +174,103 @@ describe('Both-questionnaires email', () => {
     expect(html).toContain('&lt;b&gt;Jane&lt;/b&gt;');
     expect(html).toContain('don&rsquo;t mean anything negative');
     expect(html).toContain('stay open for 14 days');
+  });
+});
+
+describe('OCI-R', () => {
+  const all = (v: number) => Object.fromEntries(Array.from({ length: 18 }, (_, i) => [String(i + 1), v]));
+
+  it('has 18 items, each in exactly one of six three-item subscales (Foa et al. 2002)', async () => {
+    const { OCIR_ITEMS, OCIR_SUBSCALES } = await import('./ocir');
+    expect(OCIR_ITEMS).toHaveLength(18);
+    expect(OCIR_SUBSCALES).toHaveLength(6);
+    const used = OCIR_SUBSCALES.flatMap(s => s.items).sort((a, b) => a - b);
+    expect(used).toEqual(Array.from({ length: 18 }, (_, i) => i + 1));
+    expect(OCIR_SUBSCALES.find(s => s.id === 'checking')!.items).toEqual([2, 8, 14]);
+    expect(OCIR_SUBSCALES.find(s => s.id === 'hoarding')!.items).toEqual([1, 7, 13]);
+  });
+
+  it('sums the total, gives 2-dp means, and applies the manual’s cut-offs at their boundaries', async () => {
+    const { scoreOcir } = await import('./ocir');
+    const zero = scoreOcir({ items: all(0) as never });
+    expect(zero).toMatchObject({ total: 0, mean: 0, aboveTotalCutoff: false, flagged: false });
+
+    // Total exactly 18 (one per item): at the cut-off, no subscale near 2.5.
+    const eighteen = scoreOcir({ items: all(1) as never });
+    expect(eighteen.total).toBe(18);
+    expect(eighteen.mean).toBe(1);
+    expect(eighteen.aboveTotalCutoff).toBe(true);
+    expect(eighteen.subscales.every(s => !s.above)).toBe(true);
+
+    // Total 17 but one subscale at a mean of 2.67 (8 across items 2, 8, 14): flagged by the subscale alone.
+    const items = all(0) as Record<string, number>;
+    items['2'] = 3; items['8'] = 3; items['14'] = 2; // checking = 8 → 2.67
+    items['1'] = 3; items['3'] = 3; items['4'] = 3;  // 9 more elsewhere → total 17
+    const s = scoreOcir({ items: items as never });
+    expect(s.total).toBe(17);
+    expect(s.aboveTotalCutoff).toBe(false);
+    expect(s.subscales.find(x => x.id === 'checking')).toMatchObject({ sum: 8, mean: 2.67, above: true });
+    expect(s.flagged).toBe(true);
+
+    // A subscale mean of exactly 2.5 cannot happen with three 0–4 items (2.33 or 2.67), so 7 stays below.
+    items['14'] = 1; // checking = 7 → 2.33
+    expect(scoreOcir({ items: items as never }).subscales.find(x => x.id === 'checking')!.above).toBe(false);
+    expect(scoreOcir({ items: all(4) as never })).toMatchObject({ total: 72, mean: 4 });
+  });
+
+  it('rejects missing, extra, fractional or out-of-range answers', async () => {
+    const { parseOcirAnswers } = await import('./ocir');
+    expect(parseOcirAnswers({ items: all(2) })).not.toBeNull();
+    const missing = all(2); delete (missing as Record<string, number>)['18'];
+    expect(parseOcirAnswers({ items: missing })).toBeNull();
+    expect(parseOcirAnswers({ items: { ...all(2), '19': 1 } })).toBeNull();
+    expect(parseOcirAnswers({ items: { ...all(2), '5': 5 } })).toBeNull();
+    expect(parseOcirAnswers({ items: { ...all(2), '5': -1 } })).toBeNull();
+    expect(parseOcirAnswers({ items: { ...all(2), '5': 1.5 } })).toBeNull();
+    expect(parseOcirAnswers({ items: [] })).toBeNull();
+  });
+
+  it('writes a plain summary, with change since the previous completion', async () => {
+    const { scoreOcir, summariseOcir } = await import('./ocir');
+    const now = scoreOcir({ items: all(1) as never });
+    const before = scoreOcir({ items: all(2) as never });
+    const out = summariseOcir('Jane', now, { scores: before, label: '1 Oct 2026' });
+    expect(out[0]).toBe('Total 18 of 72 (mean 1.00 out of 4), at or above the screening cut-off of 18.');
+    expect(out[1]).toBe('No subscale reaches 2.5.');
+    expect(out[2]).toMatch(/suggests the presence of OCD, but it is not diagnostic/);
+    expect(out.at(-1)).toBe('Total down 18 since 1 Oct 2026 (was 36).');
+  });
+});
+
+describe('Choosing questionnaires to send', () => {
+  it('accepts any combination, keeps the old "both", and returns canonical order', async () => {
+    const { parseKinds } = await import('./send');
+    expect(parseKinds({ kind: 'both' })).toEqual(['values', 'cnip']);
+    expect(parseKinds({ kind: 'ocir' })).toEqual(['ocir']);
+    expect(parseKinds({ kinds: ['ocir', 'values'] })).toEqual(['values', 'ocir']);
+    expect(parseKinds({ kinds: ['ocir', 'ocir'] })).toEqual(['ocir']);
+    expect(parseKinds({ kinds: [] })).toBeNull();
+    expect(parseKinds({ kinds: ['values', 'nope'] })).toBeNull();
+    expect(parseKinds({ kind: 'nope' })).toBeNull();
+    expect(parseKinds({})).toBeNull();
+  });
+});
+
+describe('Three-questionnaire email', () => {
+  it('numbers the sections, adds the OCI-R, and keeps the minus-side note only with the C–NIP–2', async () => {
+    const { buildQuestionnaireBundleHtml } = await import('@/lib/emailTemplates');
+    const three = buildQuestionnaireBundleHtml({
+      firstName: 'Jane',
+      urls: { values: 'https://x.test/values?token=a', cnip: 'https://x.test/preferences?token=b', ocir: 'https://x.test/ocir?token=c' },
+      ttlDays: 14,
+    });
+    expect(three).toContain('three short questionnaires');
+    expect(three).toContain('3. How things have been');
+    expect(three).toContain('href="https://x.test/ocir?token=c"');
+    expect(three).toContain('don&rsquo;t mean anything negative');
+    const noCnip = buildQuestionnaireBundleHtml({ firstName: 'Jane', urls: { values: 'https://x.test/v', ocir: 'https://x.test/o' }, ttlDays: 14 });
+    expect(noCnip).toContain('2. How things have been');
+    expect(noCnip).not.toContain('mean anything negative');
+    expect(noCnip).not.toMatch(/OCD|obsessive/i);
   });
 });

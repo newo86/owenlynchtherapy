@@ -5,18 +5,21 @@ import { PRACTICE } from '@/practice.config';
 // Server-only. Private single-use links for the client questionnaires
 // (supabase/migrations/questionnaires.sql). Same token shape as intake links.
 
-export type QuestionnaireKind = 'values' | 'cnip';
-export const QUESTIONNAIRE_KINDS: QuestionnaireKind[] = ['values', 'cnip'];
+export type QuestionnaireKind = 'values' | 'cnip' | 'ocir';
+/** Canonical order: emails, lists and tabs follow it. */
+export const QUESTIONNAIRE_KINDS: QuestionnaireKind[] = ['values', 'cnip', 'ocir'];
 
 export const KIND_LABELS: Record<QuestionnaireKind, string> = {
   values: 'Finding your values',
   cnip: 'Therapy preferences (C–NIP–2)',
+  ocir: 'OCI-R',
 };
 
 /** Public page path for each questionnaire. */
 export const KIND_PATHS: Record<QuestionnaireKind, string> = {
   values: '/values',
   cnip: '/preferences',
+  ocir: '/ocir',
 };
 
 export const LINK_TTL_DAYS = 14;

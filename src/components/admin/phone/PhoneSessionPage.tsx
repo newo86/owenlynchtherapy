@@ -56,7 +56,7 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
   const [reminderOpen, setReminderOpen] = useState(false);
   const [payVia, setPayVia] = useState<PayChoice>(() => defaultPayChoice(client));
   const [slot, setSlot] = useState<string | null>(null);
-  const [forms, setForms] = useState<{ values: boolean; cnip: boolean }>({ values: false, cnip: false });
+  const [forms, setForms] = useState<{ values: boolean; cnip: boolean; ocir: boolean }>({ values: false, cnip: false, ocir: false });
   const [confirmForms, setConfirmForms] = useState(false);
 
   const paid = session.payment_status === 'paid';
@@ -150,10 +150,10 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
   }
 
   async function sendForms() {
-    const kind = forms.values && forms.cnip ? 'both' : forms.values ? 'values' : 'cnip';
+    const kinds = (['values', 'cnip', 'ocir'] as const).filter(k => forms[k]);
     setBusy(true); setMsg(null);
     try {
-      const { res, json } = await post('/api/admin/questionnaires/send', { client_id: client.id, kind, email: true });
+      const { res, json } = await post('/api/admin/questionnaires/send', { client_id: client.id, kinds, email: true });
       if (!res.ok) { fail(json, 'Could not send. Nothing was emailed.'); return; }
       if (json.emailed) { onToast(`Forms emailed to ${first}`); onClose(); }
       else setMsg({ ok: false, text: typeof json.email_error === 'string' ? `Not emailed: ${json.email_error}` : 'Not emailed. Emails may be switched off.' });
@@ -234,8 +234,11 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
     } catch { setMsg({ ok: false, text: 'No connection. The session is still booked.' }); } finally { setBusy(false); }
   }
 
-  const formCount = Number(forms.values) + Number(forms.cnip);
-  const formNames = [forms.values && 'the Values questionnaire', forms.cnip && 'the Therapy preferences questionnaire'].filter(Boolean).join(' and ');
+  const formCount = Number(forms.values) + Number(forms.cnip) + Number(forms.ocir);
+  const formNames = (() => {
+    const n = [forms.values && 'the Values questionnaire', forms.cnip && 'the Therapy preferences questionnaire', forms.ocir && 'the OCI-R'].filter(Boolean) as string[];
+    return n.length <= 1 ? (n[0] ?? '') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`;
+  })();
   const reminderLine = optedOut ? 'Reminders are turned off for this client'
     : firstReminder ? `Reminder sent ${when(firstReminder)}`
       : upcoming ? 'No reminder sent yet' : 'No reminder was sent';
@@ -298,6 +301,7 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
             <PhoneOpt icon={<IconForms />} title="Send forms" sub="Questionnaires by email" open={openOpt === 'forms'} onToggle={() => toggle('forms')} headRef={reg('forms')}>
               <label className="ph-check"><input type="checkbox" checked={forms.values} onChange={e => { setForms(f => ({ ...f, values: e.target.checked })); setConfirmForms(false); }} /> Values questionnaire</label>
               <label className="ph-check"><input type="checkbox" checked={forms.cnip} onChange={e => { setForms(f => ({ ...f, cnip: e.target.checked })); setConfirmForms(false); }} /> Therapy preferences (C–NIP–2)</label>
+              <label className="ph-check"><input type="checkbox" checked={forms.ocir} onChange={e => { setForms(f => ({ ...f, ocir: e.target.checked })); setConfirmForms(false); }} /> OCI-R</label>
               <p className="ph-note">The intake form and agreement go out when a client is added, from Add a client.</p>
               {!client.email ? <p className="ph-note">No email on record for <span className="pii">{first}</span>.</p>
                 : confirmForms ? (

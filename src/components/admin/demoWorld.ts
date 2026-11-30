@@ -11,6 +11,7 @@ import type { CalendarEvent, ClientRow, SessionRow, SubmissionRow, TokenRow, Wai
 import { demoFollowed } from './demoData';
 import { CNIP_ITEMS, type CnipResponse } from '@/lib/questionnaires/cnip';
 import { VALUES, type ValuesAnswers } from '@/lib/questionnaires/values';
+import { OCIR_ITEMS, type OcirResponse } from '@/lib/questionnaires/ocir';
 
 interface Spec {
   id: string; name: string; email: string; day: 'tue' | 'fri'; time: string;
@@ -309,7 +310,7 @@ function demoAgreementStatuses(world: DemoWorld) {
   ].filter(Boolean);
 }
 
-/** Made-up questionnaire results for the first demo client (two C–NIP–2 completions and one values worksheet). */
+/** Made-up questionnaire results for the first demo client (two C–NIP–2 completions, one values worksheet, two OCI-R). */
 function demoQuestionnaires(world: DemoWorld) {
   const cnip = (shift: number) => ({
     items: Object.fromEntries(CNIP_ITEMS.map((it, i) => [it.id, (((i + shift) % 7) - 3) as CnipResponse])),
@@ -324,10 +325,16 @@ function demoQuestionnaires(world: DemoWorld) {
     areas: {},
     step: { action: 'Walk with a friend on Sundays', value: 'friendship', obstacles: 'Busy weeks', worth: 'It would help me feel connected' },
   };
+  // OCI-R: checking-heavy at first, easing later (scores are computed on display).
+  const ocir = (pattern: number[]) => ({
+    items: Object.fromEntries(OCIR_ITEMS.map((it, i) => [String(it.n), pattern[i % pattern.length] as OcirResponse])),
+  });
   const at = (weeks: number) => new Date(world.nowMs - weeks * 7 * 86_400_000).toISOString();
   return [
     { id: 'demo-q2', client_id: 'demo-c1', kind: 'cnip', answers: cnip(2), scores: null, submitted_at: at(2) },
     { id: 'demo-q1', client_id: 'demo-c1', kind: 'cnip', answers: cnip(0), scores: null, submitted_at: at(10) },
     { id: 'demo-q3', client_id: 'demo-c1', kind: 'values', answers: values, scores: null, submitted_at: at(9) },
+    { id: 'demo-q5', client_id: 'demo-c1', kind: 'ocir', answers: ocir([0, 2, 1, 0, 1, 2]), scores: null, submitted_at: at(1) },
+    { id: 'demo-q4', client_id: 'demo-c1', kind: 'ocir', answers: ocir([1, 4, 2, 1, 1, 3]), scores: null, submitted_at: at(10) },
   ];
 }

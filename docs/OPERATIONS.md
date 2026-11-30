@@ -329,9 +329,23 @@ exists, signing out only clears the current browser's cookie), `questionnaires.s
 
 ## Client questionnaires (Analytics page)
 
-Two questionnaires clients fill in online from a private link:
-**Finding your values** (ACT worksheet, page `/values`) and the **C–NIP–2**
-therapy-preferences inventory (page `/preferences`).
+Three questionnaires clients fill in online from a private link:
+**Finding your values** (ACT worksheet, page `/values`), the **C–NIP–2**
+therapy-preferences inventory (page `/preferences`) and the **OCI-R**
+(Obsessive-Compulsive Inventory – Revised, page `/ocir`, added Nov 2026).
+
+- **OCI-R:** 18 statements, each 0–4 for the past month, wording verbatim
+  (© Edna B. Foa 2002). The client sees only a thank-you: no score, no PDF, no
+  email copy. Scored server-side (`src/lib/questionnaires/ocir.ts`, tested)
+  as in the practice's manual: total /72 and overall mean, six subscale means
+  /4; total ≥ 18 or any subscale mean ≥ 2.5 "suggests OCD, not diagnostic".
+  Subscale items follow Foa et al. 2002 (the manual doesn't list them).
+  Results: Forms → results "OCI-R" tab and each client's page, with a written
+  summary and earlier completions overlaid.
+- **Sending any combination:** the Questionnaire picker is now tick boxes
+  (Values / C–NIP–2 / OCI-R); ticked forms go in one email, one private link
+  each. The API takes `kinds: [...]` and still accepts the older `kind`
+  ('both' = values + C–NIP–2) from older app versions.
 
 - Sent from dashboard → **Analytics → Send a questionnaire**. "Make link" only
   creates a link to copy; "Email it" (with a confirm) emails it via

@@ -8,6 +8,7 @@ import { EMAIL_FROM, CONTACT_EMAIL, buildValuesResultsHtml } from '@/lib/emailTe
 import { SITE_URL } from '@/practice.config';
 import { checkQuestionnaireToken, QUESTIONNAIRE_KINDS, KIND_LABELS, type QuestionnaireKind } from '@/lib/questionnaires/tokens';
 import { parseCnipAnswers, scoreCnip } from '@/lib/questionnaires/cnip';
+import { parseOcirAnswers, scoreOcir } from '@/lib/questionnaires/ocir';
 import { parseValuesAnswers, areaGaps, valueName, valueDesc, LIFE_AREAS, type ValuesAnswers } from '@/lib/questionnaires/values';
 
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
@@ -65,6 +66,12 @@ export async function POST(req: NextRequest) {
     if (!parsed) return NextResponse.json({ error: 'Please answer every row.' }, { status: 400, headers: noCache });
     answers = parsed;
     scores = scoreCnip(parsed);
+  } else if (kind === 'ocir') {
+    // Scored for the therapist only: nothing is sent back to the client.
+    const parsed = parseOcirAnswers(body.answers);
+    if (!parsed) return NextResponse.json({ error: 'Please answer every statement.' }, { status: 400, headers: noCache });
+    answers = parsed;
+    scores = scoreOcir(parsed);
   } else {
     const parsed = parseValuesAnswers(body.answers, keepText);
     if (typeof parsed === 'string') return NextResponse.json({ error: parsed }, { status: 400, headers: noCache });

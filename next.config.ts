@@ -84,9 +84,10 @@ const nextConfig: NextConfig = {
       },
       // Private pages never pass their URL on as a referrer (a link opened in a
       // new tab would otherwise hand a token URL to analytics as page_referrer).
-      // Listed AFTER the global rule so this one wins.
+      // Listed AFTER the global rule so this one wins. Keep in step with
+      // PRIVATE_PREFIXES in src/lib/analyticsConsent.ts (a test checks it).
       ...[
-        '/intake', '/values', '/preferences', '/unsubscribe', '/payment-confirmed',
+        '/intake', '/values', '/preferences', '/ocir', '/unsubscribe', '/payment-confirmed',
         '/waitlist/:path*', '/agreement/:path*', '/admin/:path*', '/admin-demo/:path*',
       ].map(source => ({
         source,

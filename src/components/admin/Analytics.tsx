@@ -13,11 +13,17 @@ import {
 import {
   VALUES, LIFE_AREAS, valueName, valueDesc, areaGaps, type ValuesAnswers,
 } from '@/lib/questionnaires/values';
+import {
+  OCIR_ITEMS, OCIR_SUBSCALES, OCIR_LABELS, OCIR_MAX_TOTAL, OCIR_TOTAL_CUTOFF, OCIR_SUBSCALE_CUTOFF,
+  scoreOcir, summariseOcir, type OcirAnswers, type OcirScores, type OcirResponse,
+} from '@/lib/questionnaires/ocir';
 
-type Kind = 'values' | 'cnip';
+type Kind = 'values' | 'cnip' | 'ocir';
+const ALL_KINDS: Kind[] = ['values', 'cnip', 'ocir'];
 /** The practitioner's own test links: no client record behind them. */
 const TEST_ID = 'test';
-const KIND_LABEL: Record<Kind, string> = { values: 'Finding your values', cnip: 'Therapy preferences (C–NIP–2)' };
+const KIND_LABEL: Record<Kind, string> = { values: 'Finding your values', cnip: 'Therapy preferences (C–NIP–2)', ocir: 'OCI-R' };
+const KIND_SHORT: Record<Kind, string> = { values: 'Values', cnip: 'C–NIP–2', ocir: 'OCI-R' };
 
 interface ResponseRow {
   id: string;
@@ -63,13 +69,15 @@ export function ClientQuestionnaireResults({ client }: { client: ClientRow }) {
   if (responses === null) return <p className="dt-hint">Loading questionnaire results…</p>;
   const cnip = responses.filter(r => r.kind === 'cnip');
   const values = responses.filter(r => r.kind === 'values');
-  if (cnip.length === 0 && values.length === 0) {
+  const ocir = responses.filter(r => r.kind === 'ocir');
+  if (cnip.length === 0 && values.length === 0 && ocir.length === 0) {
     return <p className="dt-hint">No questionnaires completed yet. Send one from Forms; the results appear here.</p>;
   }
   return (
     <div className="admin-qa dt-qa">
       {cnip.length > 0 && <CnipSection responses={cnip} nameOf={nameOf} compact />}
       {values.length > 0 && <ValuesSection responses={values} nameOf={nameOf} compact />}
+      {ocir.length > 0 && <OcirSection responses={ocir} nameOf={nameOf} compact />}
     </div>
   );
 }
@@ -150,9 +158,9 @@ export function Analytics({ clients, embedded = false, sendPreset }: { clients: 
       {embedded && <h2 className="admin-h2 admin-qa-resultshead">Questionnaire results</h2>}
 
       <div className="admin-qa-tabs" role="tablist" aria-label="Questionnaire">
-        {(['cnip', 'values'] as Kind[]).map(k => (
+        {(['cnip', 'values', 'ocir'] as Kind[]).map(k => (
           <button key={k} role="tab" aria-selected={tab === k} className={`admin-qa-tab${tab === k ? ' is-active' : ''}`} onClick={() => setTab(k)}>
-            {k === 'cnip' ? 'Preferences' : 'Values'}
+            {k === 'cnip' ? 'Preferences' : k === 'values' ? 'Values' : 'OCI-R'}
             <span className="admin-qa-count">{responses.filter(r => r.kind === k).length}</span>
           </button>
         ))}
@@ -161,7 +169,9 @@ export function Analytics({ clients, embedded = false, sendPreset }: { clients: 
       {loadState === 'ok' && (
         tab === 'cnip'
           ? <CnipSection responses={responses.filter(r => r.kind === 'cnip')} nameOf={nameOf} />
-          : <ValuesSection responses={responses.filter(r => r.kind === 'values')} nameOf={nameOf} />
+          : tab === 'values'
+            ? <ValuesSection responses={responses.filter(r => r.kind === 'values')} nameOf={nameOf} />
+            : <OcirSection responses={responses.filter(r => r.kind === 'ocir')} nameOf={nameOf} />
       )}
     </div>
   );
@@ -169,22 +179,30 @@ export function Analytics({ clients, embedded = false, sendPreset }: { clients: 
 
 // ── Sending ────────────────────────────────────────────────────────────────
 
+/** What the Forms page can preselect ("Send to a client" on a row). */
 type SendChoice = Kind | 'both';
-const CHOICE_LABEL: Record<SendChoice, string> = { both: 'Both', cnip: 'C–NIP–2', values: 'Values' };
-const CHOICE_TEXT: Record<SendChoice, string> = {
-  both: 'both questionnaires',
-  cnip: KIND_LABEL.cnip,
-  values: KIND_LABEL.values,
-};
+const kindsOf = (c: SendChoice): Kind[] => (c === 'both' ? ['values', 'cnip'] : [c]);
 
-function ChoiceSeg({ value, onChange, labelId }: { value: SendChoice; onChange: (c: SendChoice) => void; labelId: string }) {
+/** "Finding your values and OCI-R", for confirm messages. */
+function describeKinds(ks: Kind[]): string {
+  const names = ks.map(k => KIND_LABEL[k]);
+  if (names.length <= 1) return names[0] ?? 'nothing';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** Tick any combination; they go in one email (one private link each). */
+function KindPicker({ value, onChange, labelId }: { value: Kind[]; onChange: (k: Kind[]) => void; labelId: string }) {
   return (
-    <div className="admin-qa-seg" role="radiogroup" aria-labelledby={labelId}>
-      {(['both', 'values', 'cnip'] as SendChoice[]).map(k => (
-        <button key={k} type="button" role="radio" aria-checked={value === k} className={value === k ? 'is-on' : ''} onClick={() => onChange(k)}>
-          {CHOICE_LABEL[k]}
-        </button>
-      ))}
+    <div className="admin-qa-seg" role="group" aria-labelledby={labelId}>
+      {ALL_KINDS.map(k => {
+        const on = value.includes(k);
+        return (
+          <button key={k} type="button" aria-pressed={on} className={on ? 'is-on' : ''}
+            onClick={() => onChange(on ? value.filter(x => x !== k) : ALL_KINDS.filter(x => x === k || value.includes(x)))}>
+            {on ? '✓ ' : ''}{KIND_SHORT[k]}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -195,7 +213,7 @@ function SendPanel({ clients, onSent, initialKind }: { clients: ClientRow[]; onS
     [clients],
   );
   const [clientId, setClientId] = useState('');
-  const [kind, setKind] = useState<SendChoice>(initialKind ?? 'both');
+  const [kinds, setKinds] = useState<Kind[]>(initialKind ? kindsOf(initialKind) : ['values', 'cnip']);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ urls: Partial<Record<Kind, string>>; emailed: boolean; emailError: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -205,13 +223,13 @@ function SendPanel({ clients, onSent, initialKind }: { clients: ClientRow[]; onS
   const recipient = isTest ? PRACTICE.email : client?.email ?? '';
 
   async function send(email: boolean) {
-    if (!clientId) return;
+    if (!clientId || kinds.length === 0) return;
     if (email && !confirm(isTest
-      ? `Email ${CHOICE_TEXT[kind]} to you as a test (${recipient})?`
-      : `Email ${CHOICE_TEXT[kind]} to ${client?.full_name} (${recipient})?`)) return;
+      ? `Email ${describeKinds(kinds)} to you as a test (${recipient})?`
+      : `Email ${describeKinds(kinds)} to ${client?.full_name} (${recipient})?`)) return;
     setBusy(true); setError(null); setResult(null); setCopied(null);
     try {
-      const res = await adminFetch('/api/admin/questionnaires/send', { method: 'POST', body: JSON.stringify({ client_id: clientId, kind, email }) });
+      const res = await adminFetch('/api/admin/questionnaires/send', { method: 'POST', body: JSON.stringify({ client_id: clientId, kinds, email }) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) { setError(json.error ?? 'Could not create the link.'); return; }
       setResult({ urls: json.urls ?? {}, emailed: json.emailed, emailError: json.email_error });
@@ -242,13 +260,13 @@ function SendPanel({ clients, onSent, initialKind }: { clients: ClientRow[]; onS
         </label>
         <div className="admin-qa-field">
           <span id="qa-kind-l">Questionnaire</span>
-          <ChoiceSeg value={kind} onChange={k => { setKind(k); setResult(null); }} labelId="qa-kind-l" />
+          <KindPicker value={kinds} onChange={k => { setKinds(k); setResult(null); }} labelId="qa-kind-l" />
         </div>
         <div className="admin-qa-actions">
-          <button type="button" className="admin-btn-secondary" disabled={!clientId || busy} onClick={() => send(false)}>
+          <button type="button" className="admin-btn-secondary" disabled={!clientId || busy || kinds.length === 0} onClick={() => send(false)}>
             <Link2 size={14} aria-hidden /> Make link
           </button>
-          <button type="button" className="admin-btn-primary" disabled={!clientId || busy || !recipient} onClick={() => send(true)} title={clientId && !recipient ? 'No email on record' : undefined}>
+          <button type="button" className="admin-btn-primary" disabled={!clientId || busy || !recipient || kinds.length === 0} onClick={() => send(true)} title={clientId && !recipient ? 'No email on record' : undefined}>
             <Mail size={14} aria-hidden /> Email it
           </button>
         </div>
@@ -261,9 +279,9 @@ function SendPanel({ clients, onSent, initialKind }: { clients: ClientRow[]; onS
             {result.emailError ? <span className="admin-qa-warn">{result.emailError} </span> : null}
             {!result.emailed && 'Copy the link and send it however suits.'}
           </p>
-          {(['values', 'cnip'] as Kind[]).filter(k => result.urls[k]).map(k => (
+          {ALL_KINDS.filter(k => result.urls[k]).map(k => (
             <div key={k} className="admin-qa-linkrow">
-              <span className="admin-qa-linklabel">{k === 'values' ? 'Values' : 'C–NIP–2'}</span>
+              <span className="admin-qa-linklabel">{KIND_SHORT[k]}</span>
               <code className="pii">{result.urls[k]}</code>
               <button type="button" className="admin-btn-secondary" onClick={() => copy(k)}>
                 {copied === k ? <><Check size={14} aria-hidden /> Copied</> : <><Copy size={14} aria-hidden /> Copy</>}
@@ -300,7 +318,7 @@ function BulkSend({ clients, onSent }: { clients: ClientRow[]; onSent: () => voi
   );
   const noEmail = clients.filter(c => c.status === 'active' && !c.email?.trim());
   const [open, setOpen] = useState(false);
-  const [kind, setKind] = useState<SendChoice>('both');
+  const [kinds, setKinds] = useState<Kind[]>(['values', 'cnip']);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -316,11 +334,11 @@ function BulkSend({ clients, onSent }: { clients: ClientRow[]; onSent: () => voi
 
   async function sendAll() {
     const ids = eligible.filter(c => picked.has(c.id)).map(c => c.id);
-    if (ids.length === 0) return;
-    if (!confirm(`Email ${CHOICE_TEXT[kind]} to ${ids.length} client${ids.length === 1 ? '' : 's'}? Each gets their own private links.`)) return;
+    if (ids.length === 0 || kinds.length === 0) return;
+    if (!confirm(`Email ${describeKinds(kinds)} to ${ids.length} client${ids.length === 1 ? '' : 's'}? Each gets their own private links.`)) return;
     setBusy(true); setError(null);
     try {
-      const res = await adminFetch('/api/admin/questionnaires/send-bulk', { method: 'POST', body: JSON.stringify({ client_ids: ids, kind }) });
+      const res = await adminFetch('/api/admin/questionnaires/send-bulk', { method: 'POST', body: JSON.stringify({ client_ids: ids, kinds }) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) { setError(json.error ?? 'The send did not go through.'); return; }
       setResults(json.results ?? []);
@@ -339,7 +357,7 @@ function BulkSend({ clients, onSent }: { clients: ClientRow[]; onSent: () => voi
     if (remaining.length === 0) return;
     setBusy(true); setError(null);
     try {
-      const res = await adminFetch('/api/admin/questionnaires/send-bulk', { method: 'POST', body: JSON.stringify({ client_ids: remaining, kind }) });
+      const res = await adminFetch('/api/admin/questionnaires/send-bulk', { method: 'POST', body: JSON.stringify({ client_ids: remaining, kinds }) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) { setError(json.error ?? 'The send did not go through.'); return; }
       const next = new Map<string, BulkOutcome>((json.results ?? []).map((r: { client_id: string; outcome: BulkOutcome }) => [r.client_id, r.outcome]));
@@ -393,7 +411,7 @@ function BulkSend({ clients, onSent }: { clients: ClientRow[]; onSent: () => voi
         <>
           <div className="admin-qa-field">
             <span id="qa-bulk-kind-l">Questionnaire</span>
-            <ChoiceSeg value={kind} onChange={setKind} labelId="qa-bulk-kind-l" />
+            <KindPicker value={kinds} onChange={setKinds} labelId="qa-bulk-kind-l" />
           </div>
           <div className="admin-qa-bulkpick">
             <span>{picked.size} of {eligible.length} selected</span>
@@ -417,7 +435,7 @@ function BulkSend({ clients, onSent }: { clients: ClientRow[]; onSent: () => voi
           )}
           {error && <p className="admin-qa-note" role="alert">{error}</p>}
           <div className="admin-qa-actions">
-            <button type="button" className="admin-btn-primary" disabled={busy || picked.size === 0} onClick={() => void sendAll()}>
+            <button type="button" className="admin-btn-primary" disabled={busy || picked.size === 0 || kinds.length === 0} onClick={() => void sendAll()}>
               <Mail size={14} aria-hidden /> {busy ? 'Sending… (this can take a minute)' : `Email ${picked.size} client${picked.size === 1 ? '' : 's'}`}
             </button>
           </div>
@@ -738,6 +756,128 @@ function Caseload({ responses }: { responses: ResponseRow[] }) {
           </div>
         )}
       </div>
+    </section>
+  );
+}
+
+// ── OCI-R ──────────────────────────────────────────────────────────────────
+
+function ocirScoresOf(r: ResponseRow): OcirScores {
+  const s = r.scores as OcirScores | null;
+  return s && typeof s.total === 'number' && Array.isArray(s.subscales) ? s : scoreOcir(r.answers as OcirAnswers);
+}
+
+function OcirSection({ responses, nameOf, compact }: { responses: ResponseRow[]; nameOf: (id: string) => string; compact?: boolean }) {
+  const { clientIds, active, setClientId, history } = useClientPicker(responses);
+  const [sel, setSel] = useState('');
+  if (clientIds.length === 0) {
+    return <section className="admin-card"><p className="admin-empty">No OCI-R completions yet. Send one above; results appear here once the client finishes. Clients never see their scores.</p></section>;
+  }
+  const current = history.find(r => r.id === sel) ?? history[history.length - 1];
+  const idx = history.indexOf(current);
+  const prev = idx > 0 ? history[idx - 1] : null;
+  const s = ocirScoresOf(current);
+  const others = history.filter(h => h.id !== current.id).map(h => ({ id: h.id, s: ocirScoresOf(h) }));
+  const answers = current.answers as OcirAnswers;
+  const firstName = active === TEST_ID ? 'You' : (nameOf(active).trim().split(/\s+/)[0] || 'This client');
+  const summary = summariseOcir(firstName, s, prev ? { scores: ocirScoresOf(prev), label: formatDate(prev.submitted_at) } : undefined);
+  const pct = (x: number, max: number) => `${Math.max(0, Math.min(100, (x / max) * 100))}%`;
+
+  return (
+    <section className="admin-card admin-qa-detail" aria-labelledby="qa-ocir-h">
+      <div className="admin-qa-detailhead">
+        <h2 id="qa-ocir-h" className="admin-h2">OCI-R</h2>
+        <ClientSelect ids={clientIds} value={active} onChange={v => { setClientId(v); setSel(''); }} nameOf={nameOf} />
+      </div>
+      <Completions history={history} selected={current.id} onSelect={setSel} />
+
+      <div className={`admin-qa-summary${s.flagged ? ' is-flagged' : ''}`}>
+        <h3 className="admin-h3">Summary</h3>
+        {summary.map((t, k) => <p key={k} className={firstName !== 'You' && t.includes(firstName) ? 'pii' : undefined}>{t}</p>)}
+      </div>
+
+      <FullResults compact={compact}>
+        <h3 className="admin-h3 admin-qa-resultshead">Results</h3>
+        <div className="admin-qa-legend" aria-hidden>
+          <span><i className="admin-qa-cut-swatch" />Screening cut-off</span>
+          {others.length > 0 && <span><i className="admin-qa-dot-swatch is-ghost is-ocir" />Other completions</span>}
+        </div>
+
+        <div className={`admin-qa-ocirtotal${s.aboveTotalCutoff ? ' is-above' : ''}`}>
+          <div className="admin-qa-ocirhead">
+            <b>Total</b>
+            <span><b className="admin-qa-big">{s.total}</b> / {OCIR_MAX_TOTAL} <span className="admin-qa-muted">· mean {s.mean.toFixed(2)}</span></span>
+          </div>
+          <div className="admin-qa-meter" role="img" aria-label={`Total ${s.total} of ${OCIR_MAX_TOTAL}; cut-off ${OCIR_TOTAL_CUTOFF}`}>
+            <i className="admin-qa-meterfill" style={{ width: pct(s.total, OCIR_MAX_TOTAL) }} />
+            <i className="admin-qa-cut" style={{ left: pct(OCIR_TOTAL_CUTOFF, OCIR_MAX_TOTAL) }} />
+            {others.map(o => <i key={o.id} className="admin-qa-ghost" style={{ left: pct(o.s.total, OCIR_MAX_TOTAL) }} />)}
+          </div>
+          <span className="admin-qa-muted">{s.aboveTotalCutoff ? `At or above ${OCIR_TOTAL_CUTOFF}` : `Below ${OCIR_TOTAL_CUTOFF}`}</span>
+        </div>
+
+        <ul className="admin-qa-ocirsubs">
+          {OCIR_SUBSCALES.map((sc, i) => {
+            const v = s.subscales[i];
+            return (
+              <li key={sc.id} className={v.above ? 'is-above' : ''}>
+                <div className="admin-qa-ocirhead">
+                  <b>{sc.name}</b>
+                  <span className="tabular">{v.mean.toFixed(2)}<span className="admin-qa-muted"> / 4</span></span>
+                </div>
+                <div className="admin-qa-meter is-thin" role="img" aria-label={`${sc.name}: mean ${v.mean.toFixed(2)} of 4; cut-off ${OCIR_SUBSCALE_CUTOFF}`}>
+                  <i className="admin-qa-meterfill" style={{ width: pct(v.mean, 4) }} />
+                  <i className="admin-qa-cut" style={{ left: pct(OCIR_SUBSCALE_CUTOFF, 4) }} />
+                  {others.map(o => <i key={o.id} className="admin-qa-ghost" style={{ left: pct(o.s.subscales[i]?.mean ?? 0, 4) }} />)}
+                </div>
+                <span className="admin-qa-muted">Items {sc.items.join(', ')}</span>
+              </li>
+            );
+          })}
+        </ul>
+
+        {history.length > 1 && (
+          <div className="admin-qa-block">
+            <h3 className="admin-h3">Over time</h3>
+            <ol className="admin-qa-ocirtrend">
+              {history.map(h => {
+                const hs = ocirScoresOf(h);
+                return (
+                  <li key={h.id} className={h.id === current.id ? 'is-current' : ''}>
+                    <span>{formatDate(h.submitted_at)}</span>
+                    <b className="tabular">{hs.total}</b>
+                    {hs.flagged && <em>above a cut-off</em>}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        )}
+
+        <details className="admin-qa-block">
+          <summary>Item answers</summary>
+          <table className="admin-qa-items">
+            <tbody>
+              {OCIR_ITEMS.map(it => {
+                const v = answers.items[String(it.n)];
+                return (
+                  <tr key={it.n}>
+                    <td className="admin-qa-num">{it.n}</td>
+                    <td className={v >= 3 ? 'is-pick' : ''}>{it.text}</td>
+                    <td className="admin-qa-num">{v}</td>
+                    <td>{OCIR_LABELS[v as OcirResponse] ?? ''}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </details>
+      </FullResults>
+
+      <p className="admin-qa-foot">
+        Scored as in the practice’s OCI-R manual: each item 0–4 for the past month; total {OCIR_TOTAL_CUTOFF}+ or any subscale mean {OCIR_SUBSCALE_CUTOFF}+ suggests OCD but is not diagnostic.
+        Subscale items as published by Foa et al. (2002). OCI-R © Edna B. Foa 2002. Clients never see these scores.
+      </p>
     </section>
   );
 }
