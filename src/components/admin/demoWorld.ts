@@ -244,6 +244,23 @@ export function demoRoute(world: DemoWorld, method: string, rawUrl: string, body
     if (path === '/api/admin/payment-prompts') return ok({ ok: true, demo: true, outcome: 'paid', receipt_requested: false });
     if (path === '/api/admin/questionnaires/send') return ok({ ok: true, demo: true, urls: {}, emailed: true, email_error: null });
     if (path === '/api/admin/sessions') return ok({ ok: true, demo: true, calendarAdded: true });
+    // Edit and Delete change the fake world, so a screenshot can show the result.
+    if (path === '/api/admin/sessions/delete' || path === '/api/admin/sessions/update') {
+      let b: Record<string, unknown> = {};
+      try { b = JSON.parse(String(body ?? '{}')); } catch { /* none */ }
+      const s = world.sessions.find(x => x.id === b.session_id);
+      if (s && path.endsWith('/delete')) { s.status = 'cancelled'; s.deleted_at = new Date(world.nowMs).toISOString(); s.gcal_event_id = null; }
+      if (s && path.endsWith('/update')) {
+        if (typeof b.fee === 'number') s.fee = Math.round(b.fee * 100);
+        if (typeof b.notes === 'string') s.notes = b.notes || null;
+        if (b.session_format === 'online' || b.session_format === 'in_person') s.session_format = b.session_format;
+        if (typeof b.session_date === 'string') {
+          const ms = new Date(`${b.session_date}:00Z`).getTime(); // demo clock: treat the typed wall time as the shown time
+          if (!Number.isNaN(ms)) s.session_date = new Date(ms).toISOString();
+        }
+      }
+      return ok({ ok: true, demo: true, success: true, cancelled: 1, calendar: 'ok' });
+    }
     if (path === '/api/admin/sessions/receipt-not-needed') {
       let n = 1;
       try { const ids = JSON.parse(String(body ?? '{}')).session_ids; if (Array.isArray(ids)) n = ids.length; } catch { /* one */ }

@@ -359,3 +359,45 @@
   .admin-root .m-scrim:has(.ag-sheet) { align-items: center; justify-content: center; padding: 16px; }
   .admin-root .ag-sheet { max-width: 520px; border-radius: 22px; }
 }
+/* Delete this session: quiet danger, never a loud button until it is the confirm. */
+.admin-root .ds-confirm { display: flex; flex-direction: column; gap: 10px; }
+.admin-root .ds-h { margin: 0; color: var(--sd-ink); }
+.admin-root .oc-btns .ds-danger, .admin-root .ds-danger { background: var(--sd-danger); color: var(--sd-card); }
+.admin-root .oc-btns .ds-danger:hover:not(:disabled), .admin-root .ds-danger:hover:not(:disabled) { background: var(--sd-danger); filter: brightness(0.92); }
+.admin-root .dt-opt.is-danger .dt-opt-txt b { color: var(--sd-danger); }
+.admin-root .dt-opt.is-danger .dt-opt-head:hover { background: var(--sd-danger-soft); }
+.admin-root .dt-opt.is-danger .dt-opt-head:hover .dt-opt-ic { background: var(--sd-danger); color: var(--sd-card); }
+
+/* ── Session editor (SessionEditModal): centred dialog; full-screen sheet on a phone ── */
+.admin-root .sem { position: fixed; z-index: 21; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(540px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
+  display: flex; flex-direction: column; background: var(--sd-page); color: var(--sd-ink); border-radius: 22px; overflow: hidden; line-height: 1.45; font-size: 16px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.18); }
+.admin-root .sem-grab { display: none; }
+.admin-root .sem-head { background: var(--sd-header); color: var(--sd-on-header); padding: 24px 24px 20px; display: flex; justify-content: space-between; gap: 12px; }
+.admin-root .sem-head h2 { margin: 0; font-size: 26px; font-weight: 700; color: var(--sd-on-header); }
+.admin-root .sem-head p { margin: 4px 0 0; font-size: 19px; font-weight: 700; color: var(--sd-on-header); }
+.admin-root .sem-body { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.admin-root .sem-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+.admin-root .sem-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.admin-root .sem-field label, .admin-root .sd-seg-label { font-size: 14px; font-weight: 600; color: var(--sd-ink); margin: 0; }
+.admin-root .sem-input { min-height: 48px; border: 0; border-radius: 12px; padding: 0 12px; background: var(--sd-card); color: var(--sd-ink); font: inherit; font-size: 16px; box-sizing: border-box; width: 100%; box-shadow: inset 0 0 0 1px var(--sd-line); }
+.admin-root .sem-notes { padding: 10px 12px; resize: vertical; min-height: 88px; }
+.admin-root .sem-input:focus-visible { outline: 2px solid var(--sd-ink); outline-offset: 2px; }
+.admin-root .sem-input[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--sd-danger); }
+.admin-root .sem-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; cursor: pointer; }
+.admin-root .sem-check input { width: 22px; height: 22px; flex: none; accent-color: var(--sd-ink); }
+.admin-root .sem-lowcost { align-self: end; }
+.admin-root .sem-warn { margin: 6px 0 0; font-size: 14px; font-weight: 600; color: var(--sd-danger); }
+.admin-root .sem-err { margin: 0; font-size: 14px; color: var(--sd-danger); }
+.admin-root .sem-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-root .sem-chips button { min-height: 44px; min-width: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--sd-card); color: var(--sd-ink); font: inherit; font-weight: 600; cursor: pointer; box-shadow: inset 0 0 0 1px var(--sd-line); }
+.admin-root .sem-chips button[aria-pressed="true"] { background: var(--sd-pill); box-shadow: inset 0 0 0 2px var(--sd-ink); }
+.admin-root .sem-delete { color: var(--sd-danger); }
+.admin-root .sem-foot { display: flex; gap: 10px; flex-wrap: wrap; }
+.admin-root .sem-body .dt-more { margin-top: 0; }
+@media (max-width: 768px) {
+  .admin-root .sem { top: 0; left: 0; transform: none; width: 100vw; height: 100dvh; max-height: none; border-radius: 0; }
+  .admin-root .sem-grab { display: block; margin: 8px auto 0; }
+  .admin-root .sem-head { padding-top: max(20px, env(safe-area-inset-top, 0px)); }
+  .admin-root .sem-row { grid-template-columns: 1fr; }
+  .admin-root .sem-foot { position: sticky; bottom: 0; background: var(--sd-page); padding: 10px 0 max(10px, env(safe-area-inset-bottom, 0px)); }
+}

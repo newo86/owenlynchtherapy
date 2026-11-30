@@ -18,6 +18,8 @@ export interface CancelFields {
   cancelled_by?: CancelledBy | string | null;
   cancellation_notice?: CancelNotice | string | null;
   fee_waived_at?: string | null;
+  /** Deleted as "booked by mistake" (sessions_deleted_at.sql): never a cancellation, fee or income. */
+  deleted_at?: string | null;
   /** This late cancellation used the client's free pass for the year (sessions_cancellations.sql). */
   free_pass_used?: boolean | null;
 }
@@ -41,6 +43,7 @@ export const OUTCOME_CHOICES: OutcomeChoice[] = [
 /** What kind of cancelled or missed session this is, or null for an ordinary one. */
 export type CancelKind = 'late' | 'free_pass' | 'free' | 'by_you' | 'no_show' | 'not_recorded';
 export function cancelKind(s: CancelFields): CancelKind | null {
+  if (s.deleted_at) return null;
   if (s.status === 'no_show') return 'no_show';
   if (s.status !== 'cancelled') return null;
   if (s.cancelled_by === 'therapist') return 'by_you';
@@ -63,6 +66,7 @@ export function owedLabel(s: CancelFields): string | null {
 /** Past, unpaid, not waived, and either an ordinary session, a late
  *  cancellation or a no-show. Free cancellations and waived sessions drop out. */
 export function owesFee(s: CancelFields, now: Date): boolean {
+  if (s.deleted_at) return false;
   if (s.payment_status === 'paid' || s.payment_status === 'refunded') return false;
   if (s.fee_waived_at) return false;
   if (new Date(s.session_date).getTime() > now.getTime()) return false;
@@ -141,8 +145,8 @@ export function feeState(s: CancelFields): 'paid' | 'waived' | 'due' {
 }
 
 /** A prompt may be about this session: scheduled, attended, a no-show or a late cancellation; not waived. */
-export function promptableStatus(s: { status: string; cancellation_notice?: string | null; cancelled_by?: string | null; fee_waived_at?: string | null; free_pass_used?: boolean | null }): boolean {
-  if (s.fee_waived_at || s.free_pass_used) return false;
+export function promptableStatus(s: { status: string; cancellation_notice?: string | null; cancelled_by?: string | null; fee_waived_at?: string | null; free_pass_used?: boolean | null; deleted_at?: string | null }): boolean {
+  if (s.fee_waived_at || s.free_pass_used || s.deleted_at) return false;
   if (s.status === 'scheduled' || s.status === 'attended' || s.status === 'no_show') return true;
   return s.status === 'cancelled' && s.cancellation_notice === 'late' && s.cancelled_by !== 'therapist';
 }
@@ -182,6 +186,7 @@ export function feeDueMissed(s: CancelFields): boolean {
  *  an unpaid cancellation never is; refunds never are. "attended" basis also counts fees that are due. */
 export function incomeCounts(s: CancelFields, basis: 'paid' | 'attended'): boolean {
   if (s.payment_status === 'refunded') return false;
+  if (s.deleted_at && s.payment_status !== 'paid') return false;
   if (cancelKind(s) === 'free_pass') return false;
   if (s.status === 'cancelled' && s.payment_status !== 'paid') return basis === 'attended' && feeDueMissed(s);
   return basis === 'paid' ? s.payment_status === 'paid' : (s.status === 'attended' || feeDueMissed(s));

@@ -54,20 +54,29 @@ export async function POST(req: NextRequest) {
   // tombstone (same behaviour as a GCal-removed session) lets the importer
   // recognise the slot and refuse to resurrect it. Cancelled rows are already
   // filtered out of every active view, revenue total and the reminder cron.
+  // deleted_at (sessions_deleted_at.sql) marks it "booked by mistake" so it never
+  // counts as a cancellation; without the column the old behaviour applies.
+  const deletedAt = new Date().toISOString();
+  const withMark = { status: 'cancelled' as const, deleted_at: deletedAt };
   const cancel = { status: 'cancelled' as const };
+  const isMissing = (e: { message?: string } | null) => Boolean(e && (e.message ?? '').includes('deleted_at'));
 
   // Cancel the row itself plus any duplicate rows at the exact same
   // (client, time) slot — recurring-sync sometimes leaves a twin that would
   // otherwise stay 'scheduled' and still receive a reminder.
   let cancelled = 0;
   if (sessionRow?.client_id && sessionRow?.session_date) {
-    const { data: cancelledRows, error: slotErr } = await supabaseAdmin
+    const cancelSlot = (patch: Record<string, unknown>) => supabaseAdmin
       .from('sessions')
-      .update(cancel)
+      .update(patch)
       .eq('client_id', sessionRow.client_id)
       .eq('session_date', sessionRow.session_date)
       .neq('status', 'cancelled')
       .select('id');
+    let { data: cancelledRows, error: slotErr } = await cancelSlot(withMark);
+    if (isMissing(slotErr)) ({ data: cancelledRows, error: slotErr } = await cancelSlot(cancel));
+    // A session that was already cancelled is skipped above; mark it too.
+    await supabaseAdmin.from('sessions').update({ deleted_at: deletedAt }).eq('id', session_id!);
     if (slotErr) {
       console.error('[sessions/delete] Supabase error:', dbError(slotErr));
       return NextResponse.json({ error: slotErr.message ?? 'Failed to delete session' }, { status: 500 });
@@ -75,7 +84,8 @@ export async function POST(req: NextRequest) {
     cancelled = cancelledRows?.length ?? 0;
   } else {
     // Fallback: no slot info (shouldn't happen) — cancel just this id.
-    const { error } = await supabaseAdmin.from('sessions').update(cancel).eq('id', session_id!);
+    let { error } = await supabaseAdmin.from('sessions').update(withMark).eq('id', session_id!);
+    if (isMissing(error)) ({ error } = await supabaseAdmin.from('sessions').update(cancel).eq('id', session_id!));
     if (error) {
       console.error('[sessions/delete] Supabase error:', dbError(error));
       return NextResponse.json({ error: error.message ?? 'Failed to delete session' }, { status: 500 });

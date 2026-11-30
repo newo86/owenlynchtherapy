@@ -479,6 +479,7 @@ export function AdminShell() {
           client={editSession.client}
           onClose={() => setEditSession(null)}
           onSuccess={() => { reload(); }}
+          onOpenClient={setOpenClient}
         />
       )}
 

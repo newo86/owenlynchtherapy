@@ -46,7 +46,7 @@ export function DesktopSessionRow({ s, c, selected, onOpen, onEdit, onOpenClient
       </button>
       {showQuick && <span className="dt-quick"><span className="dt-quick-in">
         {s.status === 'scheduled' && quick('Session done', <IconDone />, () => onOpen('done'))}
-        {quick('Move or edit', <IconMove />, onEdit)}
+        {quick('Edit', <IconMove />, onEdit)}
         {!paid && quick('Mark as paid', <IconMoney />, () => onOpen('paid'))}
         {quick(`Open ${firstName(c.full_name)}'s page`, <IconChart />, onOpenClient)}
       </span></span>}

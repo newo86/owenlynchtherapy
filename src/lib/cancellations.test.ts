@@ -113,3 +113,19 @@ describe('yearly free pass', () => {
     expect(outcomePatch('cancelled', { cancelled_by: 'client', notice: 'early', free_pass: true }, now).free_pass_used).toBe(false);
   });
 });
+
+describe('deleted (booked by mistake)', () => {
+  const gone = s({ status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'client', deleted_at: '2026-11-30T10:00:00Z' });
+  it('is never a cancellation, a fee, an income line or a prompt', () => {
+    expect(cancelKind(gone)).toBeNull();
+    expect(cancelKind({ ...gone, status: 'no_show' })).toBeNull();
+    expect(owesFee(gone, NOW)).toBe(false);
+    expect(owesFee({ ...gone, status: 'attended', cancellation_notice: null }, NOW)).toBe(false);
+    expect(incomeCounts(gone, 'attended')).toBe(false);
+    expect(promptableStatus(gone)).toBe(false);
+    expect(owedLabel(gone)).toBeNull();
+  });
+  it('stats ignore it', () => {
+    expect(cancelStats([{ s: gone }], '2026', iso => iso.slice(0, 7))).toMatchObject({ late: 0, free: 0, noShow: 0, notRecorded: 0 });
+  });
+});

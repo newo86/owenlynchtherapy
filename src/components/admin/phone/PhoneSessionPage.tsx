@@ -18,13 +18,14 @@ import { SendReminderModal } from '../SendReminderModal';
 import { PayHow } from '../PayHow';
 import { defaultPayChoice, type PayChoice } from '../paymentMethods';
 import { clockTime, dublinYmd, firstName, longDay, shortDay } from '../desktopToday';
-import { IconChart, IconClose, IconDone, IconForms, IconMail, IconMoney, IconMove, IconTrash } from '../sage';
+import { IconChart, IconClose, IconDone, IconForms, IconMail, IconMoney, IconMove, IconTrash, IconChevronRight } from '../sage';
 import type { FreeTimes } from '../useFreeTimes';
 import type { ClientRow, SessionRow } from '../types';
 import { OutcomeChooser } from '../OutcomeChooser';
 import { cancelKind, KIND_LABEL } from '@/lib/cancellations';
 import { setReceiptNotNeeded } from '../receiptActions';
 import { PhoneOpt } from './PhoneOpt';
+import { DeleteSessionConfirm } from '../DeleteSessionConfirm';
 import type { PhoneOption } from './SwipeRow';
 import { cancelSentence } from './phoneHelpers';
 
@@ -290,7 +291,7 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
                     )}
               {chosen && <button type="button" className="ph-do" disabled={busy} onClick={() => void move()}>{busy ? 'Moving…' : `Move to ${shortDay(chosenSlot)}, ${chosenSlot.slice(11, 16)}`}</button>}
               <p className="ph-note">No email goes to <span className="pii">{first}</span>; let them know yourself.</p>
-              <button type="button" className="ph-linkbtn" onClick={onEditSession}>Other time, or edit details</button>
+              <button type="button" className="ph-linkbtn" onClick={onEditSession}>Edit time, format, fee and notes</button>
             </PhoneOpt>
           )}
 
@@ -380,6 +381,14 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
             </div>
           )}
 
+          <div className="ph-opt">
+            <button type="button" className="ph-opt-head" onClick={onEditSession}>
+              <span className="ph-ic" aria-hidden><IconMove /></span>
+              <span className="ph-txt"><b>Edit</b><span>Time, format, fee and notes</span></span>
+              <span className="ph-chev" aria-hidden><IconChevronRight /></span>
+            </button>
+          </div>
+
           {scheduled && (
             <PhoneOpt danger icon={<IconTrash />} title="Cancel session" sub="Removes it from your diary, keeps the record" open={openOpt === 'cancel'} onToggle={() => toggle('cancel')} headRef={reg('cancel')}>
               <p className="ph-note"><CancelText first={first} text={cancelSentence(client, session)} /></p>
@@ -387,6 +396,16 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
               <button type="button" className="ph-do is-danger" disabled={busy} onClick={() => void cancelSession()}>{busy ? 'Cancelling…' : 'Cancel this session'}</button>
             </PhoneOpt>
           )}
+
+          <PhoneOpt danger icon={<IconTrash />} title="Delete" sub="Booked by mistake" open={openOpt === 'delete'} onToggle={() => toggle('delete')} headRef={reg('delete')}>
+            <DeleteSessionConfirm phone sessionId={session.id} first={first} onKeep={() => setOpenOpt(null)}
+              onDeleted={cal => {
+                onChanged();
+                const gFail = cal === 'failed' || cal === 'not_connected';
+                onToast(gFail ? 'Deleted. Google Calendar could not be updated, so remove it there too.' : `Deleted ${first}’s session.`, undefined, gFail);
+                onClose();
+              }} />
+          </PhoneOpt>
         </div>
       </div>
 

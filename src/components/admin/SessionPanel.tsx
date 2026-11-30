@@ -23,12 +23,13 @@ import { OutcomeChooser, OutcomeNote, type OutcomeDone } from './OutcomeChooser'
 import { cancelKind, KIND_LABEL } from '@/lib/cancellations';
 import { setReceiptNotNeeded } from './receiptActions';
 import { PayHow } from './PayHow';
+import { DeleteSessionConfirm } from './DeleteSessionConfirm';
 import { defaultPayChoice, type PayChoice } from './paymentMethods';
-import { IconChart, IconClose, IconDone, IconMail, IconMoney, IconMove } from './sage';
+import { IconChart, IconClose, IconDone, IconMail, IconMoney, IconMove, IconTrash } from './sage';
 import { clockTime, dublinYmd, firstName, shortDay } from './desktopToday';
 import type { ClientRow, SessionRow } from './types';
 
-export type PanelOption = 'done' | 'paid' | 'receipt' | 'missed';
+export type PanelOption = 'done' | 'paid' | 'receipt' | 'missed' | 'delete';
 
 const PAY_LABEL: Record<PayChoice, string> = { revolut: 'Revolut', cash: 'Cash', card: 'Card' };
 
@@ -38,7 +39,7 @@ interface Props {
   /** Which option to open first (a row's quick action). */
   initialOption: PanelOption | null;
   onClose: () => void;
-  /** Move or edit: the existing SessionEditModal. The panel closes first. */
+  /** Edit: the session editor (SessionEditModal). The panel closes first. */
   onEdit: () => void;
   onOpenClient: () => void;
   /** Refresh the dashboard data after a change. */
@@ -51,13 +52,13 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-IE', {
   timeZone: 'Europe/Dublin',
 });
 
-function Opt({ id, icon, title, sub, open, onToggle, children, optRef }: {
-  id: string; icon: ReactNode; title: string; sub: string; open: boolean;
+function Opt({ id, icon, title, sub, open, onToggle, children, optRef, danger }: {
+  id: string; icon: ReactNode; title: string; sub: string; open: boolean; danger?: boolean;
   onToggle: () => void; children: ReactNode; optRef?: (el: HTMLButtonElement | null) => void;
 }) {
   const bodyId = `${useId()}-${id}`;
   return (
-    <div className={`dt-opt${open ? ' is-open' : ''}`}>
+    <div className={`dt-opt${open ? ' is-open' : ''}${danger ? ' is-danger' : ''}`}>
       <button type="button" className="dt-opt-head" aria-expanded={open} aria-controls={bodyId} onClick={onToggle} ref={optRef}>
         <span className="dt-opt-ic" aria-hidden>{icon}</span>
         <span className="dt-opt-txt"><b>{title}</b><span>{sub}</span></span>
@@ -313,9 +314,21 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
           <div className="dt-opt">
             <button type="button" className="dt-opt-head" onClick={onEdit}>
               <span className="dt-opt-ic" aria-hidden><IconMove /></span>
-              <span className="dt-opt-txt"><b>Move or edit</b><span>Opens the session editor</span></span>
+              <span className="dt-opt-txt"><b>Edit</b><span>Time, format, fee and notes</span></span>
             </button>
           </div>
+
+          <Opt id="delete" danger icon={<IconTrash />} title="Delete" sub="Booked by mistake"
+            open={openOpt === 'delete'} onToggle={() => toggle('delete')} optRef={reg('delete')}>
+            <DeleteSessionConfirm sessionId={session.id} first={first} onKeep={() => setOpenOpt(null)}
+              onDeleted={cal => {
+                onChanged();
+                if (cal === 'failed' || cal === 'not_connected') {
+                  setOpenOpt(null);
+                  setMsg({ ok: false, text: 'Deleted. Google Calendar could not be updated, so remove it there too.' });
+                } else onClose();
+              }} />
+          </Opt>
         </div>
       </aside>
 
