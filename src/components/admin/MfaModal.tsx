@@ -20,6 +20,7 @@ export function MfaModal({ onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [password, setPassword] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -34,12 +35,14 @@ export function MfaModal({ onClose }: Props) {
   }, []);
 
   async function beginSetup() {
+    if (!password) { setError('Enter your password to continue.'); return; }
     setBusy(true);
     setError('');
     try {
-      const res = await adminFetch('/api/admin/mfa/setup', { method: 'POST' });
+      const res = await adminFetch('/api/admin/mfa/setup', { method: 'POST', body: JSON.stringify({ password }) });
       const json = await res.json();
       if (!res.ok) { setError(json.error ?? 'Could not start setup.'); return; }
+      setPassword('');
       setQr(json.qrDataUrl);
       setSecret(json.secret);
       setCode('');
@@ -156,8 +159,13 @@ export function MfaModal({ onClose }: Props) {
                 <>
                   <p style={{ fontSize: 13, color: 'var(--ink-muted)', margin: 0, lineHeight: 1.6 }}>
                     Add a second step to admin sign-in using an authenticator app
-                    (Google Authenticator, Authy, 1Password, etc.).
+                    (Google Authenticator, Authy, 1Password, etc.). Your other devices will be signed out when it is on.
                   </p>
+                  <label htmlFor="mfa-password" style={{ fontSize: 13, color: 'var(--forest-deep)' }}>Your dashboard password</label>
+                  <input
+                    id="mfa-password" type="password" autoComplete="current-password" className="admin-input"
+                    value={password} onChange={e => { setPassword(e.target.value); setError(''); }}
+                  />
                   {error && <p style={{ margin: 0, fontSize: 13, color: 'var(--sd-danger)' }}>{error}</p>}
                   <button onClick={beginSetup} disabled={busy} className="admin-btn-primary" style={{ alignSelf: 'flex-start' }}>
                     {busy ? 'Preparing…' : 'Set up two-factor'}

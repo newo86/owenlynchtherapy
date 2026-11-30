@@ -11,6 +11,9 @@ import {
 import { rateLimit } from '@/lib/rateLimit';
 import { rateLimitDurable } from '@/lib/rateLimitDurable';
 import { isMfaEnabled, verifyStored } from '@/lib/adminMfa';
+import { loginLocked, recordFailedLogin, LOGIN_PAUSED_MESSAGE } from '@/lib/adminLoginLock';
+import { sendAdminPasswordEmail, signInEmail } from '@/lib/adminPasswordEmail';
+import { createHash } from 'node:crypto';
 
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
 
@@ -42,7 +45,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
 
+  // Account-wide cap on wrong passwords (any IP): once tripped, nobody gets in
+  // for the hour, not even with the right password.
+  if (await loginLocked()) {
+    return NextResponse.json({ error: LOGIN_PAUSED_MESSAGE }, { status: 429, headers: noCache });
+  }
+
   if (!(await adminSecretValid(body.secret ?? ''))) {
+    if (await recordFailedLogin()) {
+      return NextResponse.json({ error: LOGIN_PAUSED_MESSAGE }, { status: 429, headers: noCache });
+    }
     return NextResponse.json({ error: 'Invalid secret' }, { status: 401, headers: noCache });
   }
 
@@ -72,6 +84,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Server auth not configured' }, { status: 500 });
   }
 
+  // Tell the practice address about every sign-in. Never blocks signing in:
+  // sendAdminPasswordEmail swallows failures. No IP or device is included.
+  const key = createHash('sha256').update(token).digest('hex').slice(0, 32);
+  await sendAdminPasswordEmail(signInEmail(new Date()), `admin-sign-in/${key}`);
+
   const res = NextResponse.json({ ok: true }, { headers: noCache });
   res.cookies.set(ADMIN_COOKIE, token, sessionCookieOptions(SESSION_TTL_SECONDS));
   return res;
@@ -85,9 +102,13 @@ export async function GET(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   // Sign out everywhere: void every session issued up to now, so a copied
   // cookie stops working too. Only a signed-in request may do this —
-  // otherwise anyone could repeatedly sign the practitioner out.
+  // otherwise anyone could repeatedly sign the practitioner out. If the
+  // revocation can't be recorded we say so (and keep the cookie, so the
+  // button can be tried again) rather than claim a sign-out that didn't happen.
   if ((await requireAdmin(req)) === null) {
-    await revokeAllAdminSessions();
+    if (!(await revokeAllAdminSessions())) {
+      return NextResponse.json({ error: 'Could not sign out on all devices. Nothing was changed; try again.' }, { status: 503, headers: noCache });
+    }
   }
   const res = NextResponse.json({ ok: true }, { headers: noCache });
   res.cookies.set(ADMIN_COOKIE, '', sessionCookieOptions(0));

@@ -81,7 +81,7 @@ interface Props {
   privacy: boolean;
   onTogglePrivacy: () => void;
   onOpenMfa: () => void;
-  onSignOut: () => void;
+  onSignOut: () => Promise<string | null>;
   /** The existing calendar (SessionsList) and income report + statement import. */
   fullCalendar: ReactNode;
   fullMoney: ReactNode;

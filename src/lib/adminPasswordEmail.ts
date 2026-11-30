@@ -36,6 +36,34 @@ export function changedEmail(now: Date, signedOut: 'every device' | 'your other 
   return { subject: 'Your dashboard password was changed', text, html };
 }
 
+// ── Security notices to the practice address (sign-in, lockout, backup) ──
+// Same rules: fixed recipient, through getResend(), no client data, and no IP
+// or device details.
+
+export function signInEmail(now: Date) {
+  const time = when(now);
+  const text = `New sign-in to your dashboard at ${time}.\n\nIf this wasn't you: Settings, Account, Sign out on all devices, then change your password.\n`;
+  const html = wrap(`<p>New sign-in to your dashboard at ${escapeHtml(time)}.</p>
+<p>If this wasn't you: Settings, Account, Sign out on all devices, then change your password.</p>`);
+  return { subject: 'New sign-in to your dashboard', text, html };
+}
+
+export function signInPausedEmail(now: Date) {
+  const time = when(now);
+  const text = `Dashboard sign-in has been paused for an hour (from ${time}) after many wrong passwords.\n\nIf this was you, wait an hour and try again. If it wasn't, nothing was let in; consider changing your password once you are signed in.\n`;
+  const html = wrap(`<p>Dashboard sign-in has been paused for an hour (from ${escapeHtml(time)}) after many wrong passwords.</p>
+<p>If this was you, wait an hour and try again. If it wasn't, nothing was let in; consider changing your password once you are signed in.</p>`);
+  return { subject: 'Dashboard sign-in paused for an hour', text, html };
+}
+
+export function backupEmail(now: Date) {
+  const time = when(now);
+  const text = `A full backup of the practice data was downloaded from your dashboard at ${time}.\n\nIf this wasn't you: Settings, Account, Sign out on all devices, then change your password.\n`;
+  const html = wrap(`<p>A full backup of the practice data was downloaded from your dashboard at ${escapeHtml(time)}.</p>
+<p>If this wasn't you: Settings, Account, Sign out on all devices, then change your password.</p>`);
+  return { subject: 'Practice backup downloaded', text, html };
+}
+
 /** Sends to the practice address. Returns whether it was handed to the email service. */
 export async function sendAdminPasswordEmail(mail: { subject: string; text: string; html: string }, idempotencyKey: string): Promise<boolean> {
   try {

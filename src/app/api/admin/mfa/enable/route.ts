@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/adminAuth';
+import { ADMIN_COOKIE, createSessionToken, requireAdmin, revokeAllAdminSessions, sessionCookieOptions, SESSION_TTL_SECONDS } from '@/lib/adminAuth';
 import { setEnabled, verifyStored } from '@/lib/adminMfa';
 import { rateLimit } from '@/lib/rateLimit';
 import { rateLimitDurable } from '@/lib/rateLimitDurable';
@@ -35,5 +35,14 @@ export async function POST(req: NextRequest) {
   if (!(await setEnabled(true))) {
     return NextResponse.json({ error: 'Could not enable two-factor.' }, { status: 500, headers: noCache });
   }
-  return NextResponse.json({ ok: true, enabled: true }, { headers: noCache });
+  // Turning two-factor on ends every session (a copied cookie from before it
+  // was on stops working), then this browser gets a fresh one. Same pattern as
+  // password/change.
+  const revoked = await revokeAllAdminSessions();
+  // A session minted in the same millisecond as the revocation would be refused.
+  await new Promise(r => setTimeout(r, 5));
+  const fresh = createSessionToken();
+  const res = NextResponse.json({ ok: true, enabled: true, otherDevicesSignedOut: revoked }, { headers: noCache });
+  if (fresh) res.cookies.set(ADMIN_COOKIE, fresh, sessionCookieOptions(SESSION_TTL_SECONDS));
+  return res;
 }

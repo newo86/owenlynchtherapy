@@ -22,7 +22,7 @@ export interface AccountProps {
   privacy: boolean;
   onTogglePrivacy: () => void;
   onOpenMfa: () => void;
-  onSignOut: () => void;
+  onSignOut: () => Promise<string | null>;
 }
 
 interface Props extends AccountProps {
@@ -70,9 +70,10 @@ export function SettingsHub({ section, onSection, clients, ...account }: Props) 
 }
 
 export function AccountTab({ calendar, onConnectCalendar, onDisconnectCalendar, privacy, onTogglePrivacy, onOpenMfa, onSignOut }: AccountProps) {
+  const [signOutError, setSignOutError] = useState('');
   const row = (title: string, sub: string, button: React.ReactNode) => (
     <div className="sd-account-row">
-      <div><b>{title}</b><span>{sub}</span></div>
+      <div><b>{title}</b><span role={sub === signOutError && signOutError ? 'alert' : undefined}>{sub}</span></div>
       {button}
     </div>
   );
@@ -96,8 +97,8 @@ export function AccountTab({ calendar, onConnectCalendar, onDisconnectCalendar, 
       {row('Two-factor sign-in', 'A code from your authenticator app when you sign in.',
         <button type="button" className="admin-btn-secondary" onClick={onOpenMfa}>Manage</button>)}
       <ChangePasswordRow />
-      {row('Sign out', 'Signs you out on this device.',
-        <button type="button" className="admin-btn-secondary" onClick={onSignOut}>Sign out</button>)}
+      {row('Sign out on all devices', signOutError || 'Ends every signed-in session, on every device.',
+        <button type="button" className="admin-btn-secondary" onClick={async () => { setSignOutError(''); const err = await onSignOut(); if (err) setSignOutError(err); }}>Sign out on all devices</button>)}
     </section>
   );
 }
