@@ -68,6 +68,18 @@ export function owedLabel(s: CancelFields): string | null {
   return k === 'late' ? 'Late cancellation' : k === 'no_show' ? 'No-show' : null;
 }
 
+/** Can a payment be recorded for this session? Live sessions and no-shows, and late client
+ *  cancellations that are not free-pass or waived, whatever the date (a client may pay a
+ *  late-cancellation fee before the session time). Never a deleted session, a free
+ *  cancellation, one cancelled by Owen, a free pass, a waived fee, or a cancellation with
+ *  no recorded details. */
+export function feeCanBePaid(s: Pick<CancelFields, 'status' | 'cancelled_by' | 'cancellation_notice' | 'fee_waived_at' | 'deleted_at' | 'free_pass_used'>): boolean {
+  if (isDeleted(s)) return false;
+  if (s.fee_waived_at) return false;
+  if (s.status !== 'cancelled') return true;
+  return s.cancellation_notice === 'late' && s.cancelled_by !== 'therapist' && !s.free_pass_used;
+}
+
 /** Past, unpaid, not waived, and either an ordinary session, a late
  *  cancellation or a no-show. Free cancellations and waived sessions drop out. */
 export function owesFee(s: CancelFields, now: Date): boolean {

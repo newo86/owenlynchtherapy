@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { incomeCounts, owesFee, cancelKind, cancelStats, feeState, owedLabel, freePassYear, freePassUsedIn, outcomePatch, receiptKind, isFreeCancellation, promptableStatus, KIND_LABEL, OUTCOME_CHOICES } from './cancellations';
+import { incomeCounts, owesFee, cancelKind, cancelStats, feeState, owedLabel, freePassYear, freePassUsedIn, outcomePatch, receiptKind, isFreeCancellation, promptableStatus, feeCanBePaid, KIND_LABEL, OUTCOME_CHOICES } from './cancellations';
 
 const NOW = new Date('2026-12-02T12:00:00Z');
 const s = (o: Record<string, unknown> = {}) => ({ status: 'attended', payment_status: 'unpaid', session_date: '2026-11-20T16:00:00Z', ...o });
@@ -137,5 +137,26 @@ describe('deleted (booked by mistake)', () => {
   });
   it('stats ignore it', () => {
     expect(cancelStats([{ s: gone }], '2026', iso => iso.slice(0, 7))).toMatchObject({ late: 0, free: 0, noShow: 0, notRecorded: 0 });
+  });
+});
+
+describe('feeCanBePaid', () => {
+  const base = { status: 'scheduled', cancelled_by: null, cancellation_notice: null, fee_waived_at: null, deleted_at: null, free_pass_used: false };
+  it('live sessions and no-shows can be paid', () => {
+    expect(feeCanBePaid(base)).toBe(true);
+    expect(feeCanBePaid({ ...base, status: 'attended' })).toBe(true);
+    expect(feeCanBePaid({ ...base, status: 'no_show' })).toBe(true);
+  });
+  it('a late client cancellation can be paid, even before the session time', () => {
+    expect(feeCanBePaid({ ...base, status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'client' })).toBe(true);
+  });
+  it('free cancellations, cancelled by Owen, free pass, waived, deleted and unrecorded cannot', () => {
+    expect(feeCanBePaid({ ...base, status: 'cancelled', cancellation_notice: 'early', cancelled_by: 'client' })).toBe(false);
+    expect(feeCanBePaid({ ...base, status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'therapist' })).toBe(false);
+    expect(feeCanBePaid({ ...base, status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'client', free_pass_used: true })).toBe(false);
+    expect(feeCanBePaid({ ...base, status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'client', fee_waived_at: '2026-12-01T10:00:00Z' })).toBe(false);
+    expect(feeCanBePaid({ ...base, status: 'no_show', fee_waived_at: '2026-12-01T10:00:00Z' })).toBe(false);
+    expect(feeCanBePaid({ ...base, status: 'cancelled', deleted_at: '2026-12-01T10:00:00Z' })).toBe(false);
+    expect(feeCanBePaid({ ...base, status: 'cancelled' })).toBe(false);
   });
 });

@@ -20,7 +20,7 @@ import { adminFetch, displayFee } from './api';
 import { SessionDoneOptions, type SessionDoneChoice } from './SessionDoneOptions';
 import { SendReminderModal } from './SendReminderModal';
 import { OutcomeChooser, OutcomeNote, type OutcomeDone } from './OutcomeChooser';
-import { cancelKind, KIND_LABEL, owesFee } from '@/lib/cancellations';
+import { cancelKind, KIND_LABEL, feeCanBePaid } from '@/lib/cancellations';
 import { setReceiptNotNeeded } from './receiptActions';
 import { PayHow } from './PayHow';
 import { DeleteSessionConfirm } from './DeleteSessionConfirm';
@@ -104,7 +104,7 @@ export function SessionPanel({ session, client, clients, initialOption, onClose,
   const optedOut = Boolean(client.reminders_opted_out);
   const kind = cancelKind(session);
   // A late cancellation or no-show that still owes its fee can be marked paid too.
-  const canMarkPaid = session.status !== 'cancelled' || owesFee(session, new Date());
+  const canMarkPaid = feeCanBePaid(session);
   const canRecordMissed = !paid && new Date(session.session_date) <= new Date();
 
   // Focus: into the panel on open (the option a quick action asked for, else

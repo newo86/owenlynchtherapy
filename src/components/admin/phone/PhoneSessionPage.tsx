@@ -22,7 +22,7 @@ import { IconChart, IconClose, IconDone, IconForms, IconMail, IconMoney, IconMov
 import type { FreeTimes } from '../useFreeTimes';
 import type { ClientRow, SessionRow } from '../types';
 import { OutcomeChooser } from '../OutcomeChooser';
-import { cancelKind, KIND_LABEL, owesFee } from '@/lib/cancellations';
+import { cancelKind, KIND_LABEL, feeCanBePaid } from '@/lib/cancellations';
 import { setReceiptNotNeeded } from '../receiptActions';
 import { PhoneOpt } from './PhoneOpt';
 import { BeforeSession } from '../BeforeSession';
@@ -73,7 +73,7 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
   const scheduled = session.status === 'scheduled';
   const cancelled = session.status === 'cancelled';
   // A late cancellation or no-show that still owes its fee can be marked paid too.
-  const canMarkPaid = !cancelled || owesFee(session, new Date());
+  const canMarkPaid = feeCanBePaid(session);
   const attended = session.status === 'attended';
   const online = session.session_format === 'online';
   const first = firstName(client.full_name);

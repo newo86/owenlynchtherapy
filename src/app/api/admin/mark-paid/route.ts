@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/adminAuth';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { sessionKind } from '@/lib/emailTemplates';
+import { feeCanBePaid } from '@/lib/cancellations';
 import { insertPaymentRow, parsePaidVia } from '@/lib/paidVia';
 
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
@@ -86,6 +87,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'This session was refunded, so it can\'t be marked paid here' }, { status: 409 });
   }
 
+  const NO_FEE = "This session was cancelled without a fee, so it can't be marked paid.";
+  if (!feeCanBePaid(session)) {
+    return NextResponse.json({ error: NO_FEE }, { status: 409 });
+  }
+
   const client = (session as { clients: { id: string; is_low_cost?: boolean } | null }).clients;
   const isLowCost = Boolean(client?.is_low_cost);
   const kind = sessionKind(session.session_format as string, isLowCost);
@@ -94,12 +100,17 @@ export async function POST(req: NextRequest) {
 
   // Conditional so a double tap can't log the payment twice: only the request
   // whose update actually flipped unpaid -> paid writes the ledger row.
-  const { data: flipped, error: updateErr } = await supabaseAdmin
+  // It also only flips while the row still looks the way it did when we checked it, so a
+  // cancellation or waiver landing at the same moment can't slip through.
+  let flip = supabaseAdmin
     .from('sessions')
     .update({ payment_status: 'paid', paid_at: paidAt })
     .eq('id', session_id)
     .eq('payment_status', 'unpaid')
-    .select('id');
+    .eq('status', session.status as string);
+  if ('fee_waived_at' in session) flip = flip.is('fee_waived_at', null);
+  if ('deleted_at' in session) flip = flip.is('deleted_at', null);
+  const { data: flipped, error: updateErr } = await flip.select('id');
 
   if (updateErr) {
     console.error('[mark-paid] update error:', dbError(updateErr));
@@ -108,7 +119,13 @@ export async function POST(req: NextRequest) {
 
   if (!flipped || flipped.length === 0) {
     // Nothing changed: re-read so a refund (or a payment that landed first) is reported truthfully.
-    const { data: now } = await supabaseAdmin.from('sessions').select('payment_status').eq('id', session_id).single();
+    const { data: now } = await supabaseAdmin.from('sessions').select('*').eq('id', session_id).single();
+    if (now && now.payment_status === 'unpaid' && !feeCanBePaid(now)) {
+      return NextResponse.json({ error: NO_FEE }, { status: 409 });
+    }
+    if (now && now.payment_status === 'unpaid' && now.status !== session.status) {
+      return NextResponse.json({ error: 'That session changed while you were looking. Nothing was changed.' }, { status: 409 });
+    }
     if (now?.payment_status === 'refunded') {
       return NextResponse.json({ error: 'This session was refunded, so it can\'t be marked paid here' }, { status: 409 });
     }
