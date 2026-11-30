@@ -127,6 +127,11 @@ Format: date · task · agent → caught by · why.
   following, race on frequency change). For calendar sync, always add a
   dedicated correctness review on top of security and design; the fake
   calendar must mimic real Google closely or tests give false comfort.
+- 30 Nov 2026 · "client emails unchanged" checks · `reviewer` (opus) has no
+  shell, so it can only compare code by reading → the lead proved it by
+  rendering the receipt from `origin/main` (git worktree) and the branch and
+  comparing bytes. For any "client output must not change" rule, the lead (or
+  an agent with Bash) runs that render diff; the reviewer judges wording.
 
 ## End of every session
 
