@@ -7,15 +7,21 @@ import { SITE_URL } from '@/practice.config';
 // (never anything from a request), through getResend() so the kill switch
 // applies. No password, hash or client data is ever in them.
 
-const when = (d: Date) => d.toLocaleString('en-IE', { timeZone: 'Europe/Dublin', hour12: false, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+// "19:57 on 30 Nov" (Dublin, 24-hour).
+const when = (d: Date) => {
+  const o = { timeZone: 'Europe/Dublin' } as const;
+  const clock = d.toLocaleTimeString('en-GB', { ...o, hour12: false, hour: '2-digit', minute: '2-digit' });
+  const day = d.toLocaleDateString('en-IE', { ...o, day: 'numeric', month: 'short' });
+  return `${clock} on ${day}`;
+};
 
 const wrap = (inner: string) => `<div style="font-family:Arial,sans-serif;max-width:540px;margin:0 auto;padding:24px;color:#333;font-size:15px;line-height:1.6;">${inner}</div>`;
 
 export function resetEmail(token: string, now: Date) {
-  const url = `${SITE_URL}/admin/reset?t=${encodeURIComponent(token)}`;
+  const url = `${SITE_URL}/admin/reset#t=${encodeURIComponent(token)}`;
   const time = when(now);
-  const text = `Someone asked to reset the dashboard password at ${time}.\n\nReset it here (the link works for 30 minutes):\n${url}\n\nIf this wasn't you, ignore this email; your password hasn't changed.\n`;
-  const html = wrap(`<p>Someone asked to reset the dashboard password at ${escapeHtml(time)}.</p>
+  const text = `A password reset was asked for on the dashboard sign-in screen at ${time}.\n\nReset it here (the link works for 30 minutes):\n${url}\n\nIf this wasn't you, ignore this email; your password hasn't changed.\n`;
+  const html = wrap(`<p>A password reset was asked for on the dashboard sign-in screen at ${escapeHtml(time)}.</p>
 <p><a href="${escapeHtml(url)}" style="display:inline-block;background:#2A4D3C;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Reset your password</a></p>
 <p>The link works for 30 minutes.</p>
 <p>If this wasn't you, ignore this email; your password hasn't changed.</p>`);
@@ -24,9 +30,9 @@ export function resetEmail(token: string, now: Date) {
 
 export function changedEmail(now: Date, signedOut: 'every device' | 'your other devices' = 'every device') {
   const time = when(now);
-  const text = `Your dashboard password was changed at ${time}, and you were signed out on ${signedOut}.\n\nIf this wasn't you, reset it now from the sign-in screen (Forgot password?), then turn on two-factor in Settings.\n`;
+  const text = `Your dashboard password was changed at ${time}, and you were signed out on ${signedOut}.\n\nIf this wasn't you, reset it now from the sign-in screen (Forgot password?), then check two-factor is on in Settings.\n`;
   const html = wrap(`<p>Your dashboard password was changed at ${escapeHtml(time)}, and you were signed out on ${signedOut}.</p>
-<p>If this wasn't you, reset it now from the sign-in screen (Forgot password?), then turn on two-factor in Settings.</p>`);
+<p>If this wasn't you, reset it now from the sign-in screen (Forgot password?), then check two-factor is on in Settings.</p>`);
   return { subject: 'Your dashboard password was changed', text, html };
 }
 

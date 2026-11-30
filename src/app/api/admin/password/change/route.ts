@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { rateLimit } from '@/lib/rateLimit';
 import { rateLimitDurable } from '@/lib/rateLimitDurable';
 import { ADMIN_COOKIE, createSessionToken, requireAdmin, revokeAllAdminSessions, sessionCookieOptions, SESSION_TTL_SECONDS } from '@/lib/adminAuth';
-import { passwordProblem, savePassword, verifyAdminPassword } from '@/lib/adminPassword';
+import { passwordChangesAllowed, passwordProblem, savePassword, verifyAdminPassword, LIVE_ONLY_MESSAGE, SIGN_OUT_FAILED_MESSAGE } from '@/lib/adminPassword';
 import { checkSecondFactor, SECOND_FACTOR_MESSAGE } from '@/lib/adminSecondFactor';
 import { changedEmail, sendAdminPasswordEmail } from '@/lib/adminPasswordEmail';
 
@@ -15,6 +15,7 @@ export const dynamic = 'force-dynamic';
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
 
 export async function POST(req: NextRequest) {
+  if (!passwordChangesAllowed()) return NextResponse.json({ error: LIVE_ONLY_MESSAGE }, { status: 403, headers: noCache });
   const denied = await requireAdmin(req);
   if (denied) return denied;
   if (!(rateLimit('admin-change-password', 'admin', 5, 15 * 60 * 1000) && await rateLimitDurable('admin-change-password', 'admin', 5, 15 * 60 * 1000))) {
@@ -39,16 +40,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: SECOND_FACTOR_MESSAGE[second], mfaRequired: true }, { status: second === 'limited' ? 429 : 400, headers: noCache });
   }
 
-  if (!(await savePassword(password))) {
-    return NextResponse.json({ error: 'Password changes are not set up yet.' }, { status: 503, headers: noCache });
+  // End every session first: if that can't be done, change nothing.
+  if (!(await revokeAllAdminSessions())) {
+    return NextResponse.json({ error: SIGN_OUT_FAILED_MESSAGE }, { status: 503, headers: noCache });
   }
-  await revokeAllAdminSessions();
   // A session minted in the same millisecond as the revocation would be refused.
   await new Promise(r => setTimeout(r, 5));
+  const fresh = createSessionToken();
+  if (!(await savePassword(password))) {
+    const res = NextResponse.json({ error: 'Password changes are not set up yet.' }, { status: 503, headers: noCache });
+    if (fresh) res.cookies.set(ADMIN_COOKIE, fresh, sessionCookieOptions(SESSION_TTL_SECONDS)); // stay signed in here
+    return res;
+  }
   const now = new Date();
   await sendAdminPasswordEmail(changedEmail(now, 'your other devices'), `admin-password-changed/${now.getTime()}`);
   const res = NextResponse.json({ ok: true }, { headers: noCache });
-  const token = createSessionToken();
-  if (token) res.cookies.set(ADMIN_COOKIE, token, sessionCookieOptions(SESSION_TTL_SECONDS));
+  if (fresh) res.cookies.set(ADMIN_COOKIE, fresh, sessionCookieOptions(SESSION_TTL_SECONDS));
   return res;
 }

@@ -11,7 +11,9 @@ import { createHmac } from 'node:crypto';
 // Now each key is derived from a SERVER-ONLY secret the password holder never
 // sees (SESSION_SIGNING_KEY if set, otherwise the Supabase service-role key,
 // which is always present in production). The session key also mixes in the
-// password, so changing the password still logs everyone out.
+// env password (INTAKE_ADMIN_SECRET), so changing THAT env var logs everyone
+// out. Changing the dashboard password in the app does not touch it: that
+// ends sessions through the revocation stamp (adminAuth.ts) instead.
 
 function serverSecret(): string | null {
   return process.env.SESSION_SIGNING_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || null;

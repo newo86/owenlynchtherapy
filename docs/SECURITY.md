@@ -117,7 +117,13 @@ Numbers 1–20 match the "20 ways someone hacks your vibecoded app" list.
     reset needs the 6-digit code when 2FA is on (same 5-per-15-minutes limit
     as sign-in); success ends every session and emails a notice (no
     password in it). Forgot is limited to 3 per hour per IP and 5 per day
-    overall and always gives the same answer. The password is a scrypt hash
+    overall and always gives the same answer. Reset only works with 2FA on
+    (forgot and reset both refuse otherwise); only one open link at a time;
+    a password change or reset fails, changing nothing, if ending every
+    session fails; a 2FA code is single-use (`admin_mfa.last_step`); the
+    three credential routes answer 403 outside production (previews must not
+    write production auth); the token is in the link's `#fragment`, never in
+    a logged URL or Referer. The password is a scrypt hash
     (`admin_credentials`); no password, token or hash is ever logged. Delete
     the `admin_credentials` row to fall back to `INTAKE_ADMIN_SECRET`.
 20. **User enumeration**: public forms (contact, intake, waitlist,

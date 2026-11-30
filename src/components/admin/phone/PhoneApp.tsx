@@ -204,7 +204,7 @@ export function PhoneApp(p: Props) {
               <SettingsOverview phone clients={clients} calendar={p.calendar} onGo={t => push({ kind: t, back: 'Settings' })} />
               <div className="ph-card">
                 <button type="button" className="ph-navrow" onClick={() => push({ kind: 'account', back: 'Settings' })}>
-                  <span className="ph-txt"><b>Account and privacy</b><span>Google Calendar, privacy mode, two-factor, sign out</span></span>
+                  <span className="ph-txt"><b>Account and privacy</b><span>Google Calendar, privacy mode, two-factor, password, sign out</span></span>
                   <span className="ph-chev" aria-hidden><IconChevronRight /></span>
                 </button>
               </div>

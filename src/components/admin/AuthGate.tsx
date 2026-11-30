@@ -16,6 +16,7 @@ export function AuthGate({ children }: Props) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [forgotNote, setForgotNote] = useState('');
+  const [forgotBusy, setForgotBusy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -54,7 +55,7 @@ export function AuthGate({ children }: Props) {
         }}>
           <p className="admin-eyebrow" style={{ marginBottom: 10 }}>{PRACTICE.practitionerName} · Admin</p>
           <h1 className="admin-h1" style={{ fontSize: 28, margin: '6px 0 4px' }}>{mfaStep ? 'Verify it’s you' : 'Sign in'}</h1>
-          <p className="admin-subline">{mfaStep ? 'Enter the 6-digit code from your authenticator app.' : 'Enter the admin secret to continue.'}</p>
+          <p className="admin-subline">{mfaStep ? 'Enter the 6-digit code from your authenticator app.' : 'Enter your password to continue.'}</p>
           <form
             onSubmit={async e => {
               e.preventDefault();
@@ -67,7 +68,7 @@ export function AuthGate({ children }: Props) {
                 setBusy(false);
                 if (res.ok) { setValue(''); setCode(''); setAuthed(true); }
                 else if (res.mfaRequired) { setMfaStep(true); setError(''); }
-                else { setError('Incorrect admin secret.'); }
+                else { setError('That password is not right.'); }
               } else {
                 if (!code.trim()) return;
                 setBusy(true);
@@ -81,14 +82,18 @@ export function AuthGate({ children }: Props) {
             style={{ marginTop: 22 }}
           >
             {!mfaStep ? (
+              <>
+              <label htmlFor="signin-pw" style={{ display: 'block', fontSize: 13, margin: '0 0 6px' }}>Password</label>
               <input
+                id="signin-pw"
                 type="password"
-                placeholder="Admin secret"
+                autoComplete="current-password"
                 value={value}
                 onChange={e => setValue(e.target.value)}
                 autoFocus
                 className="admin-input"
               />
+              </>
             ) : (
               <input
                 type="text"
@@ -113,22 +118,22 @@ export function AuthGate({ children }: Props) {
             {!mfaStep && (
               <button
                 type="button"
-                disabled={busy}
+                disabled={forgotBusy}
                 onClick={async () => {
-                  setBusy(true); setError(''); setForgotNote('');
+                  setForgotBusy(true); setError(''); setForgotNote('');
                   try {
                     const res = await fetch('/api/admin/password/forgot', { method: 'POST', cache: 'no-store' });
                     const json = await res.json().catch(() => ({})) as { message?: string };
                     setForgotNote(json.message ?? 'Something went wrong. Please try again later.');
                   } catch { setForgotNote('No connection. Please try again.'); }
-                  setBusy(false);
+                  setForgotBusy(false);
                 }}
                 style={{ marginTop: 14, width: '100%', minHeight: 44, background: 'none', border: 'none', color: 'var(--sd-ink)', fontSize: 14, textDecoration: 'underline', cursor: 'pointer' }}
               >
-                Forgot password?
+                {forgotBusy ? 'Sending link…' : 'Forgot password?'}
               </button>
             )}
-            {forgotNote && !mfaStep && <p role="status" style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--sd-ink-soft)' }}>{forgotNote}</p>}
+            <p role="status" style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--sd-ink-soft)' }}>{mfaStep ? '' : forgotNote}</p>
             {mfaStep && (
               <button
                 type="button"

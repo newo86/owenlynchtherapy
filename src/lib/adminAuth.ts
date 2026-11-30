@@ -43,7 +43,9 @@ export function bearerMatches(req: NextRequest, expected: string | undefined): b
 // derived from a server-only secret plus the password (see signingKeys.ts), so
 // knowing the password alone can't forge a cookie and skip two-factor. Each
 // request re-verifies the HMAC (constant time) and the expiry. No server-side
-// session store is needed, and rotating the password invalidates all sessions.
+// session store is needed. Sessions are ended by the "valid after" stamp below
+// (sign out, password change or reset); rotating the INTAKE_ADMIN_SECRET env
+// var also invalidates them, because it is mixed into the key.
 
 function sign(data: string, key: string): string {
   return createHmac('sha256', key).update(data).digest('base64url');

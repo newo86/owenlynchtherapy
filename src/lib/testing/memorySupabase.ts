@@ -40,6 +40,13 @@ export function memorySupabase(initial: Record<string, Row[]> = {}, missing: str
       eq: (c: string, v: unknown) => { preds.push(r => r[c] === v); return b; },
       is: (c: string, v: unknown) => { preds.push(r => (r[c] ?? null) === v); return b; },
       gt: (c: string, v: string) => { preds.push(r => String(r[c]) > v); return b; },
+      limit: () => b,
+      // "col.is.null,col.lt.N" style filters only
+      or: (f: string) => {
+        const alts = f.split(',').map(a => a.split('.'));
+        preds.push(r => alts.some(([c, o, v]) => (o === 'is' && v === 'null' ? (r[c] ?? null) === null : o === 'lt' ? Number(r[c]) < Number(v) : false)));
+        return b;
+      },
       single: () => { mode = 'single'; return Promise.resolve(run()); },
       maybeSingle: () => { mode = 'maybe'; return Promise.resolve(run()); },
       then: (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => Promise.resolve(run()).then(res, rej),

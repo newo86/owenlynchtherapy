@@ -14,7 +14,7 @@ beforeEach(() => {
 describe('scrypt hash', () => {
   it('has the agreed format and verifies only the right password', async () => {
     const h = await hashPassword('correct horse battery');
-    expect(h).toMatch(/^scrypt\$32768\$8\$1\$[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+$/);
+    expect(h).toMatch(/^scrypt\$131072\$8\$1\$[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+$/);
     expect(Buffer.from(h.split('$')[5], 'base64')).toHaveLength(64);
     expect(await verifyHash('correct horse battery', h)).toBe(true);
     expect(await verifyHash('correct horse batterz', h)).toBe(false);
