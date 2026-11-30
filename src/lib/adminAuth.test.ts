@@ -98,13 +98,24 @@ describe('bearerMatches (cron secrets)', () => {
     expect(auth.bearerMatches(bearer(SECRET), SECRET)).toBe(true);
   });
 
-  it('refuses a secret shorter than 32 characters, even when it matches', async () => {
+  it('refuses a secret shorter than 16 characters, even when it matches', async () => {
     const auth = await freshAuth();
     expect(auth.bearerMatches(bearer('short-secret'), 'short-secret')).toBe(false);
-    expect(auth.bearerMatches(bearer('x'.repeat(31)), 'x'.repeat(31))).toBe(false);
+    expect(auth.bearerMatches(bearer('x'.repeat(15)), 'x'.repeat(15))).toBe(false);
     expect(auth.bearerMatches(bearer(SECRET), undefined)).toBe(false);
   });
 
+  it('accepts 16-31 characters but warns once, without the secret in the log', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const auth = await freshAuth();
+    const mid = 'm'.repeat(20);
+    expect(auth.bearerMatches(bearer(mid), mid)).toBe(true);
+    expect(auth.bearerMatches(bearer(mid), mid)).toBe(true);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('CRON_SECRET is shorter than recommended');
+    expect(String(warn.mock.calls[0][0])).not.toContain(mid);
+    warn.mockRestore();
+  });
   it('wrong bearers are counted per IP and the IP is then refused, even with the right secret', async () => {
     const auth = await freshAuth();
     for (let i = 0; i < 10; i++) expect(auth.bearerMatches(bearer('wrong-' + i, '198.51.100.9'), SECRET)).toBe(false);

@@ -311,7 +311,7 @@ Everything Owen reads (the dashboard on desktop and phone, the "Did they pay?" d
 `INTAKE_ADMIN_SECRET` (admin login password only — never used as a signing
 key), optional `SESSION_SIGNING_KEY` (server-only secret for signing admin
 cookies/opt-out links; falls back to the Supabase service-role key — rotating
-either signs everyone out), `CRON_SECRET` (32+ characters, or every cron refuses it: `openssl rand -base64 32`), `SCHEDULE_READ_TOKEN` (bearer
+either signs everyone out), `CRON_SECRET` (recommended 32+ characters, refused under 16; 16-31 works but logs a warning: `openssl rand -base64 32`), `SCHEDULE_READ_TOKEN` (bearer
 token for the read-only `/api/admin/schedule-snapshot`; 32+ characters from `openssl rand -base64 32`; unset or shorter = route returns 503),
 `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`, Google OAuth creds, Supabase
 service-role key. (The `NEXT_PUBLIC_SANITY_*` vars and the Sanity integration

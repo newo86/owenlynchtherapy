@@ -24,8 +24,10 @@ function secretsMatch(provided: string, expected: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-/** Machine secrets (CRON_SECRET, SCHEDULE_READ_TOKEN) shorter than this are refused outright. */
-export const MIN_BEARER_SECRET_LENGTH = 32;
+/** Machine secrets (CRON_SECRET) shorter than this are refused outright; shorter than the recommended length only log a warning. */
+export const MIN_BEARER_SECRET_LENGTH = 16;
+export const RECOMMENDED_BEARER_SECRET_LENGTH = 32;
+let warnedShort = false;
 
 function callerIp(req: NextRequest): string {
   // x-real-ip is set by Vercel; the first x-forwarded-for entry is caller-controlled.
@@ -36,8 +38,8 @@ function callerIp(req: NextRequest): string {
  * Returns true if the request carries `Authorization: Bearer <expected>`,
  * compared in constant time. Used for machine callers (the Vercel cron jobs)
  * that authenticate with a static secret rather than a browser session.
- * A secret shorter than 32 characters is never accepted (a weak CRON_SECRET
- * must not become a way in). A wrong bearer counts as a failed attempt for
+ * A secret shorter than 16 characters is never accepted (a weak CRON_SECRET
+ * must not become a way in); 16-31 is accepted with a warning in the log. A wrong bearer counts as a failed attempt for
  * that IP, and an IP with too many is refused before the comparison
  * (trackTokenFailure / isTokenBlocked, same as the other token routes). A
  * request with no bearer header is not an attempt (browser sessions use the
@@ -45,6 +47,10 @@ function callerIp(req: NextRequest): string {
  */
 export function bearerMatches(req: NextRequest, expected: string | undefined): boolean {
   if (!expected || expected.length < MIN_BEARER_SECRET_LENGTH) return false;
+  if (expected.length < RECOMMENDED_BEARER_SECRET_LENGTH && !warnedShort) {
+    warnedShort = true;
+    console.warn('[adminAuth] CRON_SECRET is shorter than recommended (32+ characters); replace it when convenient');
+  }
   const header = req.headers.get('authorization') ?? '';
   const provided = header.startsWith('Bearer ') ? header.slice(7) : '';
   if (!provided) return false;
