@@ -68,7 +68,7 @@ export default async function PrivacyPage() {
 
           <h2 className={h2}>What I collect, and why</h2>
           <ul className="list-disc pl-6 mb-4">
-            <li className={li}><strong>Contact and waiting-list enquiries</strong>: your name, email and phone number, so I can reply to you. Waiting-list entries are kept only until you become a client, ask to be removed, or 12 months have passed, whichever comes first.</li>
+            <li className={li}><strong>Contact and waiting-list enquiries</strong>: your name, email and phone number, whether you&apos;d prefer online or in-person sessions, and anything you choose to tell me about what brings you to therapy, so I can reply to you. Waiting-list entries are kept only until you become a client, ask to be removed, or 12 months have passed since you joined or last told me you&apos;re still looking, whichever comes first.</li>
             <li className={li}><strong>Intake information</strong>: when you become a client you complete an intake form covering your contact details, relevant history and consent. This is clinical information and is treated with the highest level of care.</li>
             <li className={li}><strong>Questionnaires</strong>: during therapy I may send you an optional questionnaire, such as a values worksheet or a short form about how you would like therapy to work. Your answers are stored with your clinical record so we can talk them through together, and for the values worksheet I email you a copy of your own results. You never have to complete one.</li>
             <li className={li}><strong>Session and payment records</strong>: appointment dates, attendance, cancellations, fees, whether and how you paid (Revolut transfer, cash or card) and receipts, kept because I am professionally and legally required to keep accurate records.</li>
@@ -77,20 +77,20 @@ export default async function PrivacyPage() {
           </ul>
           <p className={p}>
             I rely on these legal bases: our agreement to work together (contract), to provide
-            therapy, arrange sessions and handle payments and receipts; legal obligations, such
+            therapy, arrange sessions, send session reminders and handle payments and receipts; legal obligations, such
             as keeping financial records for Revenue; your explicit consent for information about
             your health, which you give on the intake form and can withdraw at any time, though I
             may need to keep the records I already hold for the period below; and legitimate
             interests, to keep records after therapy ends, as my professional indemnity insurance
-            and accreditation bodies require, and in case of a complaint or legal claim. The
+            and professional guidance require, and in case of a complaint or legal claim. The
             waiting list is based on your consent, which you can withdraw at any time. Session
             reminders are part of the service, and every reminder has a link to turn them off.
           </p>
 
           <h2 className={h2}>Where your data lives</h2>
           <p className={p}>
-            Records are stored in a private, access-controlled database hosted in the
-            European Union (Supabase). Clinical notes are kept on paper only and are never
+            Records are stored in a private, access-controlled database hosted in
+            Ireland, in the European Union (Supabase). Clinical notes are kept on paper only and are never
             stored digitally. My calendar and practice email run on Google Workspace.
             Reminder and receipt emails are sent through Resend. Most clients pay by Revolut
             transfer directly to my account, and I record only that you paid and how. Card
@@ -108,7 +108,7 @@ export default async function PrivacyPage() {
           <ul className="list-disc pl-6 mb-4">
             <li className={li}>Clinical records (intake, sessions, questionnaire answers and my paper notes): <strong>7 years after our last session</strong>, as my professional indemnity insurance and professional guidance require, then securely deleted or destroyed.</li>
             <li className={li}>Unused intake links: deleted automatically 30 days after they expire.</li>
-            <li className={li}>Waiting-list entries and enquiry emails: deleted within 12 months if we don&apos;t go on to work together, or straight away if you ask.</li>
+            <li className={li}>Waiting-list entries: deleted 12 months after you join or last tell me you&apos;re still looking, or straight away if you ask. Enquiry emails: deleted within 12 months if we don&apos;t go on to work together, or straight away if you ask.</li>
             <li className={li}>Records of your agreement: kept with your clinical record for the same 7 years.</li>
             <li className={li}>Financial records (receipts): kept as required by Revenue rules.</li>
           </ul>

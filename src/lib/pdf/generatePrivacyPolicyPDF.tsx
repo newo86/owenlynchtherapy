@@ -22,9 +22,8 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
         This privacy policy explains how {PRACTICE.businessName}
         (&ldquo;I&rdquo;, &ldquo;me&rdquo;, &ldquo;my&rdquo;) collects, uses,
         stores, and protects your personal data. I am committed to handling your
-        information with care, transparency, and in line with the
-        General Data Protection Regulation (GDPR) and the Data Protection
-        Acts 1988–2018.
+        information with care and openness, in line with the General Data
+        Protection Regulation (GDPR) and the Data Protection Acts 1988–2018.
       </Text>
 
       {/* 1 */}
@@ -82,7 +81,9 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
       <P>I process your data on the following legal bases:</P>
       <Bullet>
         <Text style={{ fontFamily: 'Helvetica-Bold' }}>Contract: </Text>
-        to provide therapy, arrange sessions and handle payments and receipts
+        to provide therapy, arrange sessions, send session reminders (you can
+        turn them off with the link in any reminder) and handle payments and
+        receipts
       </Bullet>
       <Bullet>
         <Text style={{ fontFamily: 'Helvetica-Bold' }}>Legal obligation: </Text>
@@ -98,13 +99,12 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
       <Bullet>
         <Text style={{ fontFamily: 'Helvetica-Bold' }}>Legitimate interests: </Text>
         to keep records after therapy ends, as my professional indemnity
-        insurance and accreditation bodies require, and in case of a complaint or
+        insurance and professional guidance require, and in case of a complaint or
         legal claim
       </Bullet>
       <Bullet>
         <Text style={{ fontFamily: 'Helvetica-Bold' }}>Consent: </Text>
-        to keep you on my waiting list. Session reminders are part of the
-        service, and you can turn them off with the link in any reminder
+        to keep you on my waiting list
       </Bullet>
 
       {/* 4 */}
@@ -157,9 +157,10 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
       </P>
       <P>Records of your agreement are kept with your clinical record for the same period.</P>
       <P>
-        If you make an enquiry or join my waiting list but we do not go on to
-        work together, I delete your details within 12 months, or straight away
-        if you ask.
+        If you join my waiting list, I delete your details 12 months after you
+        join or last tell me you&rsquo;re still looking, or straight away if you
+        ask. If you make an enquiry but we do not go on to work together, I
+        delete it within 12 months, or straight away if you ask.
       </P>
 
       {/* 6 */}

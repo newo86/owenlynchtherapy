@@ -167,8 +167,9 @@ export async function generateTherapeuticAgreementPDF(): Promise<Buffer> {
         concern and any action taken.
       </P>
       <P>
-        Notes are kept as required by my professional indemnity insurance and
-        accreditation bodies. They are not shared with third parties except in
+        Notes are kept for 7 years after our last session, as my professional
+        indemnity insurance and professional guidance require, and are then
+        securely destroyed. They are not shared with third parties except in
         the limited circumstances described in Section 5.
       </P>
       <P>

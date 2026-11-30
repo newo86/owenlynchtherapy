@@ -76,7 +76,7 @@ export default function WaitlistForm({ hasInPerson = true }: { hasInPerson?: boo
         Join the waiting list
       </p>
       <p className="font-normal text-sm text-gray-600 leading-[1.7] mb-5">
-        Leave your details and I&apos;ll contact you as soon as another space opens up.
+        Leave your details and I&apos;ll contact you as soon as another space opens up. I keep them for 12 months, or longer if you tell me you&apos;re still looking, and you&apos;re welcome to join again after that.
       </p>
 
       {/* Honeypot — hidden from people, filled by bots. */}
