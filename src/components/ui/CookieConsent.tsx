@@ -6,11 +6,11 @@
 // localStorage for about 6 months. "Cookie settings" in the footer reopens it.
 // Vercel Web Analytics is cookieless and is handled separately.
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  CHANGE_EVENT, CONSENT_KEY, OPEN_EVENT, gaCookieNames, nextAnalyticsAction, parseConsent, serialiseConsent, showBanner,
+  CHANGE_EVENT, CONSENT_KEY, OPEN_EVENT, gaCookieNames, initialTabState, nextAnalyticsAction, parseConsent, serialiseConsent, showBanner,
   type Choice, type TabState,
 } from '@/lib/analyticsConsent';
 
@@ -41,7 +41,7 @@ function clearGaCookies() {
 }
 
 type Win = Record<string, unknown> & { __olTab?: TabState };
-const tab = (): TabState => ((window as unknown as Win).__olTab ??= { privateSeen: false, gtmLoaded: false });
+const tab = (): TabState => ((window as unknown as Win).__olTab ??= initialTabState(document.referrer, window.location.origin));
 const setTab = (t: TabState) => { (window as unknown as Win).__olTab = t; };
 
 function loadGtm(id: string) {
@@ -67,6 +67,9 @@ export default function CookieConsent({ gtm }: { gtm: string }) {
   const pathname = usePathname() ?? '/';
   const raw = useSyncExternalStore(subscribe, readRaw, () => 'server');
   const [reopened, setReopened] = useState(false);
+  const [navH, setNavH] = useState(0);
+  const bannerRef = useRef<HTMLDivElement>(null);
+  const acceptRef = useRef<HTMLButtonElement>(null);
   const choice = raw === 'server' ? null : parseConsent(raw, new Date());
   const hydrated = raw !== 'server';
 
@@ -85,9 +88,35 @@ export default function CookieConsent({ gtm }: { gtm: string }) {
     if (hydrated && choice === 'rejected') clearGaCookies();
   }, [gtm, hydrated, choice, pathname]);
 
-  if (!gtm || !hydrated || !showBanner(choice, pathname, reopened)) return null;
+  const visible = !!gtm && hydrated && showBanner(choice, pathname, reopened);
+
+  // Reserve the banner's height (and the phone nav's, which it sits above) so
+  // the end of the page and the footer can still be scrolled clear of it.
+  useEffect(() => {
+    const el = bannerRef.current;
+    if (!visible || !el) return;
+    const nav = document.querySelector<HTMLElement>('nav[aria-label="Mobile navigation"]');
+    const measure = () => {
+      const navH = nav?.offsetHeight ?? 0;
+      setNavH(navH);
+      document.body.style.paddingBottom = `${el.offsetHeight + navH}px`;
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    if (nav) ro.observe(nav);
+    return () => { ro.disconnect(); document.body.style.paddingBottom = ''; };
+  }, [visible]);
+
+  // Reopened from the footer: start on Accept.
+  useEffect(() => {
+    if (visible && reopened) acceptRef.current?.focus();
+  }, [visible, reopened]);
+
+  if (!visible) return null;
 
   const decide = (c: Choice) => {
+    const fromReopen = reopened;
     setReopened(false);
     const wasLoaded = tab().gtmLoaded;
     if (c === 'rejected') {
@@ -96,25 +125,34 @@ export default function CookieConsent({ gtm }: { gtm: string }) {
     }
     save(c);
     // Withdrawing consent stops tracking at once: reload so Tag Manager is gone.
-    if (c === 'rejected' && wasLoaded) window.location.reload();
+    if (c === 'rejected' && wasLoaded) { window.location.reload(); return; }
+    if (fromReopen) window.setTimeout(() => document.getElementById('cookie-settings')?.focus(), 0);
   };
 
   return (
     <div
+      ref={bannerRef}
       role="region"
       aria-label="Cookie choices"
-      className="fixed inset-x-0 bottom-0 z-[110] border-t-2 px-4 py-4 md:px-8"
-      style={{ backgroundColor: '#F5F0E8', borderColor: '#2A4D3C', paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+      className="fixed inset-x-0 bottom-0 z-[110] border-t-2 px-4 pb-4 pt-4 md:px-8 md:pb-[max(1rem,env(safe-area-inset-bottom))]"
+      style={{ backgroundColor: '#F5F0E8', borderColor: '#2A4D3C', ...(navH ? { bottom: navH } : {}) }}
     >
       <div className="mx-auto flex max-w-5xl flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <p className="text-base" style={{ color: '#222', lineHeight: 1.6 }}>
-          I use Google Analytics cookies to see how people find this site. They only run if you accept.{' '}
-          <Link href="/privacy" className="underline underline-offset-2 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A4D3C]" style={{ color: '#2A4D3C', fontWeight: 600 }}>
-            Privacy policy
-          </Link>
-        </p>
+        <div>
+          <p className="text-base" style={{ color: '#222', lineHeight: 1.6 }}>
+            I use Google Analytics cookies to see how people find this site. They only run if you accept.{' '}
+            <Link href="/privacy" className="underline underline-offset-2 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A4D3C]" style={{ color: '#2A4D3C', fontWeight: 600 }}>
+              Privacy policy
+            </Link>
+          </p>
+          {reopened && choice && (
+            <p className="mt-1 text-base" style={{ color: '#222', lineHeight: 1.6 }}>
+              You chose to {choice === 'accepted' ? 'accept' : 'reject'} these cookies. You can change that here.
+            </p>
+          )}
+        </div>
         <div className="flex gap-3">
-          <button type="button" className={btn} onClick={() => decide('accepted')}>Accept</button>
+          <button ref={acceptRef} type="button" className={btn} onClick={() => decide('accepted')}>Accept</button>
           <button type="button" className={btn} onClick={() => decide('rejected')}>Reject</button>
         </div>
       </div>

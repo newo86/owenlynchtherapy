@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { bearerMatches, requireAdmin } from '@/lib/adminAuth';
+import { isMissingCheckinColumn } from '@/lib/waitlistPurge';
 
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
 const MAX_PER_RUN = 200;
@@ -24,12 +25,12 @@ export async function GET(req: NextRequest) {
   const iso = cutoff.toISOString();
   const find = (withResponse: boolean) => {
     let q = supabaseAdmin.from('waitlist').select('id').lt('created_at', iso);
-    if (withResponse) q = q.or(`response.is.null,response.neq.yes,responded_at.lt.${iso}`);
+    if (withResponse) q = q.or(`response.is.null,response.neq.yes,responded_at.is.null,responded_at.lt.${iso}`);
     return q.order('created_at', { ascending: true }).limit(MAX_PER_RUN);
   };
   let { data: old, error: findErr } = await find(true);
   // Check-in columns not there yet: nobody can have answered, so every old row goes.
-  if (findErr && /response|responded_at/.test(findErr.message ?? '')) ({ data: old, error: findErr } = await find(false));
+  if (findErr && isMissingCheckinColumn(findErr)) ({ data: old, error: findErr } = await find(false));
   if (findErr) {
     console.error('[purge-waitlist] error:', findErr.message);
     return NextResponse.json({ error: 'Could not read the waiting list' }, { status: 500, headers: noCache });

@@ -19,3 +19,18 @@ export function otherVenuesPhrase(): string {
 export function otherVenuesBracket(): string {
   return otherVenues().map(v => `on ${v.day}, ${v.address}`).join('; ');
 }
+
+/** "In person (Dublin 1, or Dublin 2 on Fridays)": the main room's postal district from the
+ *  Eircode routing key (D01 = Dublin 1), plus each weekday room's district. Without a
+ *  district it falls back to the plain "In person". */
+export function inPersonLabel(): string {
+  const m = /^D0?(\d{1,2})\b/i.exec(PRACTICE.address.postalCode ?? '');
+  const main = m ? `Dublin ${Number(m[1])}` : '';
+  const others = otherVenues().map(v => {
+    const d = /Dublin \d+/.exec(v.address)?.[0] ?? v.address;
+    return `${d} on ${v.day}`;
+  });
+  const parts = [main, ...others].filter(Boolean);
+  if (parts.length === 0) return 'In person';
+  return `In person (${parts[0]}${parts.length > 1 ? `, or ${parts.slice(1).join(', or ')}` : ''})`;
+}

@@ -36,7 +36,7 @@ describe('purge-waitlist', () => {
   it('keeps anyone who answered yes within the last 12 months', async () => {
     await call();
     const iso = state.lt![1] as string;
-    expect(state.or).toBe(`response.is.null,response.neq.yes,responded_at.lt.${iso}`);
+    expect(state.or).toBe(`response.is.null,response.neq.yes,responded_at.is.null,responded_at.lt.${iso}`);
   });
   it('nothing old: nothing deleted', async () => {
     expect((await (await call()).json()).purged).toBe(0);

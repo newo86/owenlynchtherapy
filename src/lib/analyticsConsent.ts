@@ -32,7 +32,7 @@ export function parseConsent(raw: string | null | undefined, now: Date): Choice 
 
 /** Pages that carry private links or clinical data: no analytics, no banner. Same list as the GTM
  *  exclusion used to be; also used by PrivateAnalytics (Vercel). */
-export const PRIVATE_PREFIXES = ['admin', 'intake', 'unsubscribe', 'values', 'preferences', 'waitlist', 'agreement', 'payment-confirmed'] as const;
+export const PRIVATE_PREFIXES = ['admin', 'intake', 'unsubscribe', 'values', 'preferences', 'waitlist', 'agreement', 'payment-confirmed', 'admin-demo'] as const;
 
 export function isPrivatePath(pathname: string): boolean {
   return PRIVATE_PREFIXES.some(p => pathname === `/${p}` || pathname.startsWith(`/${p}/`));
@@ -70,4 +70,16 @@ export function nextAnalyticsAction(state: TabState, choice: Choice | null, path
     return { state: { ...state, gtmLoaded: true }, action: 'load' };
   }
   return { state, action: 'none' };
+}
+
+/** The tab's starting state. A same-origin referrer that was a private page counts as a
+ *  private URL already seen (a link opened in a new tab from a private page), so the
+ *  tab can never pass a token URL to analytics as page_referrer. */
+export function initialTabState(referrer: string, ownOrigin: string): TabState {
+  let privateSeen = false;
+  try {
+    const r = new URL(referrer);
+    privateSeen = r.origin === ownOrigin && isPrivatePath(r.pathname);
+  } catch { /* no referrer */ }
+  return { privateSeen, gtmLoaded: false };
 }

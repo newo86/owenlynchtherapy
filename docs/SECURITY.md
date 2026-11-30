@@ -158,6 +158,12 @@ Numbers 1–20 match the "20 ways someone hacks your vibecoded app" list.
   private path, force a full reload. Withdrawing consent (Reject) must stop
   tracking at once: reload the page or send a Consent Mode `denied` update, not
   only delete cookies. The admin CSP carries no Google analytics hosts.
+  Private paths send `Referrer-Policy: no-referrer`, and analytics treats a
+  private `document.referrer` as a private URL already seen, so a link opened
+  in a new tab can't pass a token URL to analytics as `page_referrer`.
+- **Accepted risk (waiting-list check-in):** a forwarded copy of someone's
+  latest check-in email can delete that person's waiting-list entry (the "No"
+  link) within the link's 60 days. The link only ever removes that one entry.
 - **Client-side drafts** of clinical answers use `sessionStorage` (gone when
   the tab closes) and are cleared on submit and on a dead link; never persist
   free text indefinitely in `localStorage`.

@@ -80,11 +80,13 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${poppins.variable} ${montserrat.variable}`}>
       <body className="min-h-screen flex flex-col antialiased bg-cream text-gray-900">
+        {/* First in the DOM so keyboard and screen-reader users meet it first; it
+            displays at the bottom. Google Tag Manager loads only after the visitor
+            accepts (see CookieConsent), never on private pages. */}
+        {gtm && <CookieConsent gtm={gtm} />}
         {children}
         <ScrollToTop />
         <PrivateAnalytics />
-        {/* Google Tag Manager loads only after the visitor accepts (see CookieConsent); never on private pages. */}
-        {gtm && <CookieConsent gtm={gtm} />}
       </body>
     </html>
   );

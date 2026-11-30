@@ -1,6 +1,6 @@
 'use client';
 
-import { otherVenuesBracket } from '@/lib/venues';
+import { inPersonLabel } from '@/lib/venues';
 import { useState } from 'react';
 import { WAITLIST_CONSENT_TEXT } from '@/lib/waitlistConsent';
 import { PRACTICE } from '@/practice.config';
@@ -108,7 +108,7 @@ export default function WaitlistForm({ hasInPerson = true }: { hasInPerson?: boo
           <div className="flex flex-wrap gap-x-6 gap-y-2 mt-1">
             {([
               ['online', 'Online'],
-              ['in_person', `In person (Dublin 1${otherVenuesBracket() ? ', or Dublin 2 on Fridays' : ''})`],
+              ['in_person', inPersonLabel()],
               ['either', 'Either is fine'],
             ] as const).map(([value, label]) => (
               <label key={value} className="inline-flex items-start gap-2 cursor-pointer text-base text-gray-700">

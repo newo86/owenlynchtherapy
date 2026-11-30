@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  serialiseConsent, parseConsent, isPrivatePath, nextAnalyticsAction, mayLoadAnalytics, showBanner, gaCookieNames, PRIVATE_PREFIXES,
+  serialiseConsent, parseConsent, isPrivatePath, nextAnalyticsAction, initialTabState, mayLoadAnalytics, showBanner, gaCookieNames, PRIVATE_PREFIXES,
 } from './analyticsConsent';
 
 const now = new Date('2026-12-01T12:00:00Z');
@@ -29,7 +29,9 @@ describe('when Google may load', () => {
       expect(mayLoadAnalytics('accepted', `/${p}`)).toBe(false);
       expect(mayLoadAnalytics('accepted', `/${p}/abc`)).toBe(false);
     }
-    expect(mayLoadAnalytics('accepted', '/admin-demo')).toBe(true);
+    expect(mayLoadAnalytics('accepted', '/admin-demo')).toBe(false);
+    expect(mayLoadAnalytics('accepted', '/admin-demo/parts')).toBe(false);
+    expect(showBanner(null, '/admin-demo', false)).toBe(false);
     expect(isPrivatePath('/agreementx')).toBe(false);
   });
 });
@@ -74,5 +76,20 @@ describe('a tab that has shown a private URL', () => {
   it('reloads the page when already loaded and the tab reaches a private path', () => {
     const loaded = nextAnalyticsAction(fresh, 'accepted', '/').state;
     expect(nextAnalyticsAction(loaded, 'accepted', '/intake').action).toBe('reload');
+  });
+});
+
+describe('a tab opened from a private page', () => {
+  const own = 'https://owenlynchtherapy.com';
+  it('counts as having seen a private URL, so analytics never loads', () => {
+    const start = initialTabState(`${own}/agreement/abc?x=1`, own);
+    expect(start.privateSeen).toBe(true);
+    expect(nextAnalyticsAction(start, 'accepted', '/').action).toBe('none');
+  });
+  it('ignores public, empty, foreign or broken referrers', () => {
+    expect(initialTabState(`${own}/services`, own).privateSeen).toBe(false);
+    expect(initialTabState('', own).privateSeen).toBe(false);
+    expect(initialTabState('not a url', own).privateSeen).toBe(false);
+    expect(initialTabState('https://other.example/intake', own).privateSeen).toBe(false);
   });
 });
