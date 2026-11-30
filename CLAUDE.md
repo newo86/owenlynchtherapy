@@ -104,6 +104,7 @@ comes back poor, redo it one level up and log it under "Where the line is".
   AdminShell on fake data (`DemoProvider.tsx`, `demoWorld.ts`, `demoGate.ts`,
   `demoClock.ts`; single cards at `/admin-demo/parts`). Notes and stage
   ownership: docs/design/prototypes/IMPLEMENTATION.md
+- Dashboard password: `src/lib/adminPassword.ts` (scrypt hash in `admin_credentials`, else env `INTAKE_ADMIN_SECRET`; reset tokens), `adminPasswordEmail.ts`, `adminSecondFactor.ts`, routes `api/admin/password/{forgot,reset,change}`, page `(admin)/admin/reset`, `ResetPasswordForm.tsx`, `ChangePasswordRow.tsx` (Settings > Account); migration `admin_credentials.sql` (optional)
 - `src/practice.config.ts` practice facts (overridden by Settings)
 - `vercel.json` crons · `supabase/migrations/` schema · tests are `*.test.ts` beside the code (vitest)
 - Docs: `docs/OPERATIONS.md` (how things run), `docs/SECURITY.md`,

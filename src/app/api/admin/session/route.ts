@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
 
-  if (!adminSecretValid(body.secret ?? '')) {
+  if (!(await adminSecretValid(body.secret ?? ''))) {
     return NextResponse.json({ error: 'Invalid secret' }, { status: 401, headers: noCache });
   }
 

@@ -15,6 +15,7 @@ export function AuthGate({ children }: Props) {
   const [mfaStep, setMfaStep] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [forgotNote, setForgotNote] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -109,6 +110,25 @@ export function AuthGate({ children }: Props) {
             <button type="submit" disabled={busy} className="admin-btn-primary" style={{ marginTop: 18, width: '100%', justifyContent: 'center' }}>
               {busy ? (mfaStep ? 'Verifying…' : 'Signing in…') : (mfaStep ? 'Verify' : 'Continue')}
             </button>
+            {!mfaStep && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true); setError(''); setForgotNote('');
+                  try {
+                    const res = await fetch('/api/admin/password/forgot', { method: 'POST', cache: 'no-store' });
+                    const json = await res.json().catch(() => ({})) as { message?: string };
+                    setForgotNote(json.message ?? 'Something went wrong. Please try again later.');
+                  } catch { setForgotNote('No connection. Please try again.'); }
+                  setBusy(false);
+                }}
+                style={{ marginTop: 14, width: '100%', minHeight: 44, background: 'none', border: 'none', color: 'var(--sd-ink)', fontSize: 14, textDecoration: 'underline', cursor: 'pointer' }}
+              >
+                Forgot password?
+              </button>
+            )}
+            {forgotNote && !mfaStep && <p role="status" style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--sd-ink-soft)' }}>{forgotNote}</p>}
             {mfaStep && (
               <button
                 type="button"

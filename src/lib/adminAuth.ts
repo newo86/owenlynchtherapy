@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { sessionSigningKey } from './signingKeys';
 import { supabaseAdmin } from './supabase';
+import { verifyAdminPassword } from './adminPassword';
 
 /** Name of the admin session cookie. */
 export const ADMIN_COOKIE = 'ol_admin_session';
@@ -48,11 +49,10 @@ function sign(data: string, key: string): string {
   return createHmac('sha256', key).update(data).digest('base64url');
 }
 
-/** Validates a plaintext admin secret (used only at login), in constant time. */
-export function adminSecretValid(provided: string): boolean {
-  const expected = process.env.INTAKE_ADMIN_SECRET;
-  if (!expected || !provided) return false;
-  return secretsMatch(provided, expected);
+/** Validates a plaintext admin password (login, change password), in constant time.
+ *  Uses the stored scrypt hash once one exists (adminPassword.ts), else the env secret. */
+export async function adminSecretValid(provided: string): Promise<boolean> {
+  return verifyAdminPassword(provided);
 }
 
 /** Mints a fresh signed session token, or null if the secret isn't configured. */

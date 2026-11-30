@@ -1,0 +1,42 @@
+import { getResend } from '@/lib/resend';
+import { EMAIL_FROM, CONTACT_EMAIL } from '@/lib/emailTemplates';
+import { escapeHtml } from '@/lib/sanitise';
+import { SITE_URL } from '@/practice.config';
+
+// The two dashboard-password emails. They go ONLY to the practice address
+// (never anything from a request), through getResend() so the kill switch
+// applies. No password, hash or client data is ever in them.
+
+const when = (d: Date) => d.toLocaleString('en-IE', { timeZone: 'Europe/Dublin', hour12: false, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+const wrap = (inner: string) => `<div style="font-family:Arial,sans-serif;max-width:540px;margin:0 auto;padding:24px;color:#333;font-size:15px;line-height:1.6;">${inner}</div>`;
+
+export function resetEmail(token: string, now: Date) {
+  const url = `${SITE_URL}/admin/reset?t=${encodeURIComponent(token)}`;
+  const time = when(now);
+  const text = `Someone asked to reset the dashboard password at ${time}.\n\nReset it here (the link works for 30 minutes):\n${url}\n\nIf this wasn't you, ignore this email; your password hasn't changed.\n`;
+  const html = wrap(`<p>Someone asked to reset the dashboard password at ${escapeHtml(time)}.</p>
+<p><a href="${escapeHtml(url)}" style="display:inline-block;background:#2A4D3C;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Reset your password</a></p>
+<p>The link works for 30 minutes.</p>
+<p>If this wasn't you, ignore this email; your password hasn't changed.</p>`);
+  return { subject: 'Reset your dashboard password', text, html };
+}
+
+export function changedEmail(now: Date, signedOut: 'every device' | 'your other devices' = 'every device') {
+  const time = when(now);
+  const text = `Your dashboard password was changed at ${time}, and you were signed out on ${signedOut}.\n\nIf this wasn't you, reset it now from the sign-in screen (Forgot password?), then turn on two-factor in Settings.\n`;
+  const html = wrap(`<p>Your dashboard password was changed at ${escapeHtml(time)}, and you were signed out on ${signedOut}.</p>
+<p>If this wasn't you, reset it now from the sign-in screen (Forgot password?), then turn on two-factor in Settings.</p>`);
+  return { subject: 'Your dashboard password was changed', text, html };
+}
+
+/** Sends to the practice address. Returns whether it was handed to the email service. */
+export async function sendAdminPasswordEmail(mail: { subject: string; text: string; html: string }, idempotencyKey: string): Promise<boolean> {
+  try {
+    const r = await getResend().emails.send({ from: EMAIL_FROM, to: CONTACT_EMAIL, ...mail }, { idempotencyKey });
+    return !r.error;
+  } catch {
+    console.error('[adminPassword] email failed');
+    return false;
+  }
+}

@@ -110,6 +110,16 @@ Numbers 1–20 match the "20 ways someone hacks your vibecoded app" list.
 16. **Password-reset / link poisoning**: links in emails (intake tokens,
     reminder opt-outs, receipts) are built from the configured site URL,
     never from the request's `Host` or `X-Forwarded-Host` header.
+    **Dashboard "Forgot password?"** (`/api/admin/password/*`): takes no
+    input and emails only the fixed practice address; the 32-byte token is
+    stored as a SHA-256 hash, lasts 30 minutes and is claimed with a
+    conditional update (single use; a new request voids older ones); the
+    reset needs the 6-digit code when 2FA is on (same 5-per-15-minutes limit
+    as sign-in); success ends every session and emails a notice (no
+    password in it). Forgot is limited to 3 per hour per IP and 5 per day
+    overall and always gives the same answer. The password is a scrypt hash
+    (`admin_credentials`); no password, token or hash is ever logged. Delete
+    the `admin_credentials` row to fall back to `INTAKE_ADMIN_SECRET`.
 20. **User enumeration**: public forms (contact, intake, waitlist,
     opt-out) return the same response and similar timing whether or not the
     email or token exists.

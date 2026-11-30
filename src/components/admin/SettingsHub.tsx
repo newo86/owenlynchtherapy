@@ -12,6 +12,7 @@ import { SettingsPanel } from './SettingsPanel';
 import { HoursPage } from './HoursPage';
 import { SettingsOverview } from './SettingsOverview';
 import { useIsPhone } from './useIsPhone';
+import { ChangePasswordRow } from './ChangePasswordRow';
 import type { AdminSection, CalendarStatus, ClientRow } from './types';
 
 export interface AccountProps {
@@ -94,6 +95,7 @@ export function AccountTab({ calendar, onConnectCalendar, onDisconnectCalendar, 
       )}
       {row('Two-factor sign-in', 'A code from your authenticator app when you sign in.',
         <button type="button" className="admin-btn-secondary" onClick={onOpenMfa}>Manage</button>)}
+      <ChangePasswordRow />
       {row('Sign out', 'Signs you out on this device.',
         <button type="button" className="admin-btn-secondary" onClick={onSignOut}>Sign out</button>)}
     </section>
