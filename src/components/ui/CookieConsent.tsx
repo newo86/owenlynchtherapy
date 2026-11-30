@@ -10,8 +10,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  CHANGE_EVENT, CONSENT_KEY, OPEN_EVENT, gaCookieNames, mayLoadAnalytics, parseConsent, serialiseConsent, showBanner,
-  type Choice,
+  CHANGE_EVENT, CONSENT_KEY, OPEN_EVENT, gaCookieNames, nextAnalyticsAction, parseConsent, serialiseConsent, showBanner,
+  type Choice, type TabState,
 } from '@/lib/analyticsConsent';
 
 function readRaw(): string | null {
@@ -40,16 +40,25 @@ function clearGaCookies() {
   }
 }
 
+type Win = Record<string, unknown> & { __olTab?: TabState };
+const tab = (): TabState => ((window as unknown as Win).__olTab ??= { privateSeen: false, gtmLoaded: false });
+const setTab = (t: TabState) => { (window as unknown as Win).__olTab = t; };
+
 function loadGtm(id: string) {
   const w = window as unknown as Record<string, unknown>;
-  if (w.__olGtmLoaded) return;
-  w.__olGtmLoaded = true;
   const layer = (w.dataLayer = (w.dataLayer as unknown[]) ?? []) as unknown[];
   layer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
   const s = document.createElement('script');
   s.async = true;
   s.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(id)}`;
   document.head.appendChild(s);
+}
+
+/** Tell Google Consent Mode analytics is denied (gtag-style, which needs an Arguments object). */
+function denyAnalytics() {
+  const w = window as unknown as Record<string, unknown>;
+  const layer = (w.dataLayer = (w.dataLayer as unknown[]) ?? []) as unknown[];
+  (function gtag(..._args: unknown[]) { layer.push(arguments); })('consent', 'update', { analytics_storage: 'denied' }); // eslint-disable-line prefer-rest-params
 }
 
 const btn = 'min-h-[44px] min-w-[110px] rounded-md border-2 border-[#2A4D3C] bg-[#2A4D3C] px-5 py-2 text-base font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A4D3C]';
@@ -68,13 +77,27 @@ export default function CookieConsent({ gtm }: { gtm: string }) {
   }, []);
 
   useEffect(() => {
-    if (gtm && hydrated && mayLoadAnalytics(choice, pathname)) loadGtm(gtm);
+    // The tab's history is what matters: see nextAnalyticsAction.
+    const step = nextAnalyticsAction(tab(), hydrated ? choice : null, pathname);
+    setTab(step.state);
+    if (step.action === 'reload') { window.location.reload(); return; }
+    if (step.action === 'load' && gtm) loadGtm(gtm);
     if (hydrated && choice === 'rejected') clearGaCookies();
   }, [gtm, hydrated, choice, pathname]);
 
   if (!gtm || !hydrated || !showBanner(choice, pathname, reopened)) return null;
 
-  const decide = (c: Choice) => { setReopened(false); save(c); };
+  const decide = (c: Choice) => {
+    setReopened(false);
+    const wasLoaded = tab().gtmLoaded;
+    if (c === 'rejected') {
+      clearGaCookies();
+      if (wasLoaded) denyAnalytics();
+    }
+    save(c);
+    // Withdrawing consent stops tracking at once: reload so Tag Manager is gone.
+    if (c === 'rejected' && wasLoaded) window.location.reload();
+  };
 
   return (
     <div

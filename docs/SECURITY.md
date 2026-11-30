@@ -152,6 +152,12 @@ Numbers 1–20 match the "20 ways someone hacks your vibecoded app" list.
 - **Google Analytics needs consent** (Irish ePrivacy S.I. 336/2011): Tag
   Manager is requested only after the visitor presses Accept, never on private
   paths; nothing may add a `googletagmanager.com` script or iframe directly.
+  Analytics loaded after consent must never be loaded in a tab that has shown a
+  private URL (in-app navigation and Back keep the same page, and GA4 records
+  history changes). If analytics is already loaded and the tab reaches a
+  private path, force a full reload. Withdrawing consent (Reject) must stop
+  tracking at once: reload the page or send a Consent Mode `denied` update, not
+  only delete cookies. The admin CSP carries no Google analytics hosts.
 - **Client-side drafts** of clinical answers use `sessionStorage` (gone when
   the tab closes) and are cleared on submit and on a dead link; never persist
   free text indefinitely in `localStorage`.

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  serialiseConsent, parseConsent, isPrivatePath, mayLoadAnalytics, showBanner, gaCookieNames, PRIVATE_PREFIXES,
+  serialiseConsent, parseConsent, isPrivatePath, nextAnalyticsAction, mayLoadAnalytics, showBanner, gaCookieNames, PRIVATE_PREFIXES,
 } from './analyticsConsent';
 
 const now = new Date('2026-12-01T12:00:00Z');
@@ -49,5 +49,30 @@ describe('Google cookies', () => {
   it('picks out _ga cookies only', () => {
     expect(gaCookieNames('a=1; _ga=GA1.2.3; _ga_ABC123=x; _gid=1; session=z; _gat=1')).toEqual(['_ga', '_ga_ABC123', '_gid', '_gat']);
     expect(gaCookieNames('')).toEqual([]);
+  });
+});
+
+describe('a tab that has shown a private URL', () => {
+  const fresh = { privateSeen: false, gtmLoaded: false };
+  it('never loads Tag Manager, even after navigating to a public page', () => {
+    let step = nextAnalyticsAction(fresh, 'accepted', '/agreement/abc');
+    expect(step.action).toBe('none');
+    step = nextAnalyticsAction(step.state, 'accepted', '/');
+    expect(step.action).toBe('none');
+    expect(step.state.gtmLoaded).toBe(false);
+  });
+  it('loads on a public page after accept, once', () => {
+    let step = nextAnalyticsAction(fresh, 'accepted', '/services');
+    expect(step.action).toBe('load');
+    step = nextAnalyticsAction(step.state, 'accepted', '/about');
+    expect(step.action).toBe('none');
+  });
+  it('does not load without consent', () => {
+    expect(nextAnalyticsAction(fresh, null, '/').action).toBe('none');
+    expect(nextAnalyticsAction(fresh, 'rejected', '/').action).toBe('none');
+  });
+  it('reloads the page when already loaded and the tab reaches a private path', () => {
+    const loaded = nextAnalyticsAction(fresh, 'accepted', '/').state;
+    expect(nextAnalyticsAction(loaded, 'accepted', '/intake').action).toBe('reload');
   });
 });

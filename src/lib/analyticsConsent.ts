@@ -52,3 +52,22 @@ export function showBanner(choice: Choice | null, pathname: string, reopened: bo
 export function gaCookieNames(cookie: string): string[] {
   return cookie.split(';').map(c => c.split('=')[0].trim()).filter(n => /^(_ga|_gid|_gat|_gcl_)/.test(n));
 }
+
+/** What this browser tab has done so far. Lives on `window`, so it resets only on a full page load. */
+export interface TabState { privateSeen: boolean; gtmLoaded: boolean }
+
+/**
+ * What to do when the path or the choice changes. In-app navigation and Back keep
+ * the same page, and GA4 records history changes, so a tab that has shown a
+ * private URL must NEVER load Tag Manager; and if it is already loaded when the
+ * tab reaches a private path, a full reload clears it.
+ */
+export function nextAnalyticsAction(state: TabState, choice: Choice | null, pathname: string): { state: TabState; action: 'load' | 'reload' | 'none' } {
+  if (isPrivatePath(pathname)) {
+    return { state: { ...state, privateSeen: true }, action: state.gtmLoaded ? 'reload' : 'none' };
+  }
+  if (!state.privateSeen && !state.gtmLoaded && mayLoadAnalytics(choice, pathname)) {
+    return { state: { ...state, gtmLoaded: true }, action: 'load' };
+  }
+  return { state, action: 'none' };
+}
