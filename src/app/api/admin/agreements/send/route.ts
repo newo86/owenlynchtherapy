@@ -9,7 +9,7 @@ import { generateTherapeuticAgreementPDF } from '@/lib/pdf/generateTherapeuticAg
 import { generatePrivacyPolicyPDF } from '@/lib/pdf/generatePrivacyPolicyPDF';
 import { buildAgreementEmail } from '@/lib/agreementEmail';
 import {
-  DAILY_CAP, MAX_PER_CALL, NEEDS_MIGRATION, expiryFrom, generateToken, hashToken, isMissingTable, recentlyAsked,
+  DAILY_CAP, MAX_PER_CALL, RESEND_GUARD_DAYS, NEEDS_MIGRATION, expiryFrom, generateToken, hashToken, isMissingTable, recentlyAsked,
   type RequestRow,
 } from '@/lib/agreementRequests';
 import { PRACTICE, SITE_URL } from '@/practice.config';
@@ -116,7 +116,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ...none, skipped }, { headers: noCache });
   }
 
-  // Daily cap, counted in the database (not in memory): at most 50 requests
+  // Daily cap, counted in the database. Two overlapping requests can both read
+  // the count before either claims, so this is a backstop only; the per-client
+  // guard (claim, re-read, 7-day rule) is what stops a repeat email. (not in memory): at most 50 requests
   // created in any 24 hours, however many calls they come from.
   const { count: recentCount, error: capErr } = await supabaseAdmin
     .from('agreement_requests')
@@ -164,6 +166,12 @@ export async function POST(req: NextRequest) {
     const token = generateToken();
     const requestId = randomUUID();
 
+    // 0. Clear this client's stale unconfirmed claims (never sent, never
+    // signed, over 7 days old) so they cannot block a client forever.
+    await supabaseAdmin.from('agreement_requests').delete()
+      .eq('client_id', c.id).is('sent_at', null).is('signed_at', null)
+      .lt('created_at', new Date(now.getTime() - RESEND_GUARD_DAYS * 86_400_000).toISOString());
+
     // 1. Claim: the row exists (hash only) before anything is emailed. The
     // partial unique index allows one open claim per client, so a concurrent
     // request for the same client loses here and sends nothing.
@@ -181,6 +189,22 @@ export async function POST(req: NextRequest) {
       }
       console.error('[agreements/send] claim error:', dbError(claimErr));
       failedIds.push(c.id);
+      continue;
+    }
+
+    // 1b. Re-read after claiming. The unique index only stops two OPEN claims;
+    // a request that read the rows before another one claimed and recorded its
+    // send would otherwise go on to email the client again. If any OTHER row
+    // now counts as "asked", give the claim back and send nothing.
+    const { data: afterClaim, error: recheckErr } = await supabaseAdmin
+      .from('agreement_requests')
+      .select('id, client_id, sent_at, expires_at, signed_at, created_at')
+      .eq('client_id', c.id);
+    const others = ((afterClaim ?? []) as Array<RequestRow & { id: string }>).filter(r => r.id !== requestId);
+    if (recheckErr || recentlyAsked(others, now)) {
+      await supabaseAdmin.from('agreement_requests').delete().eq('id', requestId);
+      if (recheckErr) { console.error('[agreements/send] recheck error:', dbError(recheckErr)); failedIds.push(c.id); }
+      else skipped.push({ client_id: c.id, reason: 'recently_sent' });
       continue;
     }
 

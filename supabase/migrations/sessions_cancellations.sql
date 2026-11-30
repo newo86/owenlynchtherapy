@@ -26,6 +26,8 @@ alter table public.sessions add column if not exists free_pass_used boolean not 
 
 -- At most one free pass per client per calendar year (Europe/Dublin), enforced
 -- by the database so two saves at once cannot both win.
+-- `create index if not exists` never changes an existing index, so drop first.
+drop index if exists public.sessions_free_pass_once_a_year;
 create unique index if not exists sessions_free_pass_once_a_year
   on public.sessions (client_id, (extract(year from (session_date at time zone 'Europe/Dublin'))))
   where free_pass_used and status = 'cancelled';

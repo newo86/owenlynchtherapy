@@ -141,13 +141,17 @@ Numbers 1–20 match the "20 ways someone hacks your vibecoded app" list.
   `console.log`, error messages, analytics events or URLs. Retention follows
   docs/DATA-RETENTION.md.
 - **Tokenised public pages** (intake, unsubscribe, the `/values` and
-  `/preferences` questionnaires, and any future one): the path is on the GTM
-  exclusion regex in `src/app/layout.tsx` and on `PRIVATE_PATH` in
-  `src/components/ui/PrivateAnalytics.tsx` (Vercel Analytics), so neither the
-  token nor the fact of being a client reaches an analytics provider. A token
-  in the URL *path* (`/agreement/<token>`) is not removed by the `t`/`token`
-  query stripping in `PrivateAnalytics`, so its prefix must be on both
-  exclusion regexes (a unit test keeps the two lists identical).
+  `/preferences` questionnaires, and any future one): the path is in
+  `PRIVATE_PREFIXES` in `src/lib/analyticsConsent.ts`, the one list used by the
+  Vercel Analytics filter (`PrivateAnalytics.tsx`) and by the consent-gated
+  Google Tag Manager loader and cookie banner (`CookieConsent.tsx`), so neither
+  the token nor the fact of being a client reaches an analytics provider. A
+  token in the URL *path* (`/agreement/<token>`) is not removed by the
+  `t`/`token` query stripping, so its prefix must be in that list (a unit test
+  checks it).
+- **Google Analytics needs consent** (Irish ePrivacy S.I. 336/2011): Tag
+  Manager is requested only after the visitor presses Accept, never on private
+  paths; nothing may add a `googletagmanager.com` script or iframe directly.
 - **Client-side drafts** of clinical answers use `sessionStorage` (gone when
   the tab closes) and are cleared on submit and on a dead link; never persist
   free text indefinitely in `localStorage`.
@@ -225,10 +229,16 @@ Numbers 1–20 match the "20 ways someone hacks your vibecoded app" list.
 11. **Race conditions**: anything that must happen once (mark paid, send
     receipt, send reminder, use an intake token) is enforced by a database
     constraint or atomic update, not a read-then-write check.
+- **Migrations that change an index:** `create index if not exists` never changes
+  an existing index's predicate; when an index definition changes, `drop index
+  if exists` first, in the same transaction.
 - **Claim rows** (a row inserted before the email goes out): a claim not yet
   marked sent counts as already asked, and a thrown send (timeout, network) is
   "unconfirmed", never "failed and released"; only an explicit provider error
-  releases the claim.
+  releases the claim. The claim must be re-checked after insert (or taken under
+  a per-client advisory lock); a partial unique index that only covers rows not
+  yet sent does not stop a second request that read the rows before the first
+  one claimed.
 - **Repeatable email sends** (bulk sends, crons, anything a retry or a second
   tab could repeat) pass a deterministic Resend `idempotencyKey`
   (`send(payload, { idempotencyKey })`), keep inside the function time limit

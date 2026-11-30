@@ -343,8 +343,8 @@
 .admin-root .ag-row + .ag-row { border-top: 1px solid var(--sd-line); }
 .admin-root .ag-row input { width: 22px; height: 22px; flex: none; accent-color: var(--sd-ink); cursor: pointer; }
 .admin-root .ag-row:focus-within { outline: 2px solid var(--sd-ink); outline-offset: -2px; }
-.admin-root .ag-row.is-off { cursor: default; opacity: 0.6; }
-.admin-root .ag-row.is-off input { cursor: default; }
+.admin-root .ag-row.is-off { cursor: default; }
+.admin-root .ag-row.is-off input { cursor: default; opacity: 0.5; }
 .admin-root .ag-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 18px; border-top: 1px solid var(--sd-line); }
 .admin-root .ag-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 2px; font-size: 15px; color: var(--sd-ink); }
 .admin-root .ag-body { display: flex; flex-direction: column; gap: 12px; font-size: 15px; line-height: 1.5; color: var(--sd-ink); }
