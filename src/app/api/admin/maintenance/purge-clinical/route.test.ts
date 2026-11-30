@@ -20,8 +20,8 @@ vi.mock('@/lib/supabase', () => ({
       const b: Record<string, unknown> = {
         select: () => b,
         delete: () => { op = 'delete'; return b; },
-        gte: (c: string, v: string) => { preds.push(r => String(r[c]) >= v); return b; },
-        lt: (c: string, v: string) => { preds.push(r => String(r[c]) < v); return b; },
+        gte: (c: string, v: string) => { preds.push(r => r[c] != null && String(r[c]) >= v); return b; },
+        lt: (c: string, v: string) => { preds.push(r => r[c] != null && String(r[c]) < v); return b; },
         eq: (c: string, v: unknown) => { preds.push(r => r[c] === v); return b; },
         is: (c: string, v: unknown) => { preds.push(r => (r[c] ?? null) === v); return b; },
         order: () => b,
@@ -104,6 +104,16 @@ describe('purge-clinical', () => {
     const json = await (await call()).json();
     expect(json.purgedOrphanSubmissions).toBe(1);
     expect(h.tables.intake_submissions.map(r => r.id).sort()).toEqual(['b', 'c']);
+  });
+
+  it('sessions with no date at all are deleted with the client being purged', async () => {
+    process.env.CLINICAL_PURGE_ENABLED = 'true';
+    h.tables.clients = [{ id: 'old-1', created_at: years(9) }];
+    h.tables.sessions = [{ id: 'undated', client_id: 'old-1', session_date: null }];
+    const json = await (await call()).json();
+    expect(json.purged).toBe(1);
+    expect(h.tables.sessions).toHaveLength(0);
+    expect(h.tables.clients).toHaveLength(0);
   });
 
   it('a failed child delete leaves the client in place and reports a failure', async () => {

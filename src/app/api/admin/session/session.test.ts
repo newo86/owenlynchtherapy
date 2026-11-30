@@ -17,7 +17,7 @@ vi.mock('@/lib/adminAuth', () => ({
   revokeAllAdminSessions: async () => { h.revoked++; return h.revokeOk; },
   sessionCookieOptions: () => ({}),
 }));
-vi.mock('@/lib/adminMfa', () => ({ isMfaEnabled: async () => h.mfa, verifyStored: async () => true }));
+vi.mock('@/lib/adminMfa', () => ({ isMfaEnabled: async () => h.mfa, verifyStored: async (c: string) => c === '123456' }));
 vi.mock('@/lib/rateLimitDurable', () => ({ rateLimitDurable: async () => true }));
 vi.mock('@/lib/resend', () => ({
   getResend: () => ({
@@ -99,6 +99,56 @@ describe('account-wide wrong-password cap', () => {
     expect(alerts).toHaveLength(1);
     expect(alerts[0].to).toBe(PRACTICE.email);
     expect(h.sent.some(m => m.subject === 'New sign-in to your dashboard')).toBe(false);
+  });
+
+  it('locked with 2FA off: nothing gets in, even the right password', async () => {
+    h.mfa = false;
+    const { POST } = await routes();
+    for (let i = 0; i < 31; i++) await POST(req('POST', { secret: 'wrong-' + i }));
+    expect((await POST(req('POST', { secret: 'right-password', code: '123456' }))).status).toBe(429);
+  });
+
+  it('locked with 2FA on: the right password AND a valid code still sign in; every other mix gets the same paused answer', async () => {
+    h.mfa = true;
+    const { POST } = await routes();
+    for (let i = 0; i < 31; i++) await POST(req('POST', { secret: 'wrong-' + i, code: '000000' }));
+    const answers = [];
+    for (const body of [
+      { secret: 'right-password' },
+      { secret: 'right-password', code: '000000' },
+      { secret: 'wrong', code: '123456' },
+      { secret: 'wrong', code: '000000' },
+    ]) {
+      const r = await POST(req('POST', body));
+      expect(r.status).toBe(429);
+      answers.push(JSON.stringify(await r.json()));
+    }
+    expect(new Set(answers).size).toBe(1);
+    const ok = await POST(req('POST', { secret: 'right-password', code: '123456' }));
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get('set-cookie')).toContain('ol_admin_session=session-token-1');
+  });
+
+  it('the in-memory lock ends when the stored window ends, not an hour after tripping', async () => {
+    const resetAt = Date.now() + 10 * 60_000;
+    h.db = memorySupabase({ rate_limits: [{ id: 'x', bucket: 'admin-login-fail:all', count: 1, reset_at: new Date(resetAt).toISOString() }] });
+    await routes();
+    const lock = await import('@/lib/adminLoginLock');
+    for (let i = 0; i < 30; i++) expect(await lock.recordFailedLogin()).toBe(false);
+    expect(await lock.recordFailedLogin()).toBe(true);
+    expect(await lock.loginLocked(Date.now() + 5 * 60_000)).toBe(true);
+    expect(await lock.loginLocked(resetAt + 1000)).toBe(false);
+  });
+
+  it('wrong passwords at the re-entry points share one limit and count toward the account-wide cap', async () => {
+    process.env.INTAKE_ADMIN_SECRET = 'right-password';
+    const { POST } = await routes();
+    const lock = await import('@/lib/adminLoginLock');
+    for (let i = 0; i < 5; i++) expect(await lock.checkReauthPassword('wrong')).toBe('wrong');
+    expect(await lock.checkReauthPassword('wrong')).toBe('limited'); // shared 5 per 15 minutes
+    expect(await lock.checkReauthPassword('right-password')).toBe('limited');
+    for (let i = 0; i < 25; i++) expect((await POST(req('POST', { secret: 'wrong-' + i }))).status).toBe(401);
+    expect((await POST(req('POST', { secret: 'wrong-x' }))).status).toBe(429); // 5 + 25 = 30, the 31st trips
   });
 
   it('honours a lock recorded in the durable counter (another server instance)', async () => {

@@ -17,6 +17,22 @@ import { createHash } from 'node:crypto';
 
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
 
+async function signedIn(): Promise<NextResponse> {
+  const token = createSessionToken();
+  if (!token) {
+    return NextResponse.json({ error: 'Server auth not configured' }, { status: 500 });
+  }
+
+  // Tell the practice address about every sign-in. Never blocks signing in:
+  // sendAdminPasswordEmail swallows failures. No IP or device is included.
+  const key = createHash('sha256').update(token).digest('hex').slice(0, 32);
+  await sendAdminPasswordEmail(signInEmail(new Date()), `admin-sign-in/${key}`);
+
+  const res = NextResponse.json({ ok: true }, { headers: noCache });
+  res.cookies.set(ADMIN_COOKIE, token, sessionCookieOptions(SESSION_TTL_SECONDS));
+  return res;
+}
+
 /**
  * Admin session endpoint.
  *  POST   — log in: validate the typed secret and set the httpOnly session cookie.
@@ -45,10 +61,23 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
 
-  // Account-wide cap on wrong passwords (any IP): once tripped, nobody gets in
-  // for the hour, not even with the right password.
+  // Account-wide cap on wrong passwords (any IP). While it is tripped sign-in
+  // is refused with one message whatever was typed, so nothing reveals whether
+  // the password was right. The one way through, with two-factor ON: the right
+  // password AND a valid code (so a stranger can't lock Owen out).
   if (await loginLocked()) {
-    return NextResponse.json({ error: LOGIN_PAUSED_MESSAGE }, { status: 429, headers: noCache });
+    // mfaRequired only says the code box exists (true whatever was typed), so
+    // the sign-in screen can ask for the code; it says nothing about the password.
+    const mfaOn = await isMfaEnabled();
+    const paused = NextResponse.json({ error: LOGIN_PAUSED_MESSAGE, ...(mfaOn ? { mfaRequired: true } : {}) }, { status: 429, headers: noCache });
+    if (!mfaOn) return paused;
+    const code = (body.code ?? '').trim();
+    const mfaAllowed = rateLimit('admin-login-mfa', 'admin', 5, 15 * 60 * 1000)
+      && await rateLimitDurable('admin-login-mfa', 'admin', 5, 15 * 60 * 1000);
+    if (!code || !mfaAllowed) return paused;
+    if (!(await adminSecretValid(body.secret ?? ''))) return paused;
+    if (!(await verifyStored(code))) return paused;
+    return signedIn();
   }
 
   if (!(await adminSecretValid(body.secret ?? ''))) {
@@ -79,19 +108,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const token = createSessionToken();
-  if (!token) {
-    return NextResponse.json({ error: 'Server auth not configured' }, { status: 500 });
-  }
-
-  // Tell the practice address about every sign-in. Never blocks signing in:
-  // sendAdminPasswordEmail swallows failures. No IP or device is included.
-  const key = createHash('sha256').update(token).digest('hex').slice(0, 32);
-  await sendAdminPasswordEmail(signInEmail(new Date()), `admin-sign-in/${key}`);
-
-  const res = NextResponse.json({ ok: true }, { headers: noCache });
-  res.cookies.set(ADMIN_COOKIE, token, sessionCookieOptions(SESSION_TTL_SECONDS));
-  return res;
+  return signedIn();
 }
 
 export async function GET(req: NextRequest) {

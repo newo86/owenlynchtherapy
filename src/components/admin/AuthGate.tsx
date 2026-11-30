@@ -68,7 +68,7 @@ export function AuthGate({ children }: Props) {
                 setBusy(false);
                 if (res.ok) { setValue(''); setCode(''); setAuthed(true); }
                 else if (res.mfaRequired) { setMfaStep(true); setError(''); }
-                else { setError('That password is not right.'); }
+                else { setError(res.error && /paused|too many/i.test(res.error) ? res.error : 'That password is not right.'); }
               } else {
                 if (!code.trim()) return;
                 setBusy(true);

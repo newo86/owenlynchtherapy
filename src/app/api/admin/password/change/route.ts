@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { rateLimit } from '@/lib/rateLimit';
-import { rateLimitDurable } from '@/lib/rateLimitDurable';
+import { checkReauthPassword, REAUTH_MESSAGE } from '@/lib/adminLoginLock';
 import { ADMIN_COOKIE, createSessionToken, requireAdmin, revokeAllAdminSessions, sessionCookieOptions, SESSION_TTL_SECONDS } from '@/lib/adminAuth';
-import { passwordChangesAllowed, passwordProblem, savePassword, verifyAdminPassword, LIVE_ONLY_MESSAGE, SIGN_OUT_FAILED_MESSAGE } from '@/lib/adminPassword';
+import { passwordChangesAllowed, passwordProblem, savePassword, LIVE_ONLY_MESSAGE, SIGN_OUT_FAILED_MESSAGE } from '@/lib/adminPassword';
 import { checkSecondFactor, SECOND_FACTOR_MESSAGE } from '@/lib/adminSecondFactor';
 import { changedEmail, sendAdminPasswordEmail } from '@/lib/adminPasswordEmail';
 
@@ -18,16 +17,15 @@ export async function POST(req: NextRequest) {
   if (!passwordChangesAllowed()) return NextResponse.json({ error: LIVE_ONLY_MESSAGE }, { status: 403, headers: noCache });
   const denied = await requireAdmin(req);
   if (denied) return denied;
-  if (!(rateLimit('admin-change-password', 'admin', 5, 15 * 60 * 1000) && await rateLimitDurable('admin-change-password', 'admin', 5, 15 * 60 * 1000))) {
-    return NextResponse.json({ error: 'Too many attempts. Please wait 15 minutes and try again.' }, { status: 429, headers: noCache });
-  }
   let body: { current?: unknown; password?: unknown; confirm?: unknown; code?: unknown };
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'Invalid request' }, { status: 400, headers: noCache }); }
   const current = typeof body.current === 'string' ? body.current : '';
   const password = typeof body.password === 'string' ? body.password : '';
   const confirm = typeof body.confirm === 'string' ? body.confirm : '';
 
-  if (!(await verifyAdminPassword(current))) {
+  const check = await checkReauthPassword(current);
+  if (check === 'limited') return NextResponse.json({ error: REAUTH_MESSAGE.limited }, { status: 429, headers: noCache });
+  if (check !== 'ok') {
     return NextResponse.json({ error: 'Your current password is not right.' }, { status: 400, headers: noCache });
   }
   const problem = passwordProblem(password, confirm);

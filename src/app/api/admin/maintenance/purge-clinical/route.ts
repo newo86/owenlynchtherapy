@@ -99,6 +99,8 @@ export async function GET(req: NextRequest) {
   for (const id of purgeIds) {
     const steps = [
       await supabaseAdmin.from('sessions').delete().eq('client_id', id).lt('session_date', cutoffIso),
+      // Sessions with no date at all would block the client delete; they go too.
+      await supabaseAdmin.from('sessions').delete().eq('client_id', id).is('session_date', null),
       await supabaseAdmin.from('intake_submissions').delete().eq('client_id', id),
       await supabaseAdmin.from('intake_tokens').delete().eq('client_id', id),
     ];

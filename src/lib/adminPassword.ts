@@ -104,7 +104,7 @@ export async function savePassword(pw: string): Promise<boolean> {
 }
 
 // ── "Forgot password?" tokens ───────────────────────────────────────────────
-export const RESET_SENT_MESSAGE = 'A reset link is on its way to the practice inbox. It works for 30 minutes. If nothing arrives in a few minutes, email sending may be paused.';
+export const RESET_SENT_MESSAGE = 'If two-factor sign-in is on, a reset link is on its way to the practice inbox. It works for 30 minutes.';
 export const RESET_TTL_MS = 30 * 60 * 1000;
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 

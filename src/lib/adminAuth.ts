@@ -24,10 +24,10 @@ function secretsMatch(provided: string, expected: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-/** Machine secrets (CRON_SECRET) shorter than this are refused outright; shorter than the recommended length only log a warning. */
-export const MIN_BEARER_SECRET_LENGTH = 16;
+/** Recommended minimum for machine secrets (CRON_SECRET, SCHEDULE_READ_TOKEN). Not enforced here:
+ *  refusing a short secret could silently stop the 06:00 reminders. A shorter one logs a warning. */
 export const RECOMMENDED_BEARER_SECRET_LENGTH = 32;
-let warnedShort = false;
+const warnedShort = new Set<string>();
 
 function callerIp(req: NextRequest): string {
   // x-real-ip is set by Vercel; the first x-forwarded-for entry is caller-controlled.
@@ -38,18 +38,18 @@ function callerIp(req: NextRequest): string {
  * Returns true if the request carries `Authorization: Bearer <expected>`,
  * compared in constant time. Used for machine callers (the Vercel cron jobs)
  * that authenticate with a static secret rather than a browser session.
- * A secret shorter than 16 characters is never accepted (a weak CRON_SECRET
- * must not become a way in); 16-31 is accepted with a warning in the log. A wrong bearer counts as a failed attempt for
- * that IP, and an IP with too many is refused before the comparison
- * (trackTokenFailure / isTokenBlocked, same as the other token routes). A
- * request with no bearer header is not an attempt (browser sessions use the
- * cookie path instead).
+ * A wrong bearer counts as a failed attempt for that IP, and an IP with too
+ * many is refused before the comparison (trackTokenFailure / isTokenBlocked,
+ * same as the other token routes). A request with no bearer header is not an
+ * attempt (browser sessions use the cookie path instead). A secret under 32
+ * characters still works but logs one warning per server instance, naming the
+ * env var (pass `envName`); the secret itself is never logged.
  */
-export function bearerMatches(req: NextRequest, expected: string | undefined): boolean {
-  if (!expected || expected.length < MIN_BEARER_SECRET_LENGTH) return false;
-  if (expected.length < RECOMMENDED_BEARER_SECRET_LENGTH && !warnedShort) {
-    warnedShort = true;
-    console.warn('[adminAuth] CRON_SECRET is shorter than recommended (32+ characters); replace it when convenient');
+export function bearerMatches(req: NextRequest, expected: string | undefined, envName = 'CRON_SECRET'): boolean {
+  if (!expected) return false;
+  if (expected.length < RECOMMENDED_BEARER_SECRET_LENGTH && !warnedShort.has(envName)) {
+    warnedShort.add(envName);
+    console.warn(`[adminAuth] ${envName} is shorter than recommended (32+ characters); replace it when convenient`);
   }
   const header = req.headers.get('authorization') ?? '';
   const provided = header.startsWith('Bearer ') ? header.slice(7) : '';

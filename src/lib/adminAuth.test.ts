@@ -98,14 +98,15 @@ describe('bearerMatches (cron secrets)', () => {
     expect(auth.bearerMatches(bearer(SECRET), SECRET)).toBe(true);
   });
 
-  it('refuses a secret shorter than 16 characters, even when it matches', async () => {
+  it('does not refuse by length (an outage is worse), but a missing secret never matches', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const auth = await freshAuth();
-    expect(auth.bearerMatches(bearer('short-secret'), 'short-secret')).toBe(false);
-    expect(auth.bearerMatches(bearer('x'.repeat(15)), 'x'.repeat(15))).toBe(false);
+    expect(auth.bearerMatches(bearer('short-secret'), 'short-secret')).toBe(true);
     expect(auth.bearerMatches(bearer(SECRET), undefined)).toBe(false);
+    warn.mockRestore();
   });
 
-  it('accepts 16-31 characters but warns once, without the secret in the log', async () => {
+  it('warns once per env var under 32 characters, naming it, without the secret in the log', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const auth = await freshAuth();
     const mid = 'm'.repeat(20);
@@ -113,6 +114,8 @@ describe('bearerMatches (cron secrets)', () => {
     expect(auth.bearerMatches(bearer(mid), mid)).toBe(true);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0][0])).toContain('CRON_SECRET is shorter than recommended');
+    auth.bearerMatches(bearer(mid), mid, 'SCHEDULE_READ_TOKEN');
+    expect(String(warn.mock.calls[1][0])).toContain('SCHEDULE_READ_TOKEN is shorter than recommended');
     expect(String(warn.mock.calls[0][0])).not.toContain(mid);
     warn.mockRestore();
   });

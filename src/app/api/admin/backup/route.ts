@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/adminAuth';
 import { supabaseAdmin } from '@/lib/supabase';
-import { rateLimit } from '@/lib/rateLimit';
-import { rateLimitDurable } from '@/lib/rateLimitDurable';
-import { verifyAdminPassword } from '@/lib/adminPassword';
+import { checkReauthPassword, REAUTH_MESSAGE } from '@/lib/adminLoginLock';
 import { checkSecondFactor, SECOND_FACTOR_MESSAGE } from '@/lib/adminSecondFactor';
 import { backupEmail, sendAdminPasswordEmail } from '@/lib/adminPasswordEmail';
 import { blankLiveTokens } from '@/lib/backupExport';
@@ -60,16 +58,12 @@ export async function POST(req: NextRequest) {
   const denied = await requireAdmin(req);
   if (denied) return denied;
 
-  const allowed = rateLimit('admin-backup', 'admin', 5, 15 * 60 * 1000)
-    && await rateLimitDurable('admin-backup', 'admin', 5, 15 * 60 * 1000);
-  if (!allowed) {
-    return NextResponse.json({ error: 'Too many attempts. Please wait 15 minutes and try again.' }, { status: 429, headers: noCache });
-  }
   let creds: { password?: unknown; code?: unknown } = {};
   try { creds = await req.json(); } catch { /* treated as no password */ }
   const password = typeof creds.password === 'string' ? creds.password : '';
-  if (!(await verifyAdminPassword(password))) {
-    return NextResponse.json({ error: 'Your password is not right.' }, { status: 400, headers: noCache });
+  const check = await checkReauthPassword(password);
+  if (check !== 'ok') {
+    return NextResponse.json({ error: REAUTH_MESSAGE[check] }, { status: check === 'limited' ? 429 : 400, headers: noCache });
   }
   const second = await checkSecondFactor(creds.code);
   if (second !== 'ok') {

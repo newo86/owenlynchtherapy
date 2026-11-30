@@ -21,6 +21,7 @@ export function MfaModal({ onClose }: Props) {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [password, setPassword] = useState('');
+  const [note, setNote] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -66,6 +67,7 @@ export function MfaModal({ onClose }: Props) {
       const json = await res.json();
       if (!res.ok) { setError(json.error ?? 'Could not enable.'); return; }
       setEnabled(true);
+      setNote(json.otherDevicesSignedOut ? 'Two-factor is on. Your other devices were signed out; you stay signed in here.' : 'Two-factor is on.');
       setQr(''); setSecret(''); setCode('');
       setView('status');
     } catch {
@@ -87,6 +89,7 @@ export function MfaModal({ onClose }: Props) {
       const json = await res.json();
       if (!res.ok) { setError(json.error ?? 'Could not disable.'); return; }
       setEnabled(false);
+      setNote('');
       setCode('');
     } catch {
       setError('Network error. Please try again.');
@@ -144,6 +147,7 @@ export function MfaModal({ onClose }: Props) {
                   {enabled ? 'Two-factor is ON' : 'Two-factor is off'}
                 </span>
               </div>
+              {note && enabled && <p role="status" style={{ margin: 0, fontSize: 13, color: 'var(--sd-rail)' }}>{note}</p>}
               {enabled ? (
                 <>
                   <p style={{ fontSize: 13, color: 'var(--ink-muted)', margin: 0 }}>

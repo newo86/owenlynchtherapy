@@ -3,9 +3,7 @@ import QRCode from 'qrcode';
 import { requireAdmin } from '@/lib/adminAuth';
 import { generateTotpSecret, otpauthUrl } from '@/lib/totp';
 import { isMfaEnabled, savePendingSecret } from '@/lib/adminMfa';
-import { verifyAdminPassword } from '@/lib/adminPassword';
-import { rateLimit } from '@/lib/rateLimit';
-import { rateLimitDurable } from '@/lib/rateLimitDurable';
+import { checkReauthPassword, REAUTH_MESSAGE } from '@/lib/adminLoginLock';
 
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
 
@@ -21,16 +19,12 @@ export async function POST(req: NextRequest) {
   const denied = await requireAdmin(req);
   if (denied) return denied;
 
-  const allowed = rateLimit('admin-mfa-setup', 'admin', 5, 15 * 60 * 1000)
-    && await rateLimitDurable('admin-mfa-setup', 'admin', 5, 15 * 60 * 1000);
-  if (!allowed) {
-    return NextResponse.json({ error: 'Too many attempts. Please wait 15 minutes and try again.' }, { status: 429, headers: noCache });
-  }
   let body: { password?: unknown } = {};
   try { body = await req.json(); } catch { /* no body: treated as no password */ }
   const password = typeof body.password === 'string' ? body.password : '';
-  if (!(await verifyAdminPassword(password))) {
-    return NextResponse.json({ error: 'Your password is not right.' }, { status: 400, headers: noCache });
+  const check = await checkReauthPassword(password);
+  if (check !== 'ok') {
+    return NextResponse.json({ error: REAUTH_MESSAGE[check] }, { status: check === 'limited' ? 429 : 400, headers: noCache });
   }
 
   // Starting setup overwrites the stored secret and sets enabled=false. If

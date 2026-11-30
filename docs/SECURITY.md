@@ -325,8 +325,9 @@ Check these on every security review; each has a test or a place to look.
   nothing deleted if any read fails, also purges intake submissions with no
   client past the cutoff, and stays a dry run unless `CLINICAL_PURGE_ENABLED`
   is `true`. `clients/delete` stops, loudly, if the intake deletion fails.
-- **Cron secrets**: `CRON_SECRET` is recommended 32+ characters (refused
-  under 16, warned in the log under 32); `SCHEDULE_READ_TOKEN` must be 32+; wrong bearers are counted per IP
+- **Cron secrets**: `CRON_SECRET` and `SCHEDULE_READ_TOKEN` are recommended 32+
+  characters (not enforced, so a short one can't stop the crons; a warning is
+  logged under 32; `schedule-snapshot` itself still returns 503 under 32); wrong bearers are counted per IP
   (`bearerMatches`, `src/lib/adminAuth.ts`).
 - **State changes are POST**: `maintenance/dedupe-sessions` (apply) and
   `test-reminder` (sends email) need POST; GET never deletes or sends.

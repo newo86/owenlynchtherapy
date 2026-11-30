@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
   if (isTokenBlocked(ip)) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers });
   }
-  if (!bearerMatches(req, token)) {
+  if (!bearerMatches(req, token, 'SCHEDULE_READ_TOKEN')) {
     // (a wrong token is counted against this IP inside bearerMatches)
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
   }

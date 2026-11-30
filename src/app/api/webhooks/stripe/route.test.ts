@@ -71,6 +71,13 @@ describe('stripe webhook: marking a session paid', () => {
     expect(upd!.filters).toContainEqual(['neq', 'payment_status', 'paid']);
   });
 
+  it('logs "already marked paid by hand" when the conditional update changed no row', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await post(); // the fake returns no rows for the update
+    expect(log.mock.calls.some(c => String(c[0]).includes('already marked paid by hand'))).toBe(true);
+    log.mockRestore();
+  });
+
   it('an already-paid session is not updated at all', async () => {
     h.session!.payment_status = 'paid';
     await post();

@@ -2,12 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const h = vi.hoisted(() => ({
-  enabled: false, pending: 0, revoked: 0, valid: true, allow: true,
+  enabled: false, pending: 0, revoked: 0, valid: true, allow: true, revokeOk: true, setEnabledCalls: 0, wrongPwCount: 0,
 }));
 vi.mock('@/lib/adminAuth', () => ({
   ADMIN_COOKIE: 'ol_admin_session', SESSION_TTL_SECONDS: 43200,
   requireAdmin: async () => null,
-  revokeAllAdminSessions: async () => { h.revoked++; return true; },
+  revokeAllAdminSessions: async () => { h.revoked++; return h.revokeOk; },
   createSessionToken: () => 'fresh-token',
   sessionCookieOptions: () => ({}),
 }));
@@ -16,8 +16,10 @@ vi.mock('@/lib/adminMfa', () => ({
   isMfaEnabled: async () => h.enabled,
   savePendingSecret: async () => { h.pending++; return true; },
   verifyStored: async () => h.valid,
-  setEnabled: async () => true,
+  setEnabled: async () => { h.setEnabledCalls++; return true; },
 }));
+vi.mock('@/lib/supabase', () => ({ supabaseAdmin: { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }) } }));
+vi.mock('@/lib/adminPasswordEmail', () => ({ sendAdminPasswordEmail: async () => true, signInPausedEmail: () => ({}) }));
 vi.mock('@/lib/rateLimit', () => ({ rateLimit: () => h.allow }));
 vi.mock('@/lib/rateLimitDurable', () => ({ rateLimitDurable: async () => true }));
 
@@ -26,7 +28,7 @@ import { POST as enable } from './enable/route';
 
 const post = (path: string, body?: unknown) => new NextRequest(`http://localhost/api/admin/mfa/${path}`, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
 
-beforeEach(() => { h.enabled = false; h.pending = 0; h.revoked = 0; h.valid = true; h.allow = true; });
+beforeEach(() => { h.enabled = false; h.pending = 0; h.revoked = 0; h.valid = true; h.allow = true; h.revokeOk = true; h.setEnabledCalls = 0; });
 
 describe('mfa/setup needs the current password', () => {
   it('refuses with no password or a wrong one, and stores nothing', async () => {
@@ -57,6 +59,13 @@ describe('mfa/enable', () => {
     expect(res.status).toBe(200);
     expect(h.revoked).toBe(1);
     expect(res.headers.get('set-cookie')).toContain('ol_admin_session=fresh-token');
+  });
+  it('if ending the other sessions fails, two-factor is NOT turned on and it says so', async () => {
+    h.revokeOk = false;
+    const res = await enable(post('enable', { code: '123456' }));
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toMatch(/was not turned on/);
+    expect(h.setEnabledCalls).toBe(0);
   });
   it('a wrong code revokes nothing', async () => {
     h.valid = false;
