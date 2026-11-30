@@ -35,11 +35,12 @@ export function PhoneBookSheet({ clients, free, title, initialClientId, initialS
     [clients],
   );
   const initialClient = active.find(c => c.id === initialClientId);
-  // The first free time that fits; for someone already booked ahead, the first one AFTER their next booked session.
+  // The first free time that fits; for someone already booked ahead, the first one on a day AFTER the day of
+  // their next booked session (never a second slot the same evening).
   const pickFirst = (c: ClientRow | undefined, rep: Repeat): FreeSlot | null => {
     const ahead = c ? bookedAhead(c, new Date()) : null;
-    const after = ahead ? new Date(ahead.next).getTime() : 0;
-    return firstFittingSlot(free.slots.filter(s => s.startMs > after), rep);
+    const afterDay = ahead ? dublinYmd(ahead.next) : '';
+    return firstFittingSlot(free.slots.filter(s => !afterDay || dublinYmd(new Date(s.startMs).toISOString()) > afterDay), rep);
   };
   // A time Owen tapped (a chip on Today) is kept; otherwise the sheet starts on
   // the first free time that fits the client's rhythm.
