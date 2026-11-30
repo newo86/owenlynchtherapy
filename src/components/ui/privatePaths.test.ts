@@ -11,11 +11,11 @@ function prefixes(file: string, re: RegExp): string[] {
 }
 
 describe('private analytics exclusions', () => {
-  const gtm = prefixes('src/app/layout.tsx', /\^\\\\\/\(([a-z|]+)\)/);
-  const vercel = prefixes('src/components/ui/PrivateAnalytics.tsx', /PRIVATE_PATH = \/\^\\\/\(([a-z|]+)\)/);
+  const gtm = prefixes('src/app/layout.tsx', /\^\\\\\/\(([a-z|-]+)\)/);
+  const vercel = prefixes('src/components/ui/PrivateAnalytics.tsx', /PRIVATE_PATH = \/\^\\\/\(([a-z|-]+)\)/);
   it('are identical and include agreement', () => {
     expect(gtm).toEqual(vercel);
     expect(vercel).toContain('agreement');
-    for (const p of ['admin', 'intake', 'unsubscribe', 'values', 'preferences', 'waitlist']) expect(vercel).toContain(p);
+    for (const p of ['admin', 'intake', 'unsubscribe', 'values', 'preferences', 'waitlist', 'payment-confirmed']) expect(vercel).toContain(p);
   });
 });

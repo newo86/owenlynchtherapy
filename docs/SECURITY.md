@@ -225,10 +225,16 @@ Numbers 1–20 match the "20 ways someone hacks your vibecoded app" list.
 11. **Race conditions**: anything that must happen once (mark paid, send
     receipt, send reminder, use an intake token) is enforced by a database
     constraint or atomic update, not a read-then-write check.
+- **Migrations that change an index:** `create index if not exists` never changes
+  an existing index's predicate; when an index definition changes, `drop index
+  if exists` first, in the same transaction.
 - **Claim rows** (a row inserted before the email goes out): a claim not yet
   marked sent counts as already asked, and a thrown send (timeout, network) is
   "unconfirmed", never "failed and released"; only an explicit provider error
-  releases the claim.
+  releases the claim. The claim must be re-checked after insert (or taken under
+  a per-client advisory lock); a partial unique index that only covers rows not
+  yet sent does not stop a second request that read the rows before the first
+  one claimed.
 - **Repeatable email sends** (bulk sends, crons, anything a retry or a second
   tab could repeat) pass a deterministic Resend `idempotencyKey`
   (`send(payload, { idempotencyKey })`), keep inside the function time limit

@@ -7,6 +7,7 @@ const db = vi.hoisted(() => ({
   requests: [] as Row[],
   requestsError: null as null | { code?: string; message?: string },
   insertError: null as null | { code?: string; message?: string },
+  afterInsert: null as null | ((row: Row) => void),
 }));
 const send = vi.hoisted(() => vi.fn());
 const pdf = vi.hoisted(() => vi.fn());
@@ -25,16 +26,26 @@ vi.mock('@/lib/supabase', () => ({
       return {
         select: (_cols?: string, opts?: { head?: boolean }) => opts?.head
           ? { gte: (_c: string, since: string) => Promise.resolve({ count: db.requests.filter(r => new Date((r.created_at as string) ?? Date.now()).getTime() >= new Date(since).getTime()).length, error: null }) }
-          : ({ in: (_c: string, ids: string[]) => Promise.resolve(db.requestsError
+          : ({ eq: (_c: string, id: string) => Promise.resolve({ data: db.requests.filter(r => r.client_id === id), error: null }), in: (_c: string, ids: string[]) => Promise.resolve(db.requestsError
           ? { data: null, error: db.requestsError }
           : { data: db.requests.filter(r => ids.includes(r.client_id as string)), error: null }) }),
         insert: (row: Row) => {
           if (db.insertError) return Promise.resolve({ error: db.insertError });
           db.requests.push({ created_at: new Date().toISOString(), ...row });
+          db.afterInsert?.(row);
           return Promise.resolve({ error: null });
         },
         update: (patch: Row) => ({ eq: (_c: string, id: string) => { Object.assign(db.requests.find(r => r.id === id) ?? {}, patch); return Promise.resolve({ error: null }); } }),
-        delete: () => ({ eq: (_c: string, id: string) => { db.requests = db.requests.filter(r => r.id !== id); return Promise.resolve({ error: null }); } }),
+        delete: () => {
+          const conds: Array<(r: Row) => boolean> = [];
+          const b: Record<string, unknown> = {
+            eq: (c: string, v: unknown) => { conds.push(r => r[c] === v); return b; },
+            is: (c: string, v: unknown) => { conds.push(r => (r[c] ?? null) === v); return b; },
+            lt: (c: string, v: string) => { conds.push(r => new Date(r[c] as string).getTime() < new Date(v).getTime()); return b; },
+            then: (resolve: (v: unknown) => void) => { db.requests = db.requests.filter(r => !conds.every(f => f(r))); resolve({ error: null }); },
+          };
+          return b;
+        },
       };
     },
   },
@@ -54,6 +65,7 @@ beforeEach(() => {
   db.requests = [];
   db.requestsError = null;
   db.insertError = null;
+  db.afterInsert = null;
   send.mockReset();
   send.mockResolvedValue({ data: { id: 'email-1' }, error: null });
   pdf.mockReset();
@@ -155,6 +167,25 @@ describe('sending', () => {
     expect((await (await call({ client_ids: [uuid(1)] })).json()).skipped).toEqual([{ client_id: uuid(1), reason: 'recently_sent' }]);
     db.requests = [claim(8)];
     expect((await (await call({ client_ids: [uuid(1)] })).json()).sent).toBe(1);
+  });
+
+  it('skips when another request recorded a send between our read and our claim', async () => {
+    db.afterInsert = row => {
+      db.requests.push({ id: 'a-first', client_id: row.client_id, sent_at: new Date().toISOString(), created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 30 * day).toISOString(), signed_at: null });
+    };
+    const json = await (await call({ client_ids: [uuid(1)] })).json();
+    expect(json.skipped).toEqual([{ client_id: uuid(1), reason: 'recently_sent' }]);
+    expect(json.sent).toBe(0);
+    expect(send).not.toHaveBeenCalled();
+    expect(db.requests.map(r => r.id)).toEqual(['a-first']);
+  });
+
+  it('clears a client\'s stale unconfirmed claim (over 7 days) before claiming', async () => {
+    db.requests = [{ id: 'stale', client_id: uuid(1), sent_at: null, signed_at: null, created_at: new Date(Date.now() - 8 * day).toISOString(), expires_at: new Date(Date.now() + 22 * day).toISOString() }];
+    const json = await (await call({ client_ids: [uuid(1)] })).json();
+    expect(json.sent).toBe(1);
+    expect(db.requests.find(r => r.id === 'stale')).toBeUndefined();
+    expect(db.requests).toHaveLength(1);
   });
 
   it('a lost claim race (unique violation) is reported as recently_sent and sends nothing', async () => {

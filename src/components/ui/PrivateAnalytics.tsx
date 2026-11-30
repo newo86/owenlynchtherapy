@@ -8,7 +8,7 @@ import { Analytics } from '@vercel/analytics/next';
 // stripping below cannot remove that, so the prefix MUST be listed here), and a visit to them reveals someone is a client, so they are not
 // recorded at all. Keep this list in step with the GTM exclusion in
 // src/app/layout.tsx.
-const PRIVATE_PATH = /^\/(admin|intake|unsubscribe|values|preferences|waitlist|agreement)(\/|$)/;
+export const PRIVATE_PATH = /^\/(admin|intake|unsubscribe|values|preferences|waitlist|agreement|payment-confirmed)(\/|$)/;
 
 export default function PrivateAnalytics() {
   return (
