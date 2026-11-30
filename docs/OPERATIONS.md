@@ -205,6 +205,10 @@ Owen can ask existing clients (for example after a move to a new room) to read a
 - **Version:** `AGREEMENT_VERSION` in `src/lib/agreementRequests.ts` is stored with each signature. Bump it when the agreement or privacy text changes.
 - **Migration `supabase/migrations/agreement_requests.sql` via `/db-migrate`; optional:** until it is applied the card and the client-page button say "Needs a one-off database update" and the send route answers 503; nothing else is affected. No new env vars.
 
+## Waiting-list purge
+
+`GET /api/admin/maintenance/purge-waitlist` (daily 03:17 UTC cron, `CRON_SECRET` bearer) deletes waiting-list entries created more than 12 months ago, at most 200 per run, logging only the count (privacy policy: deleted within 12 months if we don't go on to work together). See docs/DATA-RETENTION.md.
+
 ## Times are 24-hour
 
 Everything Owen reads (the dashboard on desktop and phone, the "Did they pay?" digest, held-reminder alerts, the weekly report, the short-Stripe-payment alert, the income CSV) shows `16:00`, not `4:00pm` (`formatShortWhen`/`formatClock24` in `src/lib/dateUtils.ts`; `formatTime`/`formatDateTime` in `components/admin/api.ts`; `Clock24Context` defaults to true). Emails and PDFs to **clients** (reminders, receipts incl. the receipt PDF and test receipt, the welcome email, questionnaire links) keep their 12-hour format on purpose; all of them format through `formatClientTime` in `src/lib/dateUtils.ts` (unchanged options), and `src/lib/clientEmailTimes.test.ts` pins the exact output (`6:00 pm`, `8:05 am`) for the reminder and receipt emails and the reminder template. The receipt PDF, test receipt, welcome email and Stripe receipt use the same function but are not separately tested. The public site's availability slots (Settings > Available slots) are free text and are also left as typed.

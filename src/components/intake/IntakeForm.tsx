@@ -711,11 +711,11 @@ export default function IntakeForm({ token, clientName, clientEmail }: Props) {
                         className="sr-only"
                       />
                       <span className="text-sm leading-relaxed" style={{ color: '#555', lineHeight: 1.8 }}>
-                        I understand that the information I provide will be stored securely and used solely
-                        for the purpose of my therapy with {PRACTICE.businessName}. I can request access
-                        to or deletion of my data at any time by contacting{' '}
+                        I understand that the information I provide, including information about my health,
+                        will be stored securely and used only for my therapy with {PRACTICE.businessName}. I can ask
+                        to see it, correct it or have it deleted at any time by contacting{' '}
                         <a href={`mailto:${PRACTICE.email}`} className="underline underline-offset-2" style={{ color: '#C85A1A' }}>{PRACTICE.email}</a>
-                        . <span style={{ color: '#C85A1A' }}>*</span>
+                        . Some records may need to be kept for a set time, as the Privacy Policy explains. <span style={{ color: '#C85A1A' }}>*</span>
                       </span>
                     </label>
                     {errors.consent_data_storage && (

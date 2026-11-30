@@ -138,7 +138,7 @@ export default async function ContactPage() {
               ))}
               <p className="font-normal text-base leading-[1.8]" style={{ color: '#555555' }}>
                 In-person sessions take place at Insight Matters, 106 Capel Street,
-                Dublin 1{otherVenuesPhrase() ? `, ${otherVenuesPhrase()}` : ''}. Online sessions are available to clients across Ireland and
+                Dublin 1{otherVenuesPhrase() ? `, and ${otherVenuesPhrase()}` : ''}. Online sessions are available to clients across Ireland and
                 the UK.{' '}
                 {open
                   ? "If none of these times suit, join the waiting list below and I'll be in touch when another space opens up."

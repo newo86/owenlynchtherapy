@@ -57,7 +57,7 @@ export default function AgreementForm({ token, firstName }: { token: string; fir
           {firstName ? `Hi ${firstName}, please read and agree` : 'Please read and agree'}
         </h1>
         <p className="text-base mb-4" style={{ color: '#333', lineHeight: 1.8 }}>
-          I have updated my therapeutic agreement and privacy policy. Please read both, then tick the boxes below to confirm you agree. It takes about a minute.
+          I have updated my therapeutic agreement and privacy policy. Please read both, then tick the boxes below to confirm you agree.
         </p>
         <ul className="mb-8 space-y-2 text-base" style={{ color: '#333' }}>
           <li><a className={linkCls} style={{ color: '#2A4D3C', fontWeight: 600 }} href={docUrl('agreement')} target="_blank" rel="noopener noreferrer">Read the Therapeutic Agreement (PDF, opens in a new tab)</a></li>
@@ -82,8 +82,8 @@ export default function AgreementForm({ token, firstName }: { token: string; fir
             <div className="flex items-start gap-3">
               <input id="ag-storage" type="checkbox" className={boxCls} style={{ accentColor: '#2A4D3C' }} checked={storage} onChange={e => setStorage(e.target.checked)} />
               <label htmlFor="ag-storage" className="text-base cursor-pointer" style={{ color: '#333', lineHeight: 1.7 }}>
-                I understand that the information I provide will be stored securely and used solely for the purpose of my therapy with {PRACTICE.businessName}. I can request access to or deletion of my data at any time by contacting{' '}
-                <a href={`mailto:${PRACTICE.email}`} className={linkCls} style={{ color: '#2A4D3C' }}>{PRACTICE.email}</a>.
+                I understand that the information I provide, including information about my health, will be stored securely and used only for my therapy with {PRACTICE.businessName}. I can ask to see it, correct it or have it deleted at any time by contacting{' '}
+                <a href={`mailto:${PRACTICE.email}`} className={linkCls} style={{ color: '#2A4D3C' }}>{PRACTICE.email}</a>. Some records may need to be kept for a set time, as the Privacy Policy explains.
               </label>
             </div>
           </fieldset>

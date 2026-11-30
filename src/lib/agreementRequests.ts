@@ -8,7 +8,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 /** Bump when the agreement or privacy text changes; recorded with each signature. */
-export const AGREEMENT_VERSION = '2026-12';
+export const AGREEMENT_VERSION = '2026-12b';
 export { LINK_VALID_DAYS, MAX_PER_CALL, SUBJECT } from '@/lib/agreementCopy';
 import { LINK_VALID_DAYS } from '@/lib/agreementCopy';
 /** Someone asked in the last 7 days who hasn't signed is not asked again. */

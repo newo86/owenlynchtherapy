@@ -14,7 +14,7 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
   const logo = await loadHorizontalLogoPng();
 
   cached = await renderToBuffer(
-    <BrandedDoc title={`Privacy Policy — ${PRACTICE.businessName}`} logoSrc={logo}>
+    <BrandedDoc title={`Privacy Policy, ${PRACTICE.businessName}`} logoSrc={logo}>
       <Text style={pdfStyles.title}>Privacy Policy</Text>
       <Text style={pdfStyles.subtitle}>Last updated: December 2026</Text>
 
@@ -22,7 +22,7 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
         This privacy policy explains how {PRACTICE.businessName}
         (&ldquo;I&rdquo;, &ldquo;me&rdquo;, &ldquo;my&rdquo;) collects, uses,
         stores, and protects your personal data. I am committed to handling your
-        information with care, transparency, and in full compliance with the
+        information with care, transparency, and in line with the
         General Data Protection Regulation (GDPR) and the Data Protection
         Acts 1988–2018.
       </Text>
@@ -52,6 +52,15 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
       </Bullet>
       <Bullet>Session records: dates, format (in person or online), attendance and cancellations</Bullet>
       <Bullet>
+        Questionnaires: your answers to any optional questionnaire I send during
+        therapy, such as a values worksheet, stored with your record
+      </Bullet>
+      <Bullet>
+        Waiting list and enquiries: your name, contact details, whether you would
+        prefer online or in-person sessions, and anything you choose to tell me
+        about what brings you to therapy
+      </Bullet>
+      <Bullet>
         Payment information: session fees, whether a session has been paid and
         how (Revolut transfer, cash or card). Revolut transfers go directly to my
         account, and card payments are processed by Stripe. I never see or store
@@ -62,8 +71,9 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
         and this privacy policy
       </Bullet>
       <Bullet>
-        Website usage data: anonymised statistics via Google Analytics and Vercel
-        Analytics. Private pages, such as your intake form and agreement page, are
+        Website usage data: statistics from Google Analytics, which uses cookies
+        and only runs if you accept them, and Vercel Web Analytics, which uses no
+        cookies. Private pages, such as your intake form and agreement page, are
         never tracked
       </Bullet>
 
@@ -72,21 +82,29 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
       <P>I process your data on the following legal bases:</P>
       <Bullet>
         <Text style={{ fontFamily: 'Helvetica-Bold' }}>Contract: </Text>
-        to provide psychotherapy services to you
+        to provide therapy, arrange sessions and handle payments and receipts
       </Bullet>
       <Bullet>
         <Text style={{ fontFamily: 'Helvetica-Bold' }}>Legal obligation: </Text>
-        to maintain records as required by my professional indemnity insurance
-        and accreditation bodies
+        to keep financial records as Revenue requires
       </Bullet>
       <Bullet>
-        <Text style={{ fontFamily: 'Helvetica-Bold' }}>Consent: </Text>
-        where you have explicitly agreed to the collection of sensitive health
-        data via the intake form
+        <Text style={{ fontFamily: 'Helvetica-Bold' }}>Explicit consent: </Text>
+        for information about your health, which you give when you tick the
+        consent boxes on the intake form or agreement page. You can withdraw it at
+        any time, though I may need to keep the records I already hold for the
+        period in section 5
       </Bullet>
       <Bullet>
         <Text style={{ fontFamily: 'Helvetica-Bold' }}>Legitimate interests: </Text>
-        for administrative purposes such as scheduling and billing
+        to keep records after therapy ends, as my professional indemnity
+        insurance and accreditation bodies require, and in case of a complaint or
+        legal claim
+      </Bullet>
+      <Bullet>
+        <Text style={{ fontFamily: 'Helvetica-Bold' }}>Consent: </Text>
+        to keep you on my waiting list. Session reminders are part of the
+        service, and you can turn them off with the link in any reminder
       </Bullet>
 
       {/* 4 */}
@@ -109,6 +127,7 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
         I do not store your card details
       </Bullet>
       <Bullet>Emails such as reminders and receipts are sent via Resend</Bullet>
+      <Bullet>The website is hosted on Vercel</Bullet>
       <Bullet>
         Clinical notes are kept on paper only. They are never stored digitally
         and are kept securely. Notes focus on general themes rather than detailed
@@ -117,17 +136,30 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
         may be more detailed in order to document the concern and any action taken.
       </Bullet>
 
+      <View style={{ height: 6 }} />
+      <P>
+        I have a data-processing agreement with each of these providers, which
+        means they may use your information only to provide their service to me.
+        Stripe is also responsible in its own right for the payment details it
+        handles. Some of these providers are based in the United States; where
+        your information leaves the EU, it is protected by the safeguards GDPR
+        requires, such as the EU-US Data Privacy Framework or standard contractual
+        clauses.
+      </P>
+
       {/* 5 */}
       <H1>5. How Long I Keep Your Data</H1>
       <P>
-        Clinical records are retained for a minimum of 7 years after the end of
-        therapy, as required by my professional indemnity insurance. After this
-        period, records are securely destroyed.
+        Clinical records, including your intake form, session records,
+        questionnaire answers and my paper notes, are kept for 7 years after our
+        last session, as my professional indemnity insurance and professional
+        guidance require. After that they are securely deleted or destroyed.
       </P>
       <P>Records of your agreement are kept with your clinical record for the same period.</P>
       <P>
-        If you make an enquiry but do not proceed with therapy, your contact
-        details will be deleted within 12 months.
+        If you make an enquiry or join my waiting list but we do not go on to
+        work together, I delete your details within 12 months, or straight away
+        if you ask.
       </P>
 
       {/* 6 */}
@@ -153,16 +185,24 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
       </P>
       <Bullet>With your explicit consent (e.g. a referral letter to your GP)</Bullet>
       <Bullet>Where I am legally required to do so</Bullet>
+      <Bullet>
+        Where there is a serious risk to your life or someone else&rsquo;s, as set
+        out in my therapeutic agreement (this may include contacting your
+        emergency contact)
+      </Bullet>
       <Bullet>In clinical supervision, where your identity is protected</Bullet>
 
       {/* 8 */}
       <H1>8. Cookies &amp; Website Analytics</H1>
       <P>
-        My website uses Google Analytics and Vercel Analytics to understand how
-        visitors use the site. This data is anonymised and does not identify you
-        personally. Private pages, such as intake forms, agreement pages and
-        unsubscribe links, are never tracked. You can opt out of Google Analytics tracking via your browser settings
-        or by using the Google Analytics Opt-out Browser Add-on.
+        My website uses Google Analytics (through Google Tag Manager) and Vercel
+        Web Analytics to understand how visitors use the site. Google Analytics
+        only runs if you accept cookies. It then sets cookies and records a random
+        identifier, your approximate location and your device type; it does not
+        tell me who you are. Vercel Web Analytics uses no cookies. Private pages,
+        such as intake forms, agreement pages and unsubscribe links, are never
+        tracked. You can change your choice at any time with the Cookie settings
+        link at the foot of every page.
       </P>
 
       {/* 9 */}

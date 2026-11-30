@@ -25,6 +25,10 @@
       "schedule": "0 3 * * *"
     },
     {
+      "path": "/api/admin/maintenance/purge-waitlist",
+      "schedule": "17 3 * * *"
+    },
+    {
       "path": "/api/admin/maintenance/purge-clinical",
       "schedule": "0 4 1 * *"
     }

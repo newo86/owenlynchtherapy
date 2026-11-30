@@ -3,10 +3,7 @@ import { BrandedDoc, H1, P, Bullet, HighlightBox, HighlightP, pdfStyles } from '
 import { loadHorizontalLogoPng } from './loadLogo';
 import { INSIGHT_MATTERS_ADDRESS } from '@/lib/emailTemplates';
 import { PRACTICE, SITE_URL } from '@/practice.config';
-
-const DAY_NAMES = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
-const OTHER_VENUES = Object.entries((PRACTICE as { venuesByWeekday?: Record<number, string> }).venuesByWeekday ?? {})
-  .map(([d, a]) => `${DAY_NAMES[Number(d)]}: ${a}`).join('; ');
+import { otherVenuesPhrase } from '@/lib/venues';
 
 const SITE_HOST = SITE_URL.replace('https://', '');
 
@@ -26,10 +23,10 @@ export async function generateTherapeuticAgreementPDF(): Promise<Buffer> {
       <View style={{ height: 14 }} />
 
       <Text style={pdfStyles.intro}>
-        Please read this document carefully before our first session. It outlines
-        how we will work together, what you can expect from therapy, and some
-        important practical information. If you have any questions about anything
-        here, please bring them to our first meeting.
+        Please read this document carefully. It outlines how we will work
+        together, what you can expect from therapy, and some important practical
+        information. If you have any questions about anything here, please raise
+        them with me in a session or by email.
       </Text>
 
       {/* 1 */}
@@ -44,8 +41,8 @@ export async function generateTherapeuticAgreementPDF(): Promise<Buffer> {
       </P>
       <P>
         Therapy is a collaborative process. I will offer you a safe, confidential,
-        and non-judgmental space to explore whatever is troubling you. I will
-        support you fully and, where appropriate, challenge you — not to judge,
+        and non-judgemental space to explore whatever is troubling you. I will
+        support you fully and, where appropriate, challenge you, not to judge you
         but to help you grow.
       </P>
       <P>
@@ -60,7 +57,7 @@ export async function generateTherapeuticAgreementPDF(): Promise<Buffer> {
         A session is one therapeutic hour, which is 50 minutes. Sessions run
         between 50 minutes and one hour. They take place:
       </P>
-      <Bullet>In person at: {INSIGHT_MATTERS_ADDRESS}{OTHER_VENUES ? ` (${OTHER_VENUES})` : ''}</Bullet>
+      <Bullet>In person at {INSIGHT_MATTERS_ADDRESS}{otherVenuesPhrase() ? `, and ${otherVenuesPhrase()}` : ''}</Bullet>
       <Bullet>
         Online via {PRACTICE.telehealthPlatform}, a secure, encrypted video
         service
@@ -79,7 +76,7 @@ export async function generateTherapeuticAgreementPDF(): Promise<Buffer> {
       </P>
       <P>Cancellation policy:</P>
       <Bullet>More than 48 hours&rsquo; notice: no charge</Bullet>
-      <Bullet>Within 48 hours of the session: the full session fee is charged</Bullet>
+      <Bullet>48 hours&rsquo; notice or less, or a session missed without notice: the full session fee</Bullet>
       <Bullet>
         Once in each calendar year, I will not charge for one cancellation made
         within 48 hours. This does not apply to a session missed without notice.
@@ -94,7 +91,7 @@ export async function generateTherapeuticAgreementPDF(): Promise<Buffer> {
       <H1>4. Contact Between Sessions</H1>
       <P>
         Outside of our session time, I am available for administrative contact
-        only — for example, to confirm or reschedule appointments. I am not
+        only: for example, to confirm or reschedule appointments. I am not
         available for therapeutic support between sessions.
       </P>
       <P>
@@ -144,7 +141,7 @@ export async function generateTherapeuticAgreementPDF(): Promise<Buffer> {
           of another person and I am unable to reach you directly, I may contact
           your emergency contact as a first step. This would only occur in genuinely
           urgent circumstances and would always be done with your wellbeing as the
-          primary consideration. This is one of the reasons we ask for emergency
+          primary consideration. This is one of the reasons I ask for emergency
           contact details on the intake form.
         </HighlightP>
       </HighlightBox>
@@ -189,7 +186,7 @@ export async function generateTherapeuticAgreementPDF(): Promise<Buffer> {
         published in any form without my prior written consent.
       </P>
       <P>
-        This includes sharing digitally — for example, by photographing, scanning,
+        This includes sharing digitally: for example, by photographing, scanning,
         forwarding by email, or posting online. The materials are intended to
         support your individual therapeutic process and are not designed for
         general distribution.
@@ -198,13 +195,13 @@ export async function generateTherapeuticAgreementPDF(): Promise<Buffer> {
       {/* 8 */}
       <H1>8. If We Meet Outside of Therapy</H1>
       <P>
-        It is possible that we may encounter each other in public — in a shop,
+        It is possible that we may encounter each other in public: in a shop,
         at an event, or elsewhere. To protect your confidentiality, I will not
         acknowledge you or initiate contact in public unless you choose to
         approach me first.
       </P>
       <P>
-        If you do choose to say hello, I will always respond warmly — but I will
+        If you do choose to say hello, I will always respond warmly, but I will
         keep any interaction brief. I will not engage in conversation beyond a
         simple greeting, and I will not introduce you to anyone I am with or give
         any indication of the nature of our relationship. This is to protect your
@@ -225,7 +222,7 @@ export async function generateTherapeuticAgreementPDF(): Promise<Buffer> {
       {/* 9 */}
       <H1>9. Social Media &amp; Online Contact</H1>
       <P>
-        You are welcome to follow my professional online accounts — these are
+        You are welcome to follow my professional online accounts. These are
         linked from {SITE_HOST} and contain articles, resources, and
         general content related to mental health and therapy. Following these
         accounts is entirely optional and will have no bearing on our therapeutic
@@ -235,7 +232,7 @@ export async function generateTherapeuticAgreementPDF(): Promise<Buffer> {
         I do not accept friend or connection requests from current or former
         clients on my personal social media accounts. This boundary exists to
         maintain the integrity of the therapeutic relationship and to protect
-        your confidentiality — not as a personal slight.
+        your confidentiality, not as a personal slight.
       </P>
       <P>
         If you interact with my professional content publicly (for example, by
@@ -252,8 +249,8 @@ export async function generateTherapeuticAgreementPDF(): Promise<Buffer> {
         planned ending is often an important part of the therapeutic process.
       </P>
       <P>
-        I may also, on rare occasions, need to end the therapeutic relationship —
-        for example, if I believe a different form of support would better meet
+        I may also, on rare occasions, need to end the therapeutic relationship,
+        for example if I believe a different form of support would better meet
         your needs. If this were ever the case, I would discuss it with you openly
         and support you in finding an appropriate referral.
       </P>
@@ -272,10 +269,10 @@ export async function generateTherapeuticAgreementPDF(): Promise<Buffer> {
         a formal complaint to:
       </P>
       <Bullet>
-        IAHIP — Irish Association for Humanistic and Integrative Psychotherapy:
+        IAHIP (Irish Association for Humanistic and Integrative Psychotherapy):
         iahip.org
       </Bullet>
-      <Bullet>ICP — Irish Council for Psychotherapy: psychotherapycouncil.ie</Bullet>
+      <Bullet>ICP (Irish Council for Psychotherapy): psychotherapycouncil.ie</Bullet>
       <View style={{ height: 6 }} />
       <P>
         Both organisations have formal complaints procedures and can be contacted

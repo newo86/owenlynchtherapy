@@ -121,7 +121,7 @@ const faqCategories: FaqCategory[] = [
       },
       {
         q: 'What is your cancellation policy?',
-        a: 'I ask for more than 48 hours’ notice to cancel or reschedule a session, and there is no charge then. The full session fee is charged for sessions cancelled within 48 hours. Once in each calendar year, I will not charge for one cancellation made within 48 hours. This does not apply to a session missed without notice, which is charged the full fee. I understand that emergencies happen and I try to be reasonable. If something unexpected comes up, just get in touch as soon as you can.',
+        a: 'I ask for more than 48 hours’ notice to cancel or reschedule a session, and there is no charge then. With 48 hours’ notice or less, the full session fee is charged. Once in each calendar year, I will not charge for one cancellation made within 48 hours. This does not apply to a session missed without notice, which is charged the full fee. I understand that emergencies happen and I try to be reasonable. If something unexpected comes up, just get in touch as soon as you can.',
       },
       {
         q: 'Do you offer reduced fees?',
@@ -142,7 +142,7 @@ const faqCategories: FaqCategory[] = [
       },
       {
         q: 'Can I switch between online and in-person sessions?',
-        a: 'Yes, many clients mix both depending on what suits them week to week. In-person sessions take place at Insight Matters, 106 Capel Street, Dublin 1' + (otherVenuesPhrase() ? `, ${otherVenuesPhrase()}` : '') + '.',
+        a: 'Yes, many clients mix both depending on what suits them week to week. In-person sessions take place at Insight Matters, 106 Capel Street, Dublin 1' + (otherVenuesPhrase() ? `, and ${otherVenuesPhrase()}` : '') + '.',
       },
       {
         q: "I'm based outside Ireland. Can I work with you?",
@@ -186,7 +186,7 @@ const faqCategories: FaqCategory[] = [
       },
       {
         q: 'Do you work with LGBTQIA+ clients?',
-        a: "Yes. This is an affirming, non-judgmental space. You don't need to explain or justify your identity. We can get straight to what's actually brought you to therapy. I also have experience working with chemsex-related concerns.",
+        a: "Yes. This is an affirming, non-judgemental space. You don't need to explain or justify your identity. We can get straight to what's actually brought you to therapy. I also have experience working with chemsex-related concerns.",
       },
       {
         q: 'Do you diagnose autism or ADHD?',
