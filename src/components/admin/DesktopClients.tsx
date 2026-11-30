@@ -111,6 +111,11 @@ export function DesktopClients({ clients, onNewClient, onOpenPanel, panelSession
             </div>
 
             <div className="dt-group">
+              <h2 className="dt-h" id="client-results">Questionnaire results</h2>
+              <ClientQuestionnaireResults key={current.id} client={current} />
+            </div>
+
+            <div className="dt-group">
               <h2 className="dt-h">Coming up</h2>
               <div className="dt-card">
                 {ahead.length === 0 && <p className="dt-hint dt-empty">Nothing booked.</p>}
@@ -124,11 +129,6 @@ export function DesktopClients({ clients, onNewClient, onOpenPanel, panelSession
             <ClientCancellations key={`cx-${current.id}`} client={current} onChanged={onChanged} />
 
             <ClientAgreement key={`ag-${current.id}`} client={current} />
-
-            <div className="dt-group">
-              <h2 className="dt-h">Questionnaire results</h2>
-              <ClientQuestionnaireResults key={current.id} client={current} />
-            </div>
 
             <div className="dt-opt">
               <button type="button" className="dt-opt-head" onClick={() => onOpenClient(current)}>

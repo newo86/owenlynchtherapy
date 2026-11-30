@@ -228,8 +228,11 @@
 .admin-root .dt-qa .admin-qa-clientpick { display: none; }
 /* Client page: section titles at the prototype's heading size, dates as quiet pill chips. */
 .admin-root .dt-qa .admin-qa-detail .admin-h2 { font-size: 16px; font-weight: 700; }
-.admin-root .dt-qa .admin-qa-chips button { background: var(--sd-pill); color: var(--sd-ink); border: 0; }
-.admin-root .dt-qa .admin-qa-chips button.is-on { background: var(--sd-pill); color: var(--sd-ink); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--sd-ink); }
+.admin-root .dt-qa .admin-qa-chips button { background: var(--sd-pill); }
+.admin-root .dt-qa .admin-qa-detail .admin-h3 { font-size: 15px; font-weight: 700; color: var(--sd-ink); }
+@media (max-width: 768px) {
+  .admin-root .dt-qa .admin-qa-detail .admin-h2 { font-size: 15px; }
+}
 .admin-root .dt-qa .dt-more { background: var(--sd-page); }
 .admin-root .dt-chev { color: var(--sd-ink-soft); font-size: 22px; line-height: 1; flex: none; }
 .admin-root .dt-lrow-forms { display: grid; grid-template-columns: 1fr 210px 150px; align-items: center; }
@@ -401,3 +404,33 @@
   .admin-root .sem-row { grid-template-columns: 1fr; }
   .admin-root .sem-foot { position: sticky; bottom: 0; background: var(--sd-page); padding: 10px 0 max(10px, env(safe-area-inset-bottom, 0px)); }
 }
+
+/* ── "Before this session" card (BeforeSession.tsx): phone and desktop panel ── */
+.admin-root .bs-card { background: var(--sd-card); border-radius: var(--sd-radius-card); padding: 4px 16px 8px; color: var(--sd-ink); box-shadow: 0 1px 2px rgba(31, 43, 36, 0.04); }
+.admin-root .bs-card[hidden] { display: none; }
+.admin-root .bs-head { margin: 0; }
+.admin-root .bs-toggle { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; background: transparent; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; border-radius: 12px; }
+.admin-root .bs-toggle:focus-visible, .admin-root .bs-link:focus-visible, .admin-root .bs-more:focus-visible { outline: 2px solid var(--sd-ink); outline-offset: 2px; }
+.admin-root .bs-title { flex: 1; margin: 0; font-size: 17px; font-weight: 700; color: var(--sd-ink); }
+.admin-root .bs-card > .bs-title { display: block; padding: 14px 0 0; }
+.admin-root .bs-tap { font-size: 15px; color: var(--sd-ink-soft); }
+.admin-root .bs-chev { flex: none; color: var(--sd-ink-soft); }
+.admin-root .bs-body { display: flex; flex-direction: column; gap: 0; padding-bottom: 4px; }
+.admin-root .bs-context { margin: 0 0 12px; font-size: 15px; line-height: 1.45; color: var(--sd-ink-soft); }
+.admin-root .bs-context b { color: var(--sd-ink); font-weight: 600; }
+.admin-root .bs-sec { border-top: 1px solid var(--sd-line); padding: 12px 0; display: flex; flex-direction: column; gap: 8px; }
+.admin-root .bs-sechead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.admin-root .bs-sechead h4 { margin: 0; font-size: 16px; font-weight: 700; }
+.admin-root .bs-sechead span { font-size: 14px; color: var(--sd-ink-soft); white-space: nowrap; }
+.admin-root .bs-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-root .bs-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 14px; border-radius: 999px; background: var(--sd-pill); color: var(--sd-ink); font-size: 15px; line-height: 1.25; border: 0; font-family: inherit; }
+.admin-root .bs-more { min-height: 44px; cursor: pointer; background: var(--sd-card); border: 1.5px solid var(--sd-ink); font-weight: 600; }
+.admin-root .bs-new { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--sd-action); color: var(--sd-on-action); }
+.admin-root .bs-rank { width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--sd-rail); color: #fff; font-size: 13px; font-weight: 600; display: inline-grid; place-items: center; }
+.admin-root .bs-line { margin: 0; font-size: 15px; line-height: 1.45; }
+.admin-root .bs-quiet { margin: 0; font-size: 15px; line-height: 1.45; color: var(--sd-ink-soft); }
+.admin-root .bs-card > .bs-quiet { padding: 4px 0 14px; }
+.admin-root .bs-flag { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--sd-danger-soft); color: var(--sd-danger); font-size: 15px; line-height: 1.4; }
+.admin-root .bs-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; width: 100%; background: transparent; border: 0; border-top: 1px solid var(--sd-line); padding: 0; font: inherit; font-size: 16px; font-weight: 600; color: var(--sd-ink); cursor: pointer; text-align: left; }
+.admin-root .bs-link:hover { background: var(--sd-action-soft); }
+.admin-root .bs-card.is-phone .bs-chip { font-size: 15px; }

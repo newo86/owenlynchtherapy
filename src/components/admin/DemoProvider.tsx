@@ -10,6 +10,7 @@ import { setDemoHandler } from './api';
 import { isDemoAllowed } from './demoGate';
 import { demoNowMs, installDemoClock } from './demoClock';
 import { buildDemoWorld, demoRoute } from './demoWorld';
+import { resetQuestionnaireResponses } from './useQuestionnaireResponses';
 
 export function DemoProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -18,13 +19,14 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     if (!isDemoAllowed(process.env.NODE_ENV, window.location.pathname)) return;
     const restoreClock = installDemoClock(demoNowMs(Date.now()));
     const world = buildDemoWorld(Date.now(), { calendarConnected: new URLSearchParams(window.location.search).get('calendar') !== 'off' });
+    resetQuestionnaireResponses(); // the shared cache must hold fake data only
     const installed = setDemoHandler((url, init) => {
       const { status, body } = demoRoute(world, init.method ?? 'GET', url, init.body);
       return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
     });
     if (!installed) { restoreClock(); return; }
     setReady(true);
-    return () => { setDemoHandler(null); restoreClock(); setReady(false); };
+    return () => { setDemoHandler(null); resetQuestionnaireResponses(); restoreClock(); setReady(false); };
   }, []);
 
   // Children mount only after the clock and the fake API are in place, so no

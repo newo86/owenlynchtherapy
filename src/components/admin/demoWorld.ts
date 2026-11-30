@@ -346,5 +346,7 @@ function demoQuestionnaires(world: DemoWorld) {
     { id: 'demo-q2', client_id: 'demo-c1', kind: 'cnip', answers: cnip(2), scores: null, submitted_at: at(2) },
     { id: 'demo-q1', client_id: 'demo-c1', kind: 'cnip', answers: cnip(0), scores: null, submitted_at: at(10) },
     { id: 'demo-q3', client_id: 'demo-c1', kind: 'values', answers: values, scores: null, submitted_at: at(9) },
+    // Sam Tester: one C–NIP–2 with the "something I'd dislike" box ticked (the flagged-answer line).
+    { id: 'demo-q4', client_id: 'demo-c4', kind: 'cnip', answers: { ...cnip(4), additional: ['frequency', 'dislike'] }, scores: null, submitted_at: at(3) },
   ];
 }

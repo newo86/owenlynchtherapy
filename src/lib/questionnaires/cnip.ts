@@ -233,7 +233,7 @@ export function parseCnipAnswers(raw: unknown): CnipAnswers | null {
 
 /** What a strong preference at each pole asks of the therapist, finishing
  *  "would like a therapist who …". */
-const SUMMARY_PHRASES: Record<CnipScale['id'], { left: string; right: string; neutral: string }> = {
+export const SUMMARY_PHRASES: Record<CnipScale['id'], { left: string; right: string; neutral: string }> = {
   pa_pr:  { left: 'explores their past and early years', right: 'focuses on the present and what they can do next', neutral: 'focusing on the past or the present' },
   tl_ntl: { left: 'takes the lead and gives sessions structure', right: 'leaves space for them to lead and lets sessions unfold', neutral: 'who leads the sessions' },
   ws_pr:  { left: 'is warm, friendly and personable', right: 'keeps a more formal, professional distance', neutral: 'warmth or professional reserve' },
@@ -244,7 +244,7 @@ const SUMMARY_PHRASES: Record<CnipScale['id'], { left: string; right: string; ne
 };
 
 /** Lower-case labels for the extra topics, for use mid-sentence. */
-const ADDITIONAL_PHRASES: Record<string, string> = {
+export const ADDITIONAL_PHRASES: Record<string, string> = {
   characteristics: 'a therapist with particular personal characteristics',
   language: 'the language therapy is in',
   modality: 'the type of therapy (individual, couple, family or group)',
@@ -256,6 +256,18 @@ const ADDITIONAL_PHRASES: Record<string, string> = {
   self_help: 'self-help alongside therapy',
   other: 'other strong preferences',
   dislike: 'something they would dislike or despise happening in therapy',
+};
+
+/** Very short, neutral labels for a strong preference, for chips (the long
+ *  SUMMARY_PHRASES keep the sentence form). Same meaning, nothing added. */
+export const SUMMARY_CHIPS: Record<CnipScale['id'], { left: string; right: string }> = {
+  pa_pr:  { left: 'Explore the past', right: 'Focus on the present' },
+  tl_ntl: { left: 'Therapist leads', right: 'They lead, sessions unfold' },
+  ws_pr:  { left: 'Warm and personable', right: 'Formal, professional distance' },
+  bw_nbw: { left: 'Homework between sessions', right: 'No work between sessions' },
+  in_ac:  { left: 'Insight and patterns', right: 'Action and strategies' },
+  ei_er:  { left: 'Go deeper into feelings', right: 'Stay with feelings, don’t go deeper' },
+  tc_ntc: { left: 'Be challenged', right: 'Not be challenged' },
 };
 
 function joinList(items: string[]): string {
