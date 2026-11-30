@@ -122,6 +122,15 @@ describe('account-wide wrong-password cap', () => {
     expect(rateLimit('admin-login-locked', 'admin', 5, 1000)).toBe(false);
   });
 
+  it('password-only guessing during a lock never uses up the locked-path attempts', async () => {
+    h.mfa = true;
+    const { POST } = await routes();
+    for (let i = 0; i < 31; i++) await POST(req('POST', { secret: 'wrong-' + i }));
+    for (let i = 0; i < 20; i++) expect((await POST(req('POST', { secret: 'guess-' + i }))).status).toBe(429);
+    const ok = await POST(req('POST', { secret: 'right-password', code: '123456' }));
+    expect(ok.status).toBe(200);
+  });
+
   it('locked with 2FA on: the right password AND a valid code still sign in; every other mix gets the same paused answer', async () => {
     h.mfa = true;
     const { POST } = await routes();

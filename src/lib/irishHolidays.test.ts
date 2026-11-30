@@ -23,8 +23,13 @@ describe('Irish public holidays', () => {
     expect(isIrishPublicHoliday('2027-12-27')).toBe(true);
     expect(isIrishPublicHoliday('2027-12-28')).toBe(true);
     expect(isIrishPublicHoliday('2027-12-29')).toBe(false);
-    // 17 Mar 2029 is a Saturday
-    expect(irishPublicHolidays(2029)).toContain('2029-03-19');
+    // 17 Mar 2029 is a Saturday: no day in lieu
+    expect(irishPublicHolidays(2029)).not.toContain('2029-03-19');
+    // 17 Mar 2024 and 1 Jan 2023 were Sundays: the Monday is off
+    expect(irishPublicHolidays(2024)).toContain('2024-03-18');
+    expect(irishPublicHolidays(2023)).toContain('2023-01-02');
+    // 1 Jan 2022 was a Saturday: no day in lieu
+    expect(irishPublicHolidays(2022)).not.toContain('2022-01-03');
     // a weekday holiday gets no substitute
     expect(isIrishPublicHoliday('2026-03-18')).toBe(false);
   });

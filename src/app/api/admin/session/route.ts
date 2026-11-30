@@ -76,11 +76,14 @@ export async function POST(req: NextRequest) {
   if (await loginLocked()) {
     const paused = NextResponse.json({ error: LOGIN_PAUSED_MESSAGE, mfaRequired: true }, { status: 429, headers: noCache });
     const mfaOn = await isMfaEnabled();
+    const code = (body.code ?? '').trim();
+    // No code (or 2FA off) can never sign in during a pause, so answer at once:
+    // plain password guessing must not use up Owen's attempts below.
+    if (!mfaOn || !code) return paused;
     const allowed2 = rateLimit('admin-login-locked', 'admin', 5, 15 * 60 * 1000)
       && await rateLimitDurable('admin-login-locked', 'admin', 5, 15 * 60 * 1000);
     if (!allowed2) return paused;
-    const code = (body.code ?? '').trim();
-    const codeOk = mfaOn && code ? await verifyStored(code) : false;
+    const codeOk = await verifyStored(code);
     const pwOk = await adminSecretValid(body.secret ?? '');
     if (codeOk && pwOk) return signedIn();
     return paused;

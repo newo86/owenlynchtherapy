@@ -63,9 +63,12 @@ export function irishPublicHolidays(year: number): string[] {
     ymd(year, 12, 26),
   ];
   const set = new Set(days);
+  // Substitute days: 1 Jan and 17 Mar only when they fall on a Sunday (no day
+  // in lieu for a Saturday, e.g. 17 Mar 2018); 25 and 26 Dec on any weekend.
   for (const [m, d] of [[1, 1], [3, 17], [12, 25], [12, 26]] as const) {
     const dow = weekday(year, m, d);
-    if (dow !== 0 && dow !== 6) continue;
+    const christmas = m === 12;
+    if (christmas ? (dow !== 0 && dow !== 6) : dow !== 0) continue;
     let n = d + 1;
     for (;;) {
       const next = new Date(Date.UTC(year, m - 1, n));
