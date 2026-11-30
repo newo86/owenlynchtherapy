@@ -13,6 +13,7 @@ import { dedupeSessions, displayFee } from './api';
 import { ClientQuestionnaireResults } from './Analytics';
 import { owesFee } from '@/lib/cancellations';
 import { ClientCancellations } from './ClientCancellations';
+import { ClientAgreement } from './ClientAgreement';
 import { DesktopPage } from './DesktopPage';
 import { DesktopSessionRow } from './DesktopSessionRow';
 import { IconPeople } from './sage';
@@ -121,6 +122,8 @@ export function DesktopClients({ clients, onNewClient, onOpenPanel, panelSession
             </div>
 
             <ClientCancellations key={`cx-${current.id}`} client={current} onChanged={onChanged} />
+
+            <ClientAgreement key={`ag-${current.id}`} client={current} />
 
             <div className="dt-group">
               <h2 className="dt-h">Questionnaire results</h2>
