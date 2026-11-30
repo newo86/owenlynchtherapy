@@ -18,6 +18,7 @@ import { MfaModal } from './MfaModal';
 import { adminFetch, logout } from './api';
 import { useIsPhone } from './useIsPhone';
 import { useSessionPanel, SessionPanelHost } from './SessionPanelHost';
+import { OpenSessionContext } from './sessionOpen';
 import { DesktopPage } from './DesktopPage';
 import { DesktopCalendar } from './DesktopCalendar';
 import { DesktopClients } from './DesktopClients';
@@ -257,6 +258,7 @@ export function AdminShell() {
   );
 
   return (
+    <OpenSessionContext.Provider value={isPhone ? null : id => sp.open(id)}>
     <div className={`admin-root${privacy ? ' is-private' : ''}`}>
       <div className="admin-bg-shapes" aria-hidden>
         <div className="admin-blob admin-blob-1" />
@@ -396,6 +398,7 @@ export function AdminShell() {
                 <DesktopMoney
                   clients={clients}
                   onOpenPanel={sp.open}
+                  onEditSession={(session, client) => setEditSession({ session, client })}
                   onChanged={() => void reload()}
                   fullMoney={fullMoney}
                 />
@@ -493,5 +496,6 @@ export function AdminShell() {
         />
       )}
     </div>
+    </OpenSessionContext.Provider>
   );
 }

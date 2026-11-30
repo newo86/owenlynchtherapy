@@ -14,6 +14,8 @@ export interface OutcomeDone {
   text: string;
   /** Present when the change can be put back (only "Not charging for this session"). */
   undo?: () => Promise<void>;
+  /** The change did not happen: shown in the error colour. */
+  error?: boolean;
 }
 
 export function OutcomeChooser({ session, who, onDone, onCancel, main = false, hideHeading = false }: {
@@ -70,7 +72,7 @@ export function OutcomeChooser({ session, who, onDone, onCancel, main = false, h
 export function OutcomeNote({ note, onDismiss }: { note: OutcomeDone; onDismiss: () => void }) {
   const [busy, setBusy] = useState(false);
   return (
-    <div className="dt-msg rcpt-note" role="status">
+    <div className={`dt-msg rcpt-note${note.error ? ' is-error' : ''}`} role={note.error ? 'alert' : 'status'}>
       <span className="pii">{note.text}</span>
       {note.undo && (
         <button type="button" className="dt-link" disabled={busy}

@@ -5,6 +5,7 @@ import { Avatar } from './Avatar';
 import { adminFetch } from './api';
 import type { WaitlistRow } from './types';
 import { WaitlistEmailModal } from './WaitlistEmailModal';
+import { RowActionsMenu, type RowAction } from './RowActionsMenu';
 
 interface Props {
   waitlist: WaitlistRow[];
@@ -49,6 +50,13 @@ export function Waitlist({ waitlist, onReload, rows = false }: Props) {
     } catch { setFeedback({ id, kind: 'error', msg: 'Network error. Try again.' }); }
     finally { setBusyId(null); }
   }
+
+  // The two less common choices sit in a row's Actions menu; Remove deletes
+  // their details (it still asks first), so it is set apart at the bottom.
+  const waitActions = (id: string): RowAction[] => [
+    { id: 'spam', label: 'Not a real enquiry (spam)', onSelect: () => void act(id, 'spam') },
+    { id: 'delete', label: 'Remove', separated: true, onSelect: () => void act(id, 'delete') },
+  ];
 
   const waiting = waitlist.filter(w => w.status === 'waiting');
   // Sales pitches caught by the signup filter (lib/waitlistSpam.ts) — kept
@@ -129,8 +137,8 @@ export function Waitlist({ waitlist, onReload, rows = false }: Props) {
                 ) : (
                   <button type="button" className="dt-btn" disabled={busyId === w.id} onClick={() => act(w.id, 'waiting')}>Back to waiting</button>
                 )}
-                <button type="button" className="dt-link" disabled={busyId === w.id} title="A sales pitch, not someone looking for therapy" onClick={() => act(w.id, 'spam')}>Spam</button>
-                <button type="button" className="dt-link" disabled={busyId === w.id} onClick={() => act(w.id, 'delete')}>Remove</button>
+                <RowActionsMenu rowId={w.id} ariaLabel="Actions for this person" sheetSub={<span className="pii">{w.full_name}</span>}
+                  disabled={busyId === w.id} actions={waitActions(w.id)} />
               </div>
             </div>
           ))}
@@ -215,12 +223,8 @@ export function Waitlist({ waitlist, onReload, rows = false }: Props) {
                         Back to waiting
                       </button>
                     )}
-                    <button onClick={() => act(w.id, 'spam')} disabled={busyId === w.id} className="admin-btn-secondary" title="A sales pitch, not someone looking for therapy">
-                      Spam
-                    </button>
-                    <button onClick={() => act(w.id, 'delete')} disabled={busyId === w.id} className="admin-btn-secondary">
-                      Remove
-                    </button>
+                    <RowActionsMenu rowId={w.id} ariaLabel="Actions for this person" sheetSub={<span className="pii">{w.full_name}</span>}
+                      disabled={busyId === w.id} actions={waitActions(w.id)} />
                   </div>
                   {feedback?.id === w.id && (
                     <div style={{

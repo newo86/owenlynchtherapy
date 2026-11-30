@@ -35,6 +35,7 @@ import { PhoneMore, PhoneMoney, type MorePage } from './PhoneMore';
 import { PhoneSessionPage } from './PhoneSessionPage';
 import { PhoneBookSheet } from './PhoneBookSheet';
 import { useFocusReturn } from './useFocusReturn';
+import { OpenSessionContext } from '../sessionOpen';
 import type { PhoneOption } from './SwipeRow';
 
 type Tab = 'today' | 'calendar' | 'clients' | 'more';
@@ -237,6 +238,7 @@ export function PhoneApp(p: Props) {
   const frame = page ? pageFrame(page) : null;
 
   return (
+    <OpenSessionContext.Provider value={id => openSession(id)}>
     <div className="ph-app">
       {/* Screens behind a layer are inert and not announced. */}
       <div className="ph-screens" inert={locked} aria-hidden={locked || undefined}>
@@ -307,5 +309,6 @@ export function PhoneApp(p: Props) {
         </div>
       )}
     </div>
+    </OpenSessionContext.Provider>
   );
 }

@@ -296,3 +296,38 @@
 .admin-root .cm-counts thead th { font-size: 13px; font-weight: 600; color: var(--sd-ink-soft); }
 .admin-root .cm-counts tbody th { font-weight: 400; }
 .admin-root .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── Row "Actions" menu (RowActionsMenu): a small menu on a desktop, a half-height bottom sheet on a phone ── */
+.admin-root .ra-trigger { min-height: 44px; }
+.admin-root .ra-trigger:focus-visible { outline: 2px solid var(--sd-ink); outline-offset: 2px; }
+.admin-root .ra-pop {
+  position: fixed; z-index: 72; box-sizing: border-box; width: min(300px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto;
+  padding: 6px; border-radius: 16px; background: var(--sd-card); box-shadow: 0 0 0 1px var(--sd-line), var(--sd-shadow);
+  text-align: left; text-transform: none; letter-spacing: 0; font-size: 15px;
+}
+.admin-root .ra-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px;
+  background: none; color: var(--sd-ink); font: inherit; font-size: 15px; font-weight: 500; text-align: left; cursor: pointer;
+}
+.admin-root .ra-item:hover:not(:disabled) { background: var(--sd-pill); }
+.admin-root .ra-item:focus-visible { outline: 2px solid var(--sd-ink); outline-offset: -2px; background: var(--sd-pill); }
+.admin-root .ra-item:disabled { opacity: 0.5; cursor: default; }
+.admin-root .ra-sep { height: 1px; margin: 6px 8px; background: var(--sd-line); }
+.admin-root .ra-stephead { display: flex; align-items: center; gap: 8px; padding: 0 2px 6px; }
+.admin-root .ra-stephead b { font-size: 15px; color: var(--sd-ink); }
+.admin-root .ra-back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 10px 0 6px; border: 0; border-radius: 10px; background: none; color: var(--sd-ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.admin-root .ra-back:hover { background: var(--sd-pill); }
+.admin-root .ra-back:focus-visible { outline: 2px solid var(--sd-ink); outline-offset: 2px; }
+.admin-root .ra-step { display: flex; flex-direction: column; gap: 10px; padding: 2px 6px 6px; }
+.admin-root .ra-step .dt-btn { width: 100%; }
+.admin-root .ra-sheet { max-height: 62dvh; gap: 8px; }
+.admin-root .ra-sheet .ra-item { min-height: 52px; padding: 0 6px; font-size: 17px; }
+.admin-root .ra-sheet .ra-stephead b { font-size: 17px; }
+.admin-root .ra-sheet .ra-step { padding: 2px 0 6px; }
+.admin-root .ra-sheet-sub { margin: 2px 0 0; font-size: 14px; color: var(--sd-ink-soft); }
+.admin-root .ra-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.admin-root .ra-err { margin: 0; font-size: 14px; color: var(--sd-danger); }
+/* In the dt-styled rows (Money, Waitlist) the Actions button looks like their other buttons. */
+.admin-root .dt-lrow .ra-trigger, .admin-root .dt-row-actions .ra-trigger {
+  padding: 0 16px; border: 0; border-radius: 12px; font-size: 15px; font-weight: 600; text-transform: none; letter-spacing: 0; gap: 6px; transform: none; box-shadow: none;
+}

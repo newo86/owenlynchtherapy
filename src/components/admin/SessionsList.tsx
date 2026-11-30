@@ -3,14 +3,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { List, CalendarRange, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Avatar } from './Avatar';
-import { adminFetch, displayFee, formatDateTime, startOfWeek, dedupeSessions } from './api';
+import { displayFee, formatDateTime, startOfWeek, dedupeSessions } from './api';
 import { useClock24 } from './clock24';
 import { FORMAT_LABELS } from './types';
 import type { ClientRow, SessionRow, CalendarEvent, SessionFilter, GcalRef } from './types';
 import { SendReminderModal } from './SendReminderModal';
 import { CalendarWeekGrid } from './CalendarWeekGrid';
 import { CalendarMonth } from './CalendarMonth';
-import { SessionDoneOptions, type SessionDoneChoice } from './SessionDoneOptions';
+import { SessionRowActions } from './SessionRowActions';
+import { OutcomeNote, type OutcomeDone } from './OutcomeChooser';
+import { useOpenSession } from './sessionOpen';
 import { ClearOlderReceipts, ReceiptNote, type ReceiptNoteState } from './ClearReceipts';
 import { setReceiptNotNeeded } from './receiptActions';
 import { owesFee } from '@/lib/cancellations';
@@ -86,10 +88,8 @@ export function SessionsList({ clients, events, weekOffset, onWeekOffsetChange, 
     initialFilter ? 'list'
       : typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches ? 'month' : 'calendar');
   const [filter, setFilter] = useState<SessionFilter>(initialFilter ?? 'all');
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [confirmId, setConfirmId] = useState<string | null>(null);
-  const [receiptConfirmId, setReceiptConfirmId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ id: string; kind: 'ok' | 'error'; msg: string } | null>(null);
+  const openSession = useOpenSession();
+  const [actionNote, setActionNote] = useState<OutcomeDone | null>(null);
   const [receiptNote, setReceiptNote] = useState<ReceiptNoteState | null>(null);
   const [reminderData, setReminderData] = useState<{ session: SessionRow; client: ClientRow } | null>(null);
 
@@ -136,52 +136,6 @@ export function SessionsList({ clients, events, weekOffset, onWeekOffsetChange, 
     });
   }, [rows, filter]);
 
-  // "Session done" — one explicit call that can mark attended, record the
-  // payment, and email the receipt, per the option the practitioner chose.
-  function sessionDone(s: SessionRow) {
-    if (s.payment_status === 'paid' && s.receipt_sent_at) {
-      // Nothing left to decide — close it out directly.
-      void doDone(s.id, { record_payment: false, send_receipt: false });
-      return;
-    }
-    setConfirmId(s.id);
-  }
-  async function doDone(sessionId: string, choice: SessionDoneChoice) {
-    setBusyId(sessionId); setConfirmId(null);
-    try {
-      const res = await adminFetch('/api/admin/mark-attended', {
-        method: 'POST', body: JSON.stringify({ session_id: sessionId, ...choice }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) { setFeedback({ id: sessionId, kind: 'error', msg: json.error ?? 'Failed to mark attended.' }); return; }
-      const parts = ['Marked attended'];
-      if (choice.record_payment && json.paid) parts.push('payment recorded');
-      if (json.receipt_sent) parts.push('receipt emailed');
-      setFeedback({ id: sessionId, kind: 'ok', msg: parts.join(', ') + '.' });
-      onReload();
-    } catch { setFeedback({ id: sessionId, kind: 'error', msg: 'Network error. Not saved.' }); }
-    finally { setBusyId(null); }
-  }
-  async function sendReceipt(sessionId: string, force = false) {
-    setBusyId(sessionId);
-    try {
-      const res = await adminFetch('/api/admin/send-receipt', {
-        method: 'POST', body: JSON.stringify({ session_id: sessionId, force }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (res.status === 409 && json.already_sent_at) {
-        // Receipt was already emailed — make resending a deliberate choice.
-        if (confirm(`A receipt for this session was already emailed on ${shortWhen(json.already_sent_at, h23)}. Send it again?`)) {
-          await sendReceipt(sessionId, true);
-        }
-        return;
-      }
-      if (!res.ok) { setFeedback({ id: sessionId, kind: 'error', msg: json.error ?? 'Receipt not sent.' }); return; }
-      setFeedback({ id: sessionId, kind: 'ok', msg: 'Receipt emailed.' });
-      onReload();
-    } catch { setFeedback({ id: sessionId, kind: 'error', msg: 'Network error. Receipt not sent.' }); }
-    finally { setBusyId(null); }
-  }
   // Receipts older than 30 days that are still waiting (for "Clear all older").
   const olderReceiptIds = useMemo(() => {
     if (filter !== 'needs_receipt') return [];
@@ -189,32 +143,10 @@ export function SessionsList({ clients, events, weekOffset, onWeekOffsetChange, 
     return filtered.filter(({ s }) => olderThan(s.session_date, now)).map(({ s }) => s.id);
   }, [filtered, filter]);
 
-  async function noReceiptNeeded(s: SessionRow, name: string) {
-    setBusyId(s.id);
-    const r = await setReceiptNotNeeded([s.id]);
-    setBusyId(null);
-    if (!r.ok) { setReceiptNote({ ok: false, text: r.error ?? 'That did not work. Nothing was changed.' }); return; }
-    setReceiptNote({ ok: true, undoIds: [s.id], text: `${name}: no receipt needed. Still paid; nothing was emailed.` });
-    onReload();
-  }
   async function undoReceiptClear(ids: string[]) {
     const r = await setReceiptNotNeeded(ids, true);
     setReceiptNote(r.ok ? { ok: true, text: 'Put back. They need a receipt again.' } : { ok: false, text: r.error ?? 'That did not work.' });
     onReload();
-  }
-
-  async function markPaid(sessionId: string, isLowCost: boolean) {
-    setBusyId(sessionId);
-    try {
-      const res = await adminFetch('/api/admin/mark-paid', {
-        method: 'POST', body: JSON.stringify({ session_id: sessionId }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) { setFeedback({ id: sessionId, kind: 'error', msg: json.error ?? 'Failed to record payment.' }); return; }
-      setFeedback({ id: sessionId, kind: 'ok', msg: isLowCost ? 'Cash payment recorded.' : 'Marked paid.' });
-      onReload();
-    } catch { setFeedback({ id: sessionId, kind: 'error', msg: 'Network error. Not saved.' }); }
-    finally { setBusyId(null); }
   }
 
   const weekStart = (() => {
@@ -301,11 +233,14 @@ export function SessionsList({ clients, events, weekOffset, onWeekOffsetChange, 
         )}
       </div>
 
-      {view === 'list' && (receiptNote || (filter === 'needs_receipt' && olderReceiptIds.length > 0)) && (
+      {view === 'list' && (actionNote || receiptNote || (filter === 'needs_receipt' && olderReceiptIds.length > 0)) && (
         <div className="rcpt-bar">
           {filter === 'needs_receipt' && olderReceiptIds.length > 0 && (
             <ClearOlderReceipts ids={olderReceiptIds} label="Clear all older than 30 days"
               onDone={r => { setReceiptNote(r); onReload(); }} />
+          )}
+          {actionNote && (
+            <OutcomeNote note={actionNote} onDismiss={() => setActionNote(null)} />
           )}
           {receiptNote && (
             <ReceiptNote note={receiptNote} onUndo={ids => void undoReceiptClear(ids)} onDismiss={() => setReceiptNote(null)} />
@@ -392,71 +327,15 @@ export function SessionsList({ clients, events, weekOffset, onWeekOffsetChange, 
                   )}
                 </td>
                 <td className="st-actions" style={{ textAlign: 'right' as const }}>
-                  <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                    {onClickSession && (
-                      <button onClick={() => onClickSession(s, c)} disabled={busyId === s.id} className="admin-btn-secondary">
-                        Edit
-                      </button>
-                    )}
-                    {s.status === 'scheduled' && (
-                      <button onClick={() => sessionDone(s)} disabled={busyId === s.id} className="admin-btn-secondary">
-                        Session done
-                      </button>
-                    )}
-                    {s.payment_status !== 'paid' && s.status !== 'cancelled' && (
-                      <button
-                        onClick={() => markPaid(s.id, Boolean(c.is_low_cost))}
-                        disabled={busyId === s.id}
-                        className="admin-btn-secondary"
-                        title={c.is_low_cost ? 'Record cash received for this session' : 'Mark this session as paid'}
-                      >
-                        {c.is_low_cost ? 'Cash received' : 'Mark paid'}
-                      </button>
-                    )}
-                    {s.status === 'scheduled' && (
-                      <button onClick={() => setReminderData({ session: s, client: c })} disabled={busyId === s.id} className="admin-btn-secondary">
-                        Remind
-                      </button>
-                    )}
-                    {s.payment_status === 'paid' && (
-                      <button onClick={() => setReceiptConfirmId(s.id)} disabled={busyId === s.id} className="admin-btn-secondary">
-                        Email receipt
-                      </button>
-                    )}
-                    {filter === 'needs_receipt' && needsReceipt(s) && (
-                      <button onClick={() => void noReceiptNeeded(s, c.full_name)} disabled={busyId === s.id}
-                        className="admin-btn-secondary rcpt-row-btn">
-                        No receipt needed
-                      </button>
-                    )}
-                  </div>
-                  {receiptConfirmId === s.id && (
-                    <div className="rcpt-confirm" role="group" aria-label="Confirm emailing the receipt" style={{ marginTop: 8, textAlign: 'left' }}>
-                      <p>Email a receipt for {displayFee(s.fee)} to <span className="pii">{c.email}</span>?</p>
-                      <div className="rcpt-confirm-btns">
-                        <button type="button" className="dt-btn" disabled={busyId === s.id || !c.email}
-                          onClick={() => { setReceiptConfirmId(null); void sendReceipt(s.id); }}>Send receipt</button>
-                        <button type="button" className="dt-btn" onClick={() => setReceiptConfirmId(null)}>Not now</button>
-                      </div>
-                    </div>
-                  )}
-                  {confirmId === s.id && (
-                    <SessionDoneOptions
-                      session={s}
-                      client={c}
-                      busy={busyId === s.id}
-                      onChoose={choice => void doDone(s.id, choice)}
-                      onCancel={() => setConfirmId(null)}
-                    />
-                  )}
-                  {feedback?.id === s.id && (
-                    <div style={{
-                      marginTop: 8, fontSize: 11,
-                      color: feedback.kind === 'ok' ? 'var(--sd-rail)' : 'var(--sd-danger)',
-                    }}>
-                      {feedback.msg}
-                    </div>
-                  )}
+                  <SessionRowActions
+                    session={s}
+                    client={c}
+                    onNote={setActionNote}
+                    onChanged={onReload}
+                    onOpen={openSession ?? undefined}
+                    onEdit={onClickSession}
+                    onRemind={(session, client) => setReminderData({ session, client })}
+                  />
                 </td>
               </tr>
             ))}
@@ -492,7 +371,11 @@ export function SessionsList({ clients, events, weekOffset, onWeekOffsetChange, 
       <SendReminderModal
         session={reminderData.session}
         client={reminderData.client}
-        onClose={() => setReminderData(null)}
+        onClose={() => {
+          const id = reminderData.session.id;
+          setReminderData(null);
+          window.setTimeout(() => document.querySelector<HTMLElement>(`[data-row-actions="${id}"]`)?.focus(), 0);
+        }}
         onSessionChanged={onReload}
       />
     )}
