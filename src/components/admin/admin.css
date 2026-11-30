@@ -2727,7 +2727,7 @@ details.admin-qa-block summary { cursor: pointer; font-size: 14px; color: var(--
 /* ── Suggested change (Today, phone + desktop; SuggestedChange.tsx) ───── */
 .admin-root .sc-card {
   background: var(--sd-card); border-radius: var(--sd-radius-card); padding: 16px 18px;
-  box-shadow: inset 4px 0 0 var(--sd-art-blue); display: flex; flex-direction: column; gap: 8px;
+  display: flex; flex-direction: column; gap: 8px;
 }
 .admin-root .sc-title { margin: 0; font-size: 17px; font-weight: 700; color: var(--sd-ink); }
 .admin-root .sc-body { margin: 0; font-size: 16px; line-height: 1.5; color: var(--sd-ink); }

@@ -124,9 +124,9 @@ export function PhoneToday({
             <div className="ph-chips ph-free-grid">
               {weekSlots.map(f => (
                 <button key={f.local} type="button" className="ph-chip ph-free"
-                  aria-label={`Book ${shortDay(f.local)}, ${f.local.slice(11, 16)}. ${freeChipHow(f)}`}
+                  aria-label={`Book ${shortDay(f.local)}, ${f.local.slice(11, 16)}. ${freeChipHow(f, true)}`}
                   onClick={() => onBook(f.local)}>
-                  <b>{shortDay(f.local).split(' ')[0].replace(',', '')} {f.local.slice(11, 16)}</b>
+                  <b>{shortDay(f.local).replace(',', '')} · {f.local.slice(11, 16)}</b>
                   <span>{freeChipHow(f)}</span>
                 </button>
               ))}
@@ -134,10 +134,9 @@ export function PhoneToday({
           )}
         </div>
 
-        <SuggestedChange phone suggestion={suggestion} onOpenSession={id => onOpenSession(id)} />
-
         <NeedsDecision phone clients={clients} tokens={tokens} events={events} drift={drift}
           onChanged={onReload} onOpenSession={id => onOpenSession(id, 'paid')} onNavigate={onNavigate} />
+        <SuggestedChange phone suggestion={suggestion} />
         <FollowedQuiet onChanged={onReload} />
       </div>
     </>

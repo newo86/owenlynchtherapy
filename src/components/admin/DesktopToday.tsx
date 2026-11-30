@@ -89,9 +89,9 @@ export function DesktopToday({
               <div className="dt-chips dt-free-grid">
                 {weekSlots.map(f => (
                   <button key={f.local} type="button" className="dt-chip dt-free"
-                    aria-label={`Book ${shortDay(f.local)}, ${f.local.slice(11, 16)}. ${freeChipHow(f)}`}
+                    aria-label={`Book ${shortDay(f.local)}, ${f.local.slice(11, 16)}. ${freeChipHow(f, true)}`}
                     onClick={() => onSchedule(f.local)}>
-                    <b>{shortDay(f.local).split(' ')[0].replace(',', '')} {f.local.slice(11, 16)}</b>
+                    <b>{shortDay(f.local).replace(',', '')} · {f.local.slice(11, 16)}</b>
                     <span>{freeChipHow(f)}</span>
                   </button>
                 ))}
@@ -99,7 +99,7 @@ export function DesktopToday({
             )}
           </div>
 
-          <SuggestedChange suggestion={suggestion} onOpenSession={id => open(id)} />
+          <SuggestedChange suggestion={suggestion} />
         </div>
 
         <div className="dt-stack">

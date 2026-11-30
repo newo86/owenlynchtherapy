@@ -27,4 +27,4 @@ Prototype decisions (30 Nov 2026, Owen):
 - Suggested change: if two every-2-weeks clients sit at different hours on the same day on opposite weeks, suggest moving one into the other's hour, freeing an hour every week. Ask the client first; nothing changes until Owen acts.
 - Desktop "Book session" is pinned just left of the circle (32px gap) at every screen width.
 
-Built into the live dashboard (30 Nov 2026): the free-time labels and light-yellow boxes, the Suggested change card (read-only: it opens the client's next session; a one-tap "Apply" that moves a whole series is a later step), and the pinned band button. Engine: src/components/admin/suggestChange.ts.
+Built into the live dashboard (30 Nov 2026): the free-time labels and light-yellow boxes, the Suggested change card (read-only, "Not now" hides it for 2 weeks; a one-tap "Apply" that moves a client's regular time is the next step, since moving single sessions wouldn't stick), and the pinned band button. Engine: src/components/admin/suggestChange.ts.
