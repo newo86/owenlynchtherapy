@@ -1976,12 +1976,12 @@
 .admin-qa-select:focus-visible, .admin-qa-seg button:focus-visible, .admin-qa-chips button:focus-visible, .admin-qa-tab:focus-visible {
   outline: 2px solid var(--sage); outline-offset: 2px;
 }
-.admin-qa-seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: 12px; background: var(--cream); border: 1px solid var(--line); }
+.admin-qa-seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: 999px; background: var(--sd-card); }
 .admin-qa-seg button {
-  min-height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: transparent;
-  color: var(--ink); font: inherit; font-size: 14px; cursor: pointer;
+  min-height: 44px; padding: 0 18px; border: 1.5px solid transparent; border-radius: 999px; background: transparent;
+  color: var(--sd-ink); font: inherit; font-size: 15px; cursor: pointer;
 }
-.admin-qa-seg button.is-on { background: var(--forest-deep); color: #fff; }
+.admin-qa-seg button.is-on { background: var(--sd-pill); border-color: var(--sd-ink); font-weight: 600; }
 .admin-qa-actions { display: flex; gap: 8px; }
 .admin-qa-actions button { min-height: 44px; }
 .admin-qa-result { margin-top: 18px; padding: 16px; border-radius: 14px; background: rgba(79, 138, 104, 0.10); display: flex; flex-direction: column; gap: 10px; }
@@ -2014,37 +2014,42 @@
 .admin-qa-pending li:first-child { border-top: 0; }
 .admin-qa-pending b { font-weight: 500; color: var(--forest-deep); }
 
-.admin-qa-tabs { display: flex; gap: 6px; padding: 4px; border-radius: 14px; background: rgba(255, 255, 255, 0.7); border: 1px solid var(--line); align-self: flex-start; }
+.admin-qa-tabs { display: flex; gap: 6px; padding: 3px; border-radius: 999px; background: var(--sd-card); align-self: flex-start; }
 .admin-qa-tab {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 18px;
-  border: 0; border-radius: 10px; background: transparent; color: var(--ink); font: inherit; font-size: 15px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px;
+  border: 1.5px solid transparent; border-radius: 999px; background: transparent; color: var(--sd-ink); font: inherit; font-size: 15px; cursor: pointer;
 }
-.admin-qa-tab.is-active { background: var(--forest-deep); color: #fff; }
-.admin-qa-count { font-size: 12px; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: rgba(42, 77, 60, 0.08); }
-.admin-qa-tab.is-active .admin-qa-count { background: rgba(255, 255, 255, 0.18); }
+.admin-qa-tab.is-active { background: var(--sd-pill); border-color: var(--sd-ink); font-weight: 600; }
+.admin-qa-count { font-size: 14px; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--sd-pill); }
+.admin-qa-tab.is-active .admin-qa-count { background: var(--sd-card); }
 
 .admin-qa-detail { display: flex; flex-direction: column; gap: 22px; }
 .admin-qa-detailhead { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .admin-qa-clientpick { width: min(320px, 100%); }
 .admin-qa-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .admin-qa-chips button {
-  min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line);
-  background: #fff; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer;
+  min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid transparent;
+  background: var(--sd-card); color: var(--sd-ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums;
 }
-.admin-qa-chips button.is-on { background: var(--forest-deep); border-color: var(--forest-deep); color: #fff; }
+.admin-qa-chips button.is-on { background: var(--sd-pill); border-color: var(--sd-ink); }
 
-.admin-qa-summary { padding: 18px 20px; border-radius: 14px; background: var(--cream); font-size: 15px; line-height: 1.6; display: flex; flex-direction: column; gap: 8px; }
+.admin-qa-summary { padding: 18px 20px; border-radius: var(--sd-radius-card); background: var(--sd-card); color: var(--sd-ink); font-size: 16px; line-height: 1.55; display: flex; flex-direction: column; gap: 8px; }
 .admin-qa-summary .admin-h3 { margin: 0 0 2px; }
-.admin-qa-summary p { margin: 0; text-wrap: pretty; color: var(--forest-deep); }
+.admin-qa-summary p { margin: 0; text-wrap: pretty; color: var(--sd-ink); }
+.admin-qa-summary .admin-qa-quiet { color: var(--sd-ink-soft); font-size: 14px; }
+.admin-qa-summary ul.admin-qa-chips { gap: 8px; list-style: none; padding: 0; margin: 4px 0 0; flex-direction: row; }
+.admin-qa-summary .admin-qa-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 14px; border-radius: 999px; background: var(--sd-pill); color: var(--sd-ink); font-size: 15px; }
+.admin-qa-new { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--sd-action); color: var(--sd-on-action); }
 .admin-qa-resultshead { margin: 4px 0 -8px; }
-.admin-qa-summary b { font-weight: 500; color: var(--forest-deep); }
+.admin-qa-summary b { font-weight: 600; color: var(--sd-ink); }
 .admin-qa-summary ul { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 
-.admin-qa-legend { display: flex; flex-wrap: wrap; gap: 18px; font-size: 13px; color: var(--ink-muted); }
+.admin-qa-legend { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; color: var(--sd-ink-soft); }
 .admin-qa-legend span { display: inline-flex; align-items: center; gap: 8px; }
 .admin-qa-zone-swatch { width: 22px; height: 10px; border-radius: 5px; background: rgba(79, 138, 104, 0.16); }
-.admin-qa-dot-swatch { width: 12px; height: 12px; border-radius: 50%; background: var(--sd-art-yellow); }
-.admin-qa-dot-swatch.is-ghost { background: transparent; border: 2px solid var(--sd-danger-soft); }
+.admin-qa-dot-swatch { width: 14px; height: 14px; border-radius: 50%; background: var(--sage); }
+.admin-qa-dot-swatch.is-strong { background: var(--sd-art-yellow); box-shadow: 0 0 0 1px var(--sd-ink-soft); }
+.admin-qa-dot-swatch.is-ghost { background: transparent; border: 2px solid var(--sd-ink-soft); }
 .admin-qa-bar-swatch { width: 18px; height: 8px; border-radius: 4px; background: var(--forest-deep); }
 .admin-qa-bar-swatch.is-gold { background: var(--gold); }
 
@@ -2067,12 +2072,16 @@
   position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
   font-size: 12px; font-weight: 500; color: var(--forest-deep); white-space: nowrap;
 }
-.admin-qa-dot.is-ghost { width: 12px; height: 12px; margin-left: -6px; top: 8px; background: #fff; border: 2px solid var(--sd-danger-soft); box-shadow: none; }
+.admin-qa-dot.is-ghost { width: 12px; height: 12px; margin-left: -6px; top: 8px; background: var(--sd-card); border: 2px solid var(--sd-ink-soft); box-shadow: none; }
 .admin-qa-scalefoot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--forest); }
 .admin-qa-scale.is-none .admin-qa-scalefoot > span:first-child { color: var(--ink-muted); }
 
 .admin-qa-block { display: flex; flex-direction: column; gap: 12px; }
-details.admin-qa-block summary { cursor: pointer; font-size: 14px; color: var(--forest); min-height: 32px; display: flex; align-items: center; }
+details.admin-qa-block summary { cursor: pointer; font-size: 16px; font-weight: 600; color: var(--sd-ink); min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; list-style: none; }
+details.admin-qa-block summary::-webkit-details-marker { display: none; }
+details.admin-qa-block summary:focus-visible { outline: 2px solid var(--sd-ink); outline-offset: 2px; border-radius: 8px; }
+.admin-qa-chev { width: 20px; height: 20px; flex: none; color: var(--sd-ink-soft); transition: transform 150ms; }
+details[open] > summary .admin-qa-chev { transform: rotate(180deg); }
 .admin-qa-additional { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
 .admin-qa-additional li { padding: 12px 14px; border-radius: 12px; background: var(--cream); display: flex; flex-direction: column; gap: 4px; }
 .admin-qa-additional li.is-flag { background: rgba(179, 38, 30, 0.10); }

@@ -1,10 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { Copy, Mail, Link2, Check, Users } from 'lucide-react';
 import { adminFetch, formatDate } from './api';
 import type { ClientRow } from './types';
 import { DtDisclosure } from './DtDisclosure';
+import { useQuestionnaireResponses, type ResponseRow, type PendingRow } from './useQuestionnaireResponses';
+import { cnipChange } from '@/lib/questionnaires/beforeSession';
 import { PRACTICE } from '@/practice.config';
 import {
   CNIP_SCALES, CNIP_ADDITIONAL, CNIP_ADDITIONAL_SHORT, scoreCnip, summariseCnip,
@@ -19,48 +21,18 @@ type Kind = 'values' | 'cnip';
 const TEST_ID = 'test';
 const KIND_LABEL: Record<Kind, string> = { values: 'Finding your values', cnip: 'Therapy preferences (C–NIP–2)' };
 
-interface ResponseRow {
-  id: string;
-  client_id: string;
-  kind: Kind;
-  answers: unknown;
-  scores: unknown;
-  submitted_at: string;
-}
-interface PendingRow {
-  id: string;
-  client_id: string;
-  kind: Kind;
-  created_at: string;
-  expires_at: string;
-  emailed_at: string | null;
-}
-
 /** `embedded`: inside the Forms page, where the sending tools come first and the
  *  results follow under a "Questionnaire results" heading. */
 /** One client's questionnaire results, for the desktop Clients page: the
  *  C–NIP–2 summary and how it changed over time, and their values worksheet.
  *  Read-only; it uses the same results pieces as the Forms page. */
 export function ClientQuestionnaireResults({ client }: { client: ClientRow }) {
-  const [responses, setResponses] = useState<ResponseRow[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        const res = await adminFetch('/api/admin/questionnaires');
-        const json = await res.json().catch(() => ({}));
-        if (!alive) return;
-        if (!res.ok) { setFailed(true); return; }
-        setResponses((json.responses ?? []).filter((r: ResponseRow) => r.client_id === client.id));
-      } catch { if (alive) setFailed(true); }
-    })();
-    return () => { alive = false; };
-  }, [client.id]);
+  const { responses: all, status } = useQuestionnaireResponses();
   const nameOf = useCallback(() => client.full_name, [client.full_name]);
 
-  if (failed) return <p className="dt-hint">Couldn&apos;t load questionnaire results.</p>;
-  if (responses === null) return <p className="dt-hint">Loading questionnaire results…</p>;
+  if (status === 'error') return <p className="dt-hint">Couldn&apos;t load questionnaire results.</p>;
+  if (status === 'idle' || status === 'loading') return <p className="dt-hint">Loading questionnaire results…</p>;
+  const responses = all.filter(r => r.client_id === client.id);
   const cnip = responses.filter(r => r.kind === 'cnip');
   const values = responses.filter(r => r.kind === 'values');
   if (cnip.length === 0 && values.length === 0) {
@@ -75,24 +47,12 @@ export function ClientQuestionnaireResults({ client }: { client: ClientRow }) {
 }
 
 export function Analytics({ clients, embedded = false, sendPreset }: { clients: ClientRow[]; embedded?: boolean; sendPreset?: { kind: SendChoice; n: number } }) {
-  const [responses, setResponses] = useState<ResponseRow[]>([]);
-  const [pending, setPending] = useState<PendingRow[]>([]);
-  const [loadState, setLoadState] = useState<'loading' | 'ok' | 'error' | 'missing'>('loading');
+  const { responses, pending, status, refresh } = useQuestionnaireResponses();
+  const loadState = status === 'idle' ? 'loading' : status;
   const [tab, setTab] = useState<Kind>('cnip');
-
-  const load = useCallback(async () => {
-    try {
-      const res = await adminFetch('/api/admin/questionnaires');
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) { setLoadState(json.migration_missing ? 'missing' : 'error'); return; }
-      setResponses(json.responses ?? []);
-      setPending(json.pending ?? []);
-      setLoadState('ok');
-    } catch { setLoadState('error'); }
-  }, []);
-  // Fetch on mount: state is only set after the request resolves.
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { void load(); }, [load]);
+  const load = refresh;
+  // Forms is opened on purpose: pick up anything submitted since the dashboard loaded.
+  useEffect(() => { void refresh(); }, [refresh]);
 
   const nameOf = useCallback(
     (id: string) => id === TEST_ID ? 'Test (you)' : clients.find(c => c.id === id)?.full_name ?? 'Former client',
@@ -496,12 +456,8 @@ function CnipSection({ responses, nameOf, compact }: { responses: ResponseRow[];
   const prevScores = prev ? scoresOf(prev) : null;
   const answers = current.answers as CnipAnswers;
   const firstName = active === TEST_ID ? 'You' : (nameOf(active).trim().split(/\s+/)[0] || 'This client');
-  const summary = summariseCnip(
-    firstName,
-    scores,
-    answers.additional,
-    prev && prevScores ? { scores: prevScores, label: formatDate(prev.submitted_at) } : undefined,
-  );
+  const summary = summariseCnip(firstName, scores, answers.additional);
+  const change = prev && prevScores ? cnipChange(scores, prevScores) : null;
 
   return (
     <section className="admin-card admin-qa-detail" aria-labelledby="qa-cnip-h">
@@ -513,13 +469,30 @@ function CnipSection({ responses, nameOf, compact }: { responses: ResponseRow[];
 
       <div className="admin-qa-summary">
         <h3 className="admin-h3">Summary</h3>
-        {summary.map((t, k) => <p key={k} className={firstName !== 'You' && t.includes(firstName) ? 'pii' : undefined}>{t}</p>)}
+        {summary.map((t, k) => <p key={k}>{blurName(t, firstName)}</p>)}
+        {change && (
+          change.strong.length === 0 && change.noLongerStrong.length === 0
+            ? <p className="admin-qa-quiet">No change in strong preferences since {formatDate(prev!.submitted_at)}.</p>
+            : <>
+                {change.strong.length > 0 && (
+                  <ul className="admin-qa-chips" aria-label="Strong preferences">
+                    {change.strong.map(c => (
+                      <li key={c.key} className="admin-qa-chip">{c.text}{c.isNew && <span className="admin-qa-new">new</span>}</li>
+                    ))}
+                  </ul>
+                )}
+                {change.noLongerStrong.length > 0 && (
+                  <p className="admin-qa-quiet">Since {formatDate(prev!.submitted_at)}, no longer strong: {change.noLongerStrong.map(t => t.toLowerCase()).join(', ')}.</p>
+                )}
+              </>
+        )}
       </div>
 
       <FullResults compact={compact}>
       <h3 className="admin-h3 admin-qa-resultshead">Results</h3>
       <div className="admin-qa-legend" aria-hidden>
         <span><i className="admin-qa-zone-swatch" />No strong preference (UK norms)</span>
+        <span><i className="admin-qa-dot-swatch is-strong" />Strong preference</span>
         <span><i className="admin-qa-dot-swatch" />This completion</span>
         {history.length > 1 && <span><i className="admin-qa-dot-swatch is-ghost" />Other completions</span>}
       </div>
@@ -573,7 +546,7 @@ function CnipSection({ responses, nameOf, compact }: { responses: ResponseRow[];
       </div>
 
       <details className="admin-qa-block">
-        <summary>Item answers</summary>
+        <summary>Every answer and the sliders<Chevron /></summary>
         <table className="admin-qa-items">
           <tbody>
             {CNIP_SCALES.flatMap(s => s.items.map((it, j) => {
@@ -594,6 +567,22 @@ function CnipSection({ responses, nameOf, compact }: { responses: ResponseRow[];
       </FullResults>
     </section>
   );
+}
+
+function Chevron() {
+  return (
+    <svg className="admin-qa-chev" viewBox="0 0 20 20" fill="none" aria-hidden>
+      <path d="M5 8l5 5 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Blur only the client's name in a sentence, not the whole sentence. */
+function blurName(text: string, name: string) {
+  if (name === 'You' || !name || !text.includes(name)) return text;
+  return text.split(name).map((part, i, arr) => (
+    <Fragment key={i}>{part}{i < arr.length - 1 && <span className="pii">{name}</span>}</Fragment>
+  ));
 }
 
 function fmtScore(n: number) { return n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0'; }
@@ -683,7 +672,7 @@ function ValuesSection({ responses, nameOf, compact }: { responses: ResponseRow[
         )}
 
         <details className="admin-qa-block">
-          <summary>All ratings</summary>
+          <summary>All ratings<Chevron /></summary>
           <div className="admin-qa-ratings">
             {(['very', 'quite', 'not'] as const).map(r => (
               <div key={r}>
