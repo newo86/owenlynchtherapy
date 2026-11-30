@@ -1,12 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
+type Ctx = { patch: Record<string, unknown>; eqs: unknown[][]; neqs: unknown[][]; nots: unknown[][] };
 const state = vi.hoisted(() => ({
-  row: { id: 's1', client_id: 'c1', session_date: '2026-12-04T16:00:00Z', gcal_event_id: 'g1', payment_status: 'unpaid' } as Record<string, unknown>,
-  patches: [] as Array<{ patch: Record<string, unknown>; eqs: unknown[][] }>,
-  missingColumn: false,
-  missingFlags: false,
-  dbFails: false,
+  row: null as Record<string, unknown> | null,
+  readError: false,
+  reads: [] as Array<Record<string, unknown> | null>,
+  writes: [] as Array<{ patch: Record<string, unknown>; eqs: unknown[][]; neqs: unknown[][]; nots: unknown[][] }>,
+  respond: null as null | ((c: { patch: Record<string, unknown>; eqs: unknown[][] }) => { data: unknown; error: { message: string } | null } | null),
   order: [] as string[],
 }));
 const remove = vi.hoisted(() => vi.fn());
@@ -16,26 +17,21 @@ vi.mock('@/lib/supabase', () => ({
   dbError: String,
   supabaseAdmin: {
     from: () => {
-      let patch: Record<string, unknown> | null = null;
-      const eqs: unknown[][] = [];
-      const b: Record<string, unknown> = {
-        select: () => (patch ? Promise.resolve(resultFor()) : b),
-        single: async () => ({ data: state.row, error: null }),
-        update: (p: Record<string, unknown>) => { patch = p; state.patches.push({ patch: p, eqs }); state.order.push('db'); return b; },
-        eq: (...a: unknown[]) => { eqs.push(a); return b; },
-        neq: () => b,
-        then: (res: (v: unknown) => unknown) => res(resultFor()),
+      const c: Ctx = { patch: {}, eqs: [], neqs: [], nots: [] };
+      let isWrite = false;
+      const result = () => {
+        const custom = state.respond?.({ patch: c.patch, eqs: c.eqs });
+        return custom ?? { data: [{ id: 's1' }], error: null };
       };
-      function resultFor() {
-        if (state.dbFails && patch && 'status' in patch) return { data: null, error: { message: 'boom' } };
-        if (state.missingColumn && patch && 'deleted_at' in patch && 'status' in patch) {
-          return { data: null, error: { message: 'column "deleted_at" of relation "sessions" does not exist' } };
-        }
-        if (state.missingFlags && patch && 'cancellation_notice' in patch) {
-          return { data: null, error: { message: 'column "cancellation_notice" does not exist' } };
-        }
-        return { data: [{ id: 's1' }], error: null };
-      }
+      const b: Record<string, unknown> = {
+        select: () => (isWrite ? Promise.resolve(result()) : b),
+        maybeSingle: async () => (state.readError ? { data: null, error: { message: 'boom' } } : { data: state.reads.length ? state.reads.shift() : state.row, error: null }),
+        update: (p: Record<string, unknown>) => { isWrite = true; c.patch = p; state.writes.push(c); state.order.push('db'); return b; },
+        eq: (...a: unknown[]) => { c.eqs.push(a); return b; },
+        neq: (...a: unknown[]) => { c.neqs.push(a); return b; },
+        not: (...a: unknown[]) => { c.nots.push(a); return b; },
+        then: (res: (v: unknown) => unknown) => res(result()),
+      };
       return b;
     },
   },
@@ -44,30 +40,56 @@ vi.mock('@/lib/supabase', () => ({
 import { POST } from './route';
 const call = (body: unknown) => POST(new NextRequest('http://localhost/api/admin/sessions/delete', { method: 'POST', body: JSON.stringify(body) }));
 const del = () => call({ session_id: 's1', mistake: true });
+const live = () => ({ id: 's1', client_id: 'c1', session_date: '2026-12-04T16:00:00Z', gcal_event_id: 'g1', payment_status: 'unpaid', status: 'scheduled' });
+const byId = (w: Ctx) => w.eqs.some(e => e[0] === 'id' && e[1] === 's1');
+const sweep = (w: Ctx) => w.eqs.some(e => e[0] === 'client_id');
 
 beforeEach(() => {
-  state.patches = []; state.missingColumn = false; state.missingFlags = false; state.dbFails = false; state.order = [];
-  state.row = { id: 's1', client_id: 'c1', session_date: '2026-12-04T16:00:00Z', gcal_event_id: 'g1', payment_status: 'unpaid' };
-  remove.mockReset(); remove.mockImplementation(async () => { state.order.push('google'); return { ok: true }; });
+  state.row = live(); state.readError = false; state.reads = []; state.writes = []; state.respond = null; state.order = [];
+  remove.mockReset(); remove.mockImplementation(async () => { state.order.push('google'); return { ok: true, eventId: 'ev1' }; });
 });
 
 describe('delete session (booked by mistake)', () => {
-  it('tombstones as cancelled, marks deleted_at, removes only this occurrence from Google', async () => {
+  it('tombstones the target by id, marks deleted_at, wipes the flags, removes only this occurrence from Google', async () => {
     const res = await del();
     expect(res.status).toBe(200);
     expect(remove).toHaveBeenCalledWith({ gcal_event_id: 'g1', session_date: '2026-12-04T16:00:00Z' });
-    expect(state.patches[0].patch).toMatchObject({ status: 'cancelled' });
-    expect(state.patches[0].patch.deleted_at).toBeTruthy();
-    const own = state.patches.find(p => 'deleted_at' in p.patch && 'cancellation_notice' in p.patch && p.eqs.some(e => e[0] === 'id' && e[1] === 's1'));
-    expect(own?.patch).toMatchObject({ cancellation_notice: null, cancelled_by: null, fee_waived_at: null, free_pass_used: false });
+    const target = state.writes.find(w => byId(w) && w.patch.status === 'cancelled')!;
+    expect(target.patch.deleted_at).toBeTruthy();
+    const wipe = state.writes.find(w => byId(w) && 'cancellation_notice' in w.patch)!;
+    expect(wipe.patch).toMatchObject({ cancelled_by: null, fee_waived_at: null, free_pass_used: false });
   });
-  it('the database is written first, Google second', async () => {
+  it('the database is written first, Google last', async () => {
     await del();
     expect(state.order[state.order.length - 1]).toBe('google');
-    expect(state.order.indexOf('google')).toBeGreaterThan(state.order.lastIndexOf('db') - 1);
   });
-  it('a database failure answers 500, changes nothing and never touches Google', async () => {
-    state.dbFails = true;
+  it('every write carries the database paid guard', async () => {
+    await del();
+    expect(state.writes.length).toBeGreaterThan(0);
+    for (const w of state.writes) expect(w.nots).toContainEqual(['payment_status', 'in', '(paid,refunded)']);
+  });
+  it('a live session: only scheduled, unpaid twins at the same slot are swept, never the target', async () => {
+    await del();
+    const tw = state.writes.find(sweep)!;
+    expect(tw.eqs).toContainEqual(['status', 'scheduled']);
+    expect(tw.neqs).toContainEqual(['id', 's1']);
+    expect(tw.nots).toContainEqual(['payment_status', 'in', '(paid,refunded)']);
+  });
+  it('an already-cancelled target: no twin sweep at all', async () => {
+    state.row = { ...live(), status: 'cancelled' };
+    expect((await del()).status).toBe(200);
+    expect(state.writes.some(sweep)).toBe(false);
+  });
+  it('a failed read answers 500 and writes nothing; a missing row answers 404', async () => {
+    state.readError = true;
+    expect((await del()).status).toBe(500);
+    state.readError = false; state.row = null;
+    expect((await del()).status).toBe(404);
+    expect(state.writes).toHaveLength(0);
+    expect(remove).not.toHaveBeenCalled();
+  });
+  it('a database failure answers 500 and never touches Google', async () => {
+    state.respond = ({ patch }) => (patch.status === 'cancelled' ? { data: null, error: { message: 'boom' } } : null);
     const res = await del();
     expect(res.status).toBe(500);
     expect((await res.json()).error).toMatch(/Nothing was changed/);
@@ -79,31 +101,47 @@ describe('delete session (booked by mistake)', () => {
     expect(res.status).toBe(200);
     expect((await res.json()).calendar).toBe('failed');
   });
-  it('refuses a paid or refunded session with 409 and writes nothing', async () => {
+  it('already paid or refunded when read: 409, no writes', async () => {
     for (const payment_status of ['paid', 'refunded']) {
-      state.row = { ...state.row, payment_status }; state.patches = [];
+      state.row = { ...live(), payment_status }; state.writes = [];
       const res = await del();
       expect(res.status).toBe(409);
       expect((await res.json()).error).toBe('This session is paid. Use Cancelled or missed, or refund it first.');
-      expect(state.patches).toHaveLength(0);
-      expect(remove).not.toHaveBeenCalled();
+      expect(state.writes).toHaveLength(0);
     }
+    expect(remove).not.toHaveBeenCalled();
+  });
+  it('paid in the meantime: the guarded update matches nothing, re-read says paid, 409 and Google untouched', async () => {
+    state.respond = ({ patch }) => (patch.status === 'cancelled' ? { data: [], error: null } : null);
+    state.reads = [live(), { ...live(), payment_status: 'paid' }];
+    const res = await del();
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/is paid/);
+    expect(state.writes.some(sweep)).toBe(false);
+    expect(remove).not.toHaveBeenCalled();
+  });
+  it('changed in the meantime (not paid): 409 "changed", nothing else done', async () => {
+    state.respond = ({ patch }) => (patch.status === 'cancelled' ? { data: [], error: null } : null);
+    state.reads = [live(), live()];
+    const res = await del();
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/changed/);
+    expect(remove).not.toHaveBeenCalled();
   });
   it('the older cancel (no mistake flag) does not set deleted_at', async () => {
-    const res = await call({ session_id: 's1' });
-    expect(res.status).toBe(200);
-    expect(state.patches.every(p => !('deleted_at' in p.patch))).toBe(true);
+    expect((await call({ session_id: 's1' })).status).toBe(200);
+    expect(state.writes.every(w => !('deleted_at' in w.patch))).toBe(true);
   });
-  it('before the migration: retries with the old behaviour (cancelled only)', async () => {
-    state.missingColumn = true;
+  it('before the migration: retries with the old behaviour (cancelled only), and wipes the other flags one by one', async () => {
+    state.respond = ({ patch }) => {
+      if ('deleted_at' in patch && 'status' in patch) return { data: null, error: { message: 'column "deleted_at" does not exist' } };
+      if ('cancellation_notice' in patch) return { data: null, error: { message: 'column "cancellation_notice" does not exist' } };
+      return null;
+    };
     expect((await del()).status).toBe(200);
-    expect(state.patches.some(p => Object.keys(p.patch).join() === 'status')).toBe(true);
-  });
-  it('a missing optional column does not stop the others being wiped', async () => {
-    state.missingFlags = true;
-    expect((await del()).status).toBe(200);
-    const single = state.patches.filter(p => Object.keys(p.patch).length === 1);
-    expect(single.map(p => Object.keys(p.patch)[0])).toEqual(expect.arrayContaining(['deleted_at', 'cancellation_notice', 'cancelled_by', 'fee_waived_at', 'free_pass_used']));
+    expect(state.writes.some(w => Object.keys(w.patch).join() === 'status' && byId(w))).toBe(true);
+    const single = state.writes.filter(w => Object.keys(w.patch).length === 1 && !('status' in w.patch)).map(w => Object.keys(w.patch)[0]);
+    expect(single).toEqual(expect.arrayContaining(['deleted_at', 'cancellation_notice', 'cancelled_by', 'fee_waived_at', 'free_pass_used']));
   });
 });
 
@@ -117,9 +155,15 @@ describe('Google-only delete', () => {
     expect(res.status).toBe(200);
     expect(remove).toHaveBeenCalledWith({ gcal_event_id: 'series123', session_date: '2026-12-04T16:00:00.000Z' });
   });
+  it('no occurrence matched: 404, not success', async () => {
+    remove.mockResolvedValue({ ok: true });
+    const res = await call({ gcal_event_id: 'series123', gcal_start: '2026-12-04T16:00:00Z' });
+    expect(res.status).toBe(404);
+    expect((await res.json()).error).toBe('Couldn’t find that event in Google Calendar.');
+  });
   it('reports a Google failure and changes nothing else', async () => {
     remove.mockResolvedValue({ ok: false, reason: 'error' });
     expect((await call({ gcal_event_id: 'x', gcal_start: '2026-12-04T16:00:00Z' })).status).toBe(502);
-    expect(state.patches).toHaveLength(0);
+    expect(state.writes).toHaveLength(0);
   });
 });
