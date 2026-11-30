@@ -108,11 +108,11 @@ export default function WaitlistForm({ hasInPerson = true }: { hasInPerson?: boo
           <div className="flex flex-wrap gap-x-6 gap-y-2 mt-1">
             {([
               ['online', 'Online'],
-              ['in_person', `In person (Capel Street, Dublin 1${otherVenuesBracket() ? `; ${otherVenuesBracket()}` : ''})`],
+              ['in_person', `In person (Dublin 1${otherVenuesBracket() ? ', or Dublin 2 on Fridays' : ''})`],
               ['either', 'Either is fine'],
             ] as const).map(([value, label]) => (
-              <label key={value} className="inline-flex items-center gap-2 cursor-pointer text-base text-gray-700">
-                <input type="radio" name="format_preference" value={value} required className="h-4 w-4 accent-[#C85A1A]" />
+              <label key={value} className="inline-flex items-start gap-2 cursor-pointer text-base text-gray-700">
+                <input type="radio" name="format_preference" value={value} required className="mt-1 h-4 w-4 accent-[#C85A1A]" />
                 {label}
               </label>
             ))}

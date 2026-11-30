@@ -4,7 +4,7 @@
 // page and phone client page). "Not recorded" ones (cancelled the old way) get
 // "Add details". Nothing here emails anyone.
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { KIND_LABEL, cancelKind, feeState, freePassUsedIn, freePassYear } from '@/lib/cancellations';
 import { dedupeSessions } from './api';
 import { recordOutcome } from './outcomeActions';
@@ -37,6 +37,16 @@ export function ClientCancellations({ client, onChanged, phone = false }: { clie
   const pass = useMemo(() => freePassLine(client, new Date()), [client]);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const linkRefs = useRef(new Map<string, HTMLButtonElement | null>());
+  const confirmBtn = useRef<HTMLButtonElement | null>(null);
+  const noteRef = useRef<HTMLDivElement | null>(null);
+  const [backTo, setBackTo] = useState<string | null>(null);
+  const [focusNote, setFocusNote] = useState(false);
+  useEffect(() => { if (confirmId) confirmBtn.current?.focus(); }, [confirmId]);
+  useEffect(() => {
+    if (backTo) { linkRefs.current.get(backTo)?.focus(); setBackTo(null); }
+  }, [backTo, confirmId]);
+  useEffect(() => { if (focusNote && note) { noteRef.current?.focus(); setFocusNote(false); } }, [focusNote, note]);
   if (list.length === 0 && !note) return null;
   const passLine = client.status === 'completed' ? null : <p className={phone ? 'ph-passline' : 'dt-passline'} data-free-pass>{pass}</p>;
   const first = client.full_name.split(' ')[0];
@@ -47,19 +57,21 @@ export function ClientCancellations({ client, onChanged, phone = false }: { clie
     setNote(r.ok
       ? { text: `${first}: late cancellation, free pass used, no charge.` }
       : { text: r.error ?? 'That did not work. Nothing was changed.', error: true });
+    setFocusNote(true);
     onChanged();
   }
   const late = list.filter(s => cancelKind(s) === 'late').length;
   const missed = list.filter(s => cancelKind(s) === 'no_show').length;
+  const counts = [late > 0 ? `${late} late` : '', missed > 0 ? `${missed} no-show${missed === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
   const card = phone ? 'ph-card' : 'dt-card';
 
   return (
     <div className={phone ? undefined : 'dt-group'} data-client-cancellations>
       <h3 className={phone ? 'ph-section-title' : 'dt-h'}>
-        Cancellations <small>last 6 months and coming up{late + missed > 0 ? ` · ${late} late, ${missed} no-show${missed === 1 ? '' : 's'}` : ''}</small>
+        Cancellations <small>last 6 months and coming up{counts ? ` · ${counts}` : ''}</small>
       </h3>
       {passLine}
-      {note && <OutcomeNote note={note} onDismiss={() => { setNote(null); onChanged(); }} />}
+      {note && <div ref={noteRef} tabIndex={-1} style={{ outline: 'none' }}><OutcomeNote note={note} onDismiss={() => { setNote(null); onChanged(); }} /></div>}
       <div className={card}>
         {list.map(s => {
           const kind = cancelKind(s)!;
@@ -75,7 +87,7 @@ export function ClientCancellations({ client, onChanged, phone = false }: { clie
               )}
               {kind === 'late' && feeState(s) === 'due' && s.payment_status !== 'paid' && confirmId !== s.id
                 && !freePassUsedIn(client.sessions, freePassYear(s.session_date), s.id) && (
-                <button type="button" className={phone ? 'ph-linkbtn' : 'dt-link'}
+                <button type="button" className={phone ? 'ph-linkbtn' : 'dt-link'} ref={el => { linkRefs.current.set(s.id, el); }}
                   aria-label={`Use free pass: ${shortDay(dublinYmd(s.session_date))}`}
                   onClick={() => setConfirmId(s.id)}>Use free pass</button>
               )}
@@ -85,8 +97,8 @@ export function ClientCancellations({ client, onChanged, phone = false }: { clie
                     Use <span className="pii">{first}</span>’s free pass for {freePassYear(s.session_date)} on {shortDay(dublinYmd(s.session_date))}? No fee will be due.
                   </p>
                   <div className="oc-btns">
-                    <button type="button" className={phone ? 'ph-smallbtn' : 'dt-btn'} disabled={busyId === s.id} onClick={() => void usePass(s)}>{busyId === s.id ? 'Saving…' : 'Use free pass'}</button>
-                    <button type="button" className={phone ? 'ph-smallbtn' : 'dt-btn'} disabled={busyId === s.id} onClick={() => setConfirmId(null)}>Not now</button>
+                    <button type="button" ref={confirmBtn} className={phone ? 'ph-smallbtn is-yellow' : 'dt-btn is-main'} disabled={busyId === s.id} onClick={() => void usePass(s)}>{busyId === s.id ? 'Saving…' : 'Use free pass'}</button>
+                    <button type="button" className={phone ? 'ph-smallbtn' : 'dt-btn'} disabled={busyId === s.id} onClick={() => { setBackTo(s.id); setConfirmId(null); }}>Not now</button>
                   </div>
                 </div>
               )}

@@ -15,7 +15,7 @@ export function otherVenuesPhrase(): string {
   return otherVenues().map(v => `on ${v.day} at ${v.address}`).join(' and ');
 }
 
-/** "Fridays at 124 Baggot Street Lower, Dublin 2", for use inside brackets, or "". */
+/** "on Fridays, 124 Baggot Street Lower, Dublin 2", for use inside brackets, or "". */
 export function otherVenuesBracket(): string {
-  return otherVenues().map(v => `${v.day} at ${v.address}`).join('; ');
+  return otherVenues().map(v => `on ${v.day}, ${v.address}`).join('; ');
 }
