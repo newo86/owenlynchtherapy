@@ -131,6 +131,12 @@ welcome if it never shouts.
 
 ## Decisions
 - Owen's therapy site brand is fixed by CLAUDE.md and docs/STYLE-GUIDE.md.
+- Dashboard (Nov 2026): wherever a session or record opens, offer Edit and
+  Delete; there should always be a way to delete. Delete asks first and
+  says what it does. An edit screen holds only what it edits: no fields that
+  live elsewhere (client details belong on the client page) and no buttons
+  that repeat the panel's actions. Rare corrections sit in a closed "Fix a
+  mistake" section.
 
 ## Open questions
 - His therapy site uses Poppins and Montserrat, and small-caps eyebrow
