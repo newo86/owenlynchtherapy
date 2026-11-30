@@ -16,7 +16,7 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
   cached = await renderToBuffer(
     <BrandedDoc title={`Privacy Policy — ${PRACTICE.businessName}`} logoSrc={logo}>
       <Text style={pdfStyles.title}>Privacy Policy</Text>
-      <Text style={pdfStyles.subtitle}>Last updated: May 2026</Text>
+      <Text style={pdfStyles.subtitle}>Last updated: December 2026</Text>
 
       <Text style={pdfStyles.intro}>
         This privacy policy explains how {PRACTICE.businessName}
@@ -50,12 +50,22 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
         Intake form information: date of birth, pronouns, reason for seeking
         therapy, mental health history, medication, GP details, emergency contact
       </Bullet>
-      <Bullet>Session records: dates, format (in person or online), notes</Bullet>
+      <Bullet>Session records: dates, format (in person or online), attendance and cancellations</Bullet>
       <Bullet>
-        Payment information: session fees and payment records (payment card
-        details are processed by Stripe and never stored by me)
+        Payment information: session fees, whether a session has been paid and
+        how (Revolut transfer, cash or card). Revolut transfers go directly to my
+        account, and card payments are processed by Stripe. I never see or store
+        your card details
       </Bullet>
-      <Bullet>Website usage data: via Google Analytics (anonymised)</Bullet>
+      <Bullet>
+        Your agreement: a record of when you agreed to my therapeutic agreement
+        and this privacy policy
+      </Bullet>
+      <Bullet>
+        Website usage data: anonymised statistics via Google Analytics and Vercel
+        Analytics. Private pages, such as your intake form and agreement page, are
+        never tracked
+      </Bullet>
 
       {/* 3 */}
       <H1>3. Legal Basis for Processing</H1>
@@ -87,8 +97,8 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
         of Ireland (Supabase, EU West region)
       </Bullet>
       <Bullet>
-        Appointment scheduling uses Google Calendar (Google Workspace), subject
-        to Google&rsquo;s privacy policy
+        My calendar and practice email run on Google Workspace, covered by
+        Google&rsquo;s data processing terms (the Cloud Data Processing Addendum)
       </Bullet>
       <Bullet>
         Online sessions are conducted via {PRACTICE.telehealthPlatform}, an
@@ -98,12 +108,12 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
         Payment processing is handled by Stripe, which is PCI DSS compliant.
         I do not store your card details
       </Bullet>
-      <Bullet>Email communications are sent via Resend, using your verified domain</Bullet>
+      <Bullet>Emails such as reminders and receipts are sent via Resend</Bullet>
       <Bullet>
-        Paper and digital clinical notes are password protected and stored
-        securely. Notes focus on general themes rather than detailed personal
-        information — for example, a note might read: &lsquo;client spoke about
-        family.&rsquo; In situations involving a potential risk to life, notes
+        Clinical notes are kept on paper only. They are never stored digitally
+        and are kept securely. Notes focus on general themes rather than detailed
+        personal information: for example, a note might read: &lsquo;client spoke
+        about family.&rsquo; In situations involving a potential risk to life, notes
         may be more detailed in order to document the concern and any action taken.
       </Bullet>
 
@@ -114,6 +124,7 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
         therapy, as required by my professional indemnity insurance. After this
         period, records are securely destroyed.
       </P>
+      <P>Records of your agreement are kept with your clinical record for the same period.</P>
       <P>
         If you make an enquiry but do not proceed with therapy, your contact
         details will be deleted within 12 months.
@@ -147,9 +158,10 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
       {/* 8 */}
       <H1>8. Cookies &amp; Website Analytics</H1>
       <P>
-        My website uses Google Analytics to understand how visitors use the
-        site. This data is anonymised and does not identify you personally.
-        You can opt out of Google Analytics tracking via your browser settings
+        My website uses Google Analytics and Vercel Analytics to understand how
+        visitors use the site. This data is anonymised and does not identify you
+        personally. Private pages, such as intake forms, agreement pages and
+        unsubscribe links, are never tracked. You can opt out of Google Analytics tracking via your browser settings
         or by using the Google Analytics Opt-out Browser Add-on.
       </P>
 

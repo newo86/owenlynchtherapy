@@ -1,3 +1,4 @@
+import { otherVenues } from '@/lib/venues';
 import Image from 'next/image';
 import Link from 'next/link';
 import { getPractice } from '@/lib/practiceSettings';
@@ -126,6 +127,9 @@ export default async function Footer() {
             <address className="text-sm text-cream/60 not-italic leading-relaxed">
               {addressLine}
               <br />
+              {p.hasInPerson && otherVenues().map(v => (
+                <span key={v.day}>{v.day}: {v.address}<br /></span>
+              ))}
               <a
                 href={`tel:${p.telephone}`}
                 className="h-hover:text-white h-can:transition-colors"

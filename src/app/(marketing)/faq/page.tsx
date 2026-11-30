@@ -1,3 +1,4 @@
+import { otherVenuesPhrase } from '@/lib/venues';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import PageHeroCircles from '@/components/sections/PageHeroCircles';
@@ -141,7 +142,7 @@ const faqCategories: FaqCategory[] = [
       },
       {
         q: 'Can I switch between online and in-person sessions?',
-        a: 'Yes, many clients mix both depending on what suits them week to week. In-person sessions take place at Insight Matters, 106 Capel Street, Dublin 1.',
+        a: 'Yes, many clients mix both depending on what suits them week to week. In-person sessions take place at Insight Matters, 106 Capel Street, Dublin 1' + (otherVenuesPhrase() ? `, ${otherVenuesPhrase()}` : '') + '.',
       },
       {
         q: "I'm based outside Ireland. Can I work with you?",

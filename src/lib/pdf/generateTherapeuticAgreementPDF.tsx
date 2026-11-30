@@ -159,8 +159,8 @@ export async function generateTherapeuticAgreementPDF(): Promise<Buffer> {
       {/* 6 */}
       <H1>6. Notes &amp; Records</H1>
       <P>
-        I keep brief clinical notes following sessions. All notes, whether paper
-        or digital, are password protected and stored securely.
+        I keep brief clinical notes following sessions. My notes are kept on paper
+        only. They are never stored digitally and are kept securely.
       </P>
       <P>
         My notes focus on general themes rather than detailed personal information.
