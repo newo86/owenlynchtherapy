@@ -24,14 +24,14 @@ describe('mark-paid: paid_via validation', () => {
 
 // The mark branch refuses a session whose fee cannot be paid, and the update only flips an unchanged row.
 describe('mark-paid: sessions that owe no fee', () => {
-  const rows = { read: [] as Array<Record<string, unknown>>, flipEqs: [] as unknown[][], flipIs: [] as unknown[][], flips: 0, flipResult: [{ id: 's1' }] as unknown[] };
+  const rows = { ors: [] as string[], read: [] as Array<Record<string, unknown>>, flipEqs: [] as unknown[][], flipIs: [] as unknown[][], flips: 0, flipResult: [{ id: 's1' }] as unknown[] };
   const row = (o: Record<string, unknown> = {}) => ({
     id: 's1', client_id: 'c1', status: 'scheduled', payment_status: 'unpaid', session_format: 'in_person', fee: 8000,
     session_date: '2026-12-08T16:00:00Z', fee_waived_at: null, deleted_at: null, cancellation_notice: null, cancelled_by: null, free_pass_used: false,
     clients: { id: 'c1', is_low_cost: false }, ...o,
   });
   function setup(first: Record<string, unknown>, again?: Record<string, unknown>) {
-    rows.read = [first, again ?? first]; rows.flipEqs = []; rows.flipIs = []; rows.flips = 0; rows.flipResult = [{ id: 's1' }];
+    rows.read = [first, again ?? first]; rows.flipEqs = []; rows.flipIs = []; rows.ors = []; rows.flips = 0; rows.flipResult = [{ id: 's1' }];
     from.mockReset();
     from.mockImplementation(() => {
       const b: Record<string, unknown> = {};
@@ -40,6 +40,7 @@ describe('mark-paid: sessions that owe no fee', () => {
       b.update = () => { isUpdate = true; rows.flips++; return b; };
       b.eq = (...a: unknown[]) => { if (isUpdate) rows.flipEqs.push(a); return b; };
       b.is = (...a: unknown[]) => { rows.flipIs.push(a); return b; };
+      b.or = (f: string) => { rows.ors.push(f); return b; };
       b.insert = async () => ({ error: null });
       b.single = async () => ({ data: rows.read.shift() ?? null, error: null });
       return b;
@@ -74,6 +75,22 @@ describe('mark-paid: sessions that owe no fee', () => {
     expect(rows.flipEqs).toContainEqual(['status', 'scheduled']);
     expect(rows.flipIs).toContainEqual(['fee_waived_at', null]);
     expect(rows.flipIs).toContainEqual(['deleted_at', null]);
+  });
+
+  it('for a cancelled session the update also requires a late notice, not cancelled by Owen, no free pass', async () => {
+    setup(row({ status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'client' }));
+    await mark();
+    expect(rows.flipEqs).toContainEqual(['cancellation_notice', 'late']);
+    expect(rows.ors).toContain('cancelled_by.is.null,cancelled_by.neq.therapist');
+    expect(rows.ors).toContain('free_pass_used.is.null,free_pass_used.eq.false');
+  });
+
+  it('nothing flipped for no recognisable reason: 409, never 200 without a write', async () => {
+    setup(row(), row());
+    rows.flipResult = [];
+    const res = await mark();
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/changed/);
   });
 
   it('a cancellation landing at the same moment: nothing flips and the answer is 409', async () => {

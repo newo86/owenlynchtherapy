@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { feeCanBePaid } from '@/lib/cancellations';
+import { onlyIfStillPayable } from '@/lib/feePaidGuard';
 import { withOptionalColumns } from '@/lib/optionalColumns';
 import { requireAdmin } from '@/lib/adminAuth';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
@@ -107,9 +109,26 @@ export async function POST(req: NextRequest) {
     sessionPatch.notes = body.notes.trim() || null;
   }
 
+  // Paying a session that owes no fee (free cancellation, waived, deleted) is refused, and the
+  // write only lands while the row is still unpaid and in the status we read.
+  const effectiveStatus = (sessionPatch.status as string | undefined) ?? (existing.status as string);
+  if (paymentTransition === 'to_paid') {
+    const effective = { ...existing, status: effectiveStatus, deleted_at: effectiveStatus === 'cancelled' ? existing.deleted_at : null };
+    if (!feeCanBePaid(effective)) {
+      return NextResponse.json({ error: "This session was cancelled without a fee, so it can't be marked paid." }, { status: 409 });
+    }
+  }
+
   if (Object.keys(sessionPatch).length > 0) {
-    const { error: sessionErr } = await withOptionalColumns(sessionPatch, ['deleted_at'], p =>
-      supabaseAdmin.from('sessions').update(p).eq('id', session_id));
+    const { error: sessionErr, data: written } = await withOptionalColumns(sessionPatch, ['deleted_at'], p => {
+      const q = supabaseAdmin.from('sessions').update(p).eq('id', session_id);
+      return (paymentTransition === 'to_paid'
+        ? onlyIfStillPayable(q, existing, existing.status as string)
+        : q).select('id');
+    });
+    if (!sessionErr && paymentTransition === 'to_paid' && (!written || written.length === 0)) {
+      return NextResponse.json({ error: 'That session changed while you were looking. Nothing was changed.' }, { status: 409 });
+    }
     if (sessionErr) {
       console.error('[sessions/update] session update error:', dbError(sessionErr));
       return NextResponse.json({ error: sessionErr.message }, { status: 500 });

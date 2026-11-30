@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/adminAuth';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { sessionKind } from '@/lib/emailTemplates';
+import { onlyIfStillPayable } from '@/lib/feePaidGuard';
 import { feeCanBePaid } from '@/lib/cancellations';
 import { insertPaymentRow, parsePaidVia } from '@/lib/paidVia';
 
@@ -102,14 +103,9 @@ export async function POST(req: NextRequest) {
   // whose update actually flipped unpaid -> paid writes the ledger row.
   // It also only flips while the row still looks the way it did when we checked it, so a
   // cancellation or waiver landing at the same moment can't slip through.
-  let flip = supabaseAdmin
-    .from('sessions')
-    .update({ payment_status: 'paid', paid_at: paidAt })
-    .eq('id', session_id)
-    .eq('payment_status', 'unpaid')
-    .eq('status', session.status as string);
-  if ('fee_waived_at' in session) flip = flip.is('fee_waived_at', null);
-  if ('deleted_at' in session) flip = flip.is('deleted_at', null);
+  const flip = onlyIfStillPayable(
+    supabaseAdmin.from('sessions').update({ payment_status: 'paid', paid_at: paidAt }).eq('id', session_id),
+    session, session.status as string);
   const { data: flipped, error: updateErr } = await flip.select('id');
 
   if (updateErr) {
@@ -132,6 +128,8 @@ export async function POST(req: NextRequest) {
     if (now?.payment_status === 'paid') {
       return NextResponse.json({ error: 'Session is already marked paid' }, { status: 409 });
     }
+    // Nothing was written, so never answer success.
+    return NextResponse.json({ error: 'That session changed while you were looking. Nothing was changed.' }, { status: 409 });
   }
 
   if (flipped && flipped.length > 0) {
