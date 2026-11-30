@@ -11,11 +11,13 @@ interface Filterable<F> {
 }
 
 /** Narrow an update to a row that is still unpaid, still in `status`, and still owes a payable fee. */
-export function onlyIfStillPayable<F extends Filterable<F>>(q: F, row: Record<string, unknown>, status: string): F {
+/** `replacingStatus`: the same write sets a new status (e.g. a wrongly cancelled session corrected to attended), so the
+ *  cancellation conditions, which describe the state being replaced, are left out, and so is deleted_at (that write clears it). */
+export function onlyIfStillPayable<F extends Filterable<F>>(q: F, row: Record<string, unknown>, status: string, replacingStatus = false): F {
   let out: F = q.eq('payment_status', 'unpaid').eq('status', status);
   if ('fee_waived_at' in row) out = out.is('fee_waived_at', null);
-  if ('deleted_at' in row) out = out.is('deleted_at', null);
-  if (status === 'cancelled') {
+  if ('deleted_at' in row && !replacingStatus) out = out.is('deleted_at', null);
+  if (status === 'cancelled' && !replacingStatus) {
     out = out.eq('cancellation_notice', 'late').or('cancelled_by.is.null,cancelled_by.neq.therapist');
     if ('free_pass_used' in row) out = out.or('free_pass_used.is.null,free_pass_used.eq.false');
   }

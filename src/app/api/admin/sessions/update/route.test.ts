@@ -6,6 +6,8 @@ const state = vi.hoisted(() => ({
   existing: {} as Record<string, unknown>,
   writes: [] as Array<{ patch: Record<string, unknown>; ors: string[]; eqs: unknown[][] }>,
   flip: true,
+  ledger: 0,
+  ors: [] as string[],
 }));
 vi.mock('@/lib/adminAuth', () => ({ requireAdmin: async () => null }));
 vi.mock('@/lib/googleSessionEvents', () => ({
@@ -25,7 +27,8 @@ vi.mock('@/lib/supabase', () => ({
         or: (f: string) => { w.ors.push(f); return b; },
         in: () => b,
         delete: () => b,
-        insert: async () => ({ error: null }),
+        insert: async () => { if (table === 'payments') state.ledger++; return { error: null }; },
+        maybeSingle: async () => ({ data: { full_name: 'Test Client', email: 't@example.com' }, error: null }),
         single: async () => ({ data: table === 'sessions' ? state.existing : { is_low_cost: false }, error: null }),
         then: (res: (v: unknown) => unknown) => res({ data: null, error: null }),
       };
@@ -42,7 +45,7 @@ const base = () => ({
 });
 const pay = () => call({ session_id: 's1', client_id: 'c1', payment_status: 'paid' });
 
-beforeEach(() => { state.existing = base(); state.writes = []; state.flip = true; });
+beforeEach(() => { state.existing = base(); state.writes = []; state.flip = true; state.ledger = 0; });
 
 describe('sessions/update: moving to paid', () => {
   it.each([
@@ -66,6 +69,26 @@ describe('sessions/update: moving to paid', () => {
   it('a change landing at the same moment: nothing written, 409', async () => {
     state.flip = false;
     expect((await pay()).status).toBe(409);
+  });
+
+  it('a wrongly cancelled (free) session corrected to attended and paid in one save succeeds, with one ledger row', async () => {
+    state.existing = { ...base(), status: 'cancelled', cancellation_notice: 'early', cancelled_by: 'client' };
+    const res = await call({ session_id: 's1', client_id: 'c1', status: 'attended', payment_status: 'paid' });
+    expect(res.status).toBe(200);
+    expect(state.writes).toHaveLength(1);
+    expect(state.writes[0].patch).toMatchObject({ status: 'attended', payment_status: 'paid' });
+    // the old cancellation conditions are not applied to the write that replaces them
+    expect(state.writes[0].eqs).not.toContainEqual(['cancellation_notice', 'late']);
+    expect(state.writes[0].ors).toHaveLength(0);
+    expect(state.writes[0].eqs).toContainEqual(['status', 'cancelled']);
+    expect(state.writes[0].eqs).toContainEqual(['payment_status', 'unpaid']);
+    expect(state.ledger).toBe(1);
+  });
+
+  it('a waived session revived and paid in one save is still refused', async () => {
+    state.existing = { ...base(), status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'client', fee_waived_at: '2026-12-01T10:00:00Z' };
+    expect((await call({ session_id: 's1', client_id: 'c1', status: 'attended', payment_status: 'paid' })).status).toBe(409);
+    expect(state.ledger).toBe(0);
   });
 
   it('other edits are not held up by the guard', async () => {

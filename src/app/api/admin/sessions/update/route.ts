@@ -123,7 +123,7 @@ export async function POST(req: NextRequest) {
     const { error: sessionErr, data: written } = await withOptionalColumns(sessionPatch, ['deleted_at'], p => {
       const q = supabaseAdmin.from('sessions').update(p).eq('id', session_id);
       return (paymentTransition === 'to_paid'
-        ? onlyIfStillPayable(q, existing, existing.status as string)
+        ? onlyIfStillPayable(q, existing, existing.status as string, effectiveStatus !== existing.status)
         : q).select('id');
     });
     if (!sessionErr && paymentTransition === 'to_paid' && (!written || written.length === 0)) {
