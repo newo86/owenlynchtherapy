@@ -39,4 +39,15 @@ describe('sessionActionIds', () => {
     expect(sessionActionIds(s(), { now: NOW })).toEqual(['done', 'paid']);
     expect(sessionActionIds(s(), { ...all, exclude: ['paid'] })).toEqual(['open', 'done', 'remind', 'edit']);
   });
+
+  it('a late cancellation by the client still offers Mark paid; a free or therapist cancellation does not', () => {
+    const base = { status: 'cancelled', session_date: '2026-11-24T16:00:00Z' } as const;
+    expect(sessionActionIds(s({ ...base, cancellation_notice: 'late', cancelled_by: 'client' }), all)).toContain('paid');
+    expect(sessionActionIds(s({ ...base, cancellation_notice: 'early', cancelled_by: 'client' }), all)).not.toContain('paid');
+    expect(sessionActionIds(s({ ...base, cancellation_notice: 'late', cancelled_by: 'therapist' }), all)).not.toContain('paid');
+  });
+
+  it('a no-show still offers Mark paid', () => {
+    expect(sessionActionIds(s({ status: 'no_show', session_date: '2026-11-24T16:00:00Z' }), all)).toContain('paid');
+  });
 });

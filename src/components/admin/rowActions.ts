@@ -3,6 +3,7 @@
 // so the menu only ever shows what applies to that session. The conditions are
 // the ones the old stacked row buttons and the session panel already used.
 
+import { owesFee } from '@/lib/cancellations';
 import { needsReceipt } from '@/lib/receiptNotNeeded';
 import type { SessionRow } from './types';
 
@@ -38,7 +39,7 @@ export interface RowActionContext {
 }
 
 export function sessionActionIds(
-  s: Pick<SessionRow, 'status' | 'payment_status' | 'receipt_sent_at' | 'receipt_not_needed_at' | 'session_date' | 'cancellation_notice' | 'cancelled_by'>,
+  s: Pick<SessionRow, 'status' | 'payment_status' | 'receipt_sent_at' | 'receipt_not_needed_at' | 'session_date' | 'cancellation_notice' | 'cancelled_by' | 'fee_waived_at'>,
   ctx: RowActionContext = {},
 ): RowActionId[] {
   const now = ctx.now ?? new Date();
@@ -47,7 +48,8 @@ export function sessionActionIds(
   const applies: Record<RowActionId, boolean> = {
     open: Boolean(ctx.canOpen),
     done: scheduled,
-    paid: !paid && s.status !== 'cancelled',
+    // A cancelled session can still owe its fee (late cancellation), by the same rule Money uses.
+    paid: !paid && (s.status !== 'cancelled' || owesFee(s, now)),
     receipt: paid,
     no_receipt: needsReceipt(s),
     remind: scheduled && Boolean(ctx.canRemind),

@@ -331,3 +331,6 @@
 .admin-root .dt-lrow .ra-trigger, .admin-root .dt-row-actions .ra-trigger {
   padding: 0 16px; border: 0; border-radius: 12px; font-size: 15px; font-weight: 600; text-transform: none; letter-spacing: 0; gap: 6px; transform: none; box-shadow: none;
 }
+.admin-root .ra-step-sub { margin: 0 8px 6px; }
+.admin-root .ra-sheet .ra-stephead { justify-content: flex-start; }
+.admin-root .ra-sheet .ra-step-sub { margin: 0 0 6px; }

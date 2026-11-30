@@ -138,7 +138,7 @@ export function SessionRowActions({ session: s, client: c, onNote, onChanged, on
           ) };
       case 'edit': return { ...base, onSelect: () => onEdit?.(s, c) };
     }
-  }).map((a, i, all) => ({ ...a, separated: isLowerGroup(a.id as RowActionId) && i > 0 && !isLowerGroup(all[i - 1].id as RowActionId) }));
+  }).map((a, i, all) => ({ ...a, separated: isLowerGroup(a.id as RowActionId) && i > 1 && !isLowerGroup(all[i - 1].id as RowActionId) }));
 
   const local = `${dublinYmd(s.session_date)}T${clockTime(s.session_date)}`;
   const sub = useMemo(() => (
@@ -166,7 +166,7 @@ function DoneStep({ s, c, busy, api, onDone }: {
   return (
     <>
       {s.payment_status !== 'paid' && <PayHow value={via} onChange={setVia} disabled={busy} label="If they paid, how?" />}
-      <SessionDoneOptions variant="panel" session={s} client={c} busy={busy}
+      <SessionDoneOptions variant="panel" quiet session={s} client={c} busy={busy}
         onChoose={async choice => { setErr(null); const e = await onDone(choice, via); if (e) setErr(e); else api.close(); }}
         onCancel={api.back} />
       <Err text={err} />

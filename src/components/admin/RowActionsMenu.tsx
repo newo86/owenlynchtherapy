@@ -136,7 +136,18 @@ export function RowActionsMenu({ actions, ariaLabel = 'Actions for this row', sh
 
   function onListKey(e: ReactKeyboardEvent<HTMLElement>) {
     if (e.key === 'Tab') {
-      if (!viewId) { close(); return; } // leave the menu, as a menu should
+      if (!viewId) {
+        // Leave the menu, as a menu should: focus goes to the control after (or before) Actions.
+        e.preventDefault();
+        const all = Array.from(document.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'))
+          .filter(el => !pop.current?.contains(el) && el.offsetParent !== null);
+        const t = trigger.current;
+        close(false);
+        const after = t ? all.filter(el => t.compareDocumentPosition(el) & (e.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING)) : [];
+        const next = e.shiftKey ? after[after.length - 1] : after[0];
+        (next ?? t)?.focus();
+        return;
+      }
       const els = Array.from(pop.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), a[href]') ?? []);
       if (els.length === 0) return;
       const first = els[0], last = els[els.length - 1];
@@ -177,6 +188,7 @@ export function RowActionsMenu({ actions, ariaLabel = 'Actions for this row', sh
         <button type="button" className="ra-back" ref={backBtn} onClick={back}><ChevronLeft size={16} aria-hidden /> Back</button>
         <b id={titleId}>{current.label}</b>
       </div>
+      {sheetSub && <p className="ra-sheet-sub ra-step-sub">{sheetSub}</p>}
       <div className="ra-step"><StepBody view={current.view} api={api} /></div>
     </>
   );

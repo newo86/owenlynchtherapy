@@ -16,6 +16,8 @@ interface Props {
   onCancel: () => void;
   /** Inside the desktop session panel: full-size buttons from desktop.css. */
   variant?: 'panel';
+  /** In a menu step: every option is a plain button (no yellow). */
+  quiet?: boolean;
 }
 
 const btn: React.CSSProperties = {
@@ -33,16 +35,16 @@ const btnMuted: React.CSSProperties = {
  * order-dependent Mark Attended / Mark Paid / Receipt dance. Every button
  * says exactly what will happen; nothing is emailed implicitly.
  */
-export function SessionDoneOptions({ session, client, busy, onChoose, onCancel, variant }: Props) {
+export function SessionDoneOptions({ session, client, busy, onChoose, onCancel, variant, quiet }: Props) {
   const isPaid = session.payment_status === 'paid';
   const hasReceipt = Boolean(session.receipt_sent_at);
   const isLowCost = Boolean(client.is_low_cost);
   const fee = displayFee(session.fee);
   const panel = variant === 'panel';
   // Inline styles for the small inline version; classes for the panel.
-  const look = (quiet: boolean) => panel
-    ? { className: `dt-btn${quiet ? '' : ' is-main'}` }
-    : { style: quiet ? btnMuted : btn };
+  const look = (mute: boolean) => panel
+    ? { className: `dt-btn${quiet || mute ? '' : ' is-main'}` }
+    : { style: mute ? btnMuted : btn };
 
   return (
     <div
@@ -104,7 +106,7 @@ export function SessionDoneOptions({ session, client, busy, onChoose, onCancel, 
           color: 'var(--ink-muted)', textDecoration: 'underline', cursor: 'pointer',
         }}
       >
-        Cancel
+        Not now
       </button>
     </div>
   );
