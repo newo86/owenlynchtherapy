@@ -114,6 +114,7 @@
 .admin-root .dt-notice-hint { margin: 0; font-size: 14px; color: var(--sd-ink-soft); }
 .admin-root .dt-notice-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
 .admin-root .dt-nd .pp-list, .admin-root .dt-nd .drift-list { gap: 14px; display: flex; flex-direction: column; }
+.admin-root .dt-nd .drift-list:has(> .nd-li) { gap: 0; }
 .admin-root .dt-nd .pp-row, .admin-root .dt-nd .pp-row:first-child { border-top: 0; padding-top: 0; }
 .admin-root .dt-nd .pp-row.is-notice, .admin-root .dt-nd .drift-item.is-notice { display: flex; gap: 12px; align-items: flex-start; }
 .admin-root .dt-nd .drift-item:not(.nd-li) { border-top: 0; padding: 0; }

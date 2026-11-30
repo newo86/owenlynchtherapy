@@ -7,6 +7,7 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
+import { dedupeSessions } from '../api';
 import { clockTime, dublinYmd, shortDay } from '../desktopToday';
 import { DtDisclosure } from '../DtDisclosure';
 import { cancelledYearLine, moneySummary } from '../moneySummary';
@@ -78,11 +79,12 @@ export function PhoneMoney({ clients, onOpenSession, onChanged, fullMoney }: Mon
   // Last five paid in the past 30 days, newest first.
   const recent = useMemo(() => {
     const now = Date.now();
-    return m.paidNow
+    return clients
+      .flatMap(c => dedupeSessions(c.sessions).filter(s => s.payment_status === 'paid').map(s => ({ s, c })))
       .filter(x => { const t = new Date(x.s.session_date).getTime(); return t <= now && t >= now - 30 * 86_400_000; })
       .sort((a, b) => new Date(b.s.session_date).getTime() - new Date(a.s.session_date).getTime())
       .slice(0, 5);
-  }, [m]);
+  }, [clients]);
 
   return (
     <>

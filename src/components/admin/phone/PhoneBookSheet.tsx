@@ -35,13 +35,19 @@ export function PhoneBookSheet({ clients, free, title, initialClientId, initialS
     [clients],
   );
   const initialClient = active.find(c => c.id === initialClientId);
+  // The first free time that fits; for someone already booked ahead, the first one AFTER their next booked session.
+  const pickFirst = (c: ClientRow | undefined, rep: Repeat): FreeSlot | null => {
+    const ahead = c ? bookedAhead(c, new Date()) : null;
+    const after = ahead ? new Date(ahead.next).getTime() : 0;
+    return firstFittingSlot(free.slots.filter(s => s.startMs > after), rep);
+  };
   // A time Owen tapped (a chip on Today) is kept; otherwise the sheet starts on
   // the first free time that fits the client's rhythm.
   const tapped = initialSlot ? free.slots.find(s => s.local === initialSlot) ?? { local: initialSlot, startMs: 0, cadence: 'once' as Cadence } : undefined;
   // Someone already booked ahead is booked Once (it would double up); only a client with nothing ahead gets their rhythm.
   const rhythmFor = (c: ClientRow): Repeat => (bookedAhead(c, new Date()) ? 'once' : usualRepeat(c));
   const startRepeat: Repeat = initialClient ? rhythmFor(initialClient) : 'weekly';
-  const startSlot = tapped ?? firstFittingSlot(free.slots, startRepeat) ?? free.slots[0];
+  const startSlot = tapped ?? pickFirst(initialClient, startRepeat) ?? free.slots[0];
   const [clientId, setClientId] = useState(initialClient?.id ?? '');
   const [format, setFormat] = useState<'in_person' | 'online'>(initialClient ? lastFormat(initialClient) : 'in_person');
   // Start on a repeat that fits the first free time, so the sheet never opens on a clash.
@@ -82,7 +88,7 @@ export function PhoneBookSheet({ clients, free, title, initialClientId, initialS
     // The client's own rhythm first, then the first free time that fits it.
     const rhythm = rhythmFor(c);
     if (slotChosen && slot) { setRepeat(repeatFor(slot, rhythm)); return; }
-    const fit = firstFittingSlot(free.slots, rhythm);
+    const fit = pickFirst(c, rhythm);
     if (fit) { setSlot(fit); setRepeat(rhythm); }
     else setRepeat(slot ? repeatFor(slot, rhythm) : rhythm);
   }

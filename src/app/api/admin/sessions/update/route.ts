@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { feeCanBePaid } from '@/lib/cancellations';
+import { cantBePaidMessage, feeCanBePaid } from '@/lib/cancellations';
 import { onlyIfStillPayable } from '@/lib/feePaidGuard';
 import { withOptionalColumns } from '@/lib/optionalColumns';
 import { requireAdmin } from '@/lib/adminAuth';
@@ -104,6 +104,11 @@ export async function POST(req: NextRequest) {
     sessionPatch.status = body.status;
     // A session that is live again is no longer "deleted" (deleted_at is optional, see below).
     if (body.status !== 'cancelled') sessionPatch.deleted_at = null;
+    // Taking a session OUT of cancelled (a wrong cancellation corrected) wipes what the cancellation recorded,
+    // like a no-show does, so it can't linger as a free cancellation or a waived fee.
+    if (existing.status === 'cancelled' && body.status !== 'cancelled') {
+      Object.assign(sessionPatch, { fee_waived_at: null, cancelled_by: null, cancellation_notice: null, free_pass_used: false });
+    }
   }
   if (typeof body.notes === 'string') {
     sessionPatch.notes = body.notes.trim() || null;
@@ -112,18 +117,25 @@ export async function POST(req: NextRequest) {
   // Paying a session that owes no fee (free cancellation, waived, deleted) is refused, and the
   // write only lands while the row is still unpaid and in the status we read.
   const effectiveStatus = (sessionPatch.status as string | undefined) ?? (existing.status as string);
+  const leavingCancelled = existing.status === 'cancelled' && effectiveStatus !== 'cancelled';
   if (paymentTransition === 'to_paid') {
-    const effective = { ...existing, status: effectiveStatus, deleted_at: effectiveStatus === 'cancelled' ? existing.deleted_at : null };
+    if (existing.payment_status === 'refunded') {
+      return NextResponse.json({ error: "This session was refunded, so it can't be marked paid here" }, { status: 409 });
+    }
+    // The state the write will leave behind: leaving cancelled clears the cancellation, waiver and deletion.
+    const effective = leavingCancelled
+      ? { ...existing, status: effectiveStatus, deleted_at: null, fee_waived_at: null, cancelled_by: null, cancellation_notice: null, free_pass_used: false }
+      : { ...existing, status: effectiveStatus };
     if (!feeCanBePaid(effective)) {
-      return NextResponse.json({ error: "This session was cancelled without a fee, so it can't be marked paid." }, { status: 409 });
+      return NextResponse.json({ error: cantBePaidMessage(existing) }, { status: 409 });
     }
   }
 
   if (Object.keys(sessionPatch).length > 0) {
-    const { error: sessionErr, data: written } = await withOptionalColumns(sessionPatch, ['deleted_at'], p => {
+    const { error: sessionErr, data: written } = await withOptionalColumns(sessionPatch, ['deleted_at', 'fee_waived_at', 'cancelled_by', 'cancellation_notice', 'free_pass_used'], p => {
       const q = supabaseAdmin.from('sessions').update(p).eq('id', session_id);
       return (paymentTransition === 'to_paid'
-        ? onlyIfStillPayable(q, existing, existing.status as string, effectiveStatus !== existing.status)
+        ? onlyIfStillPayable(q, existing, existing.status as string, leavingCancelled)
         : q).select('id');
     });
     if (!sessionErr && paymentTransition === 'to_paid' && (!written || written.length === 0)) {

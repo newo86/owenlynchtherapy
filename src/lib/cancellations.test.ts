@@ -25,7 +25,7 @@ describe('labels and stats', () => {
   it('names the kind; sessions cancelled the old way are Not recorded', () => {
     expect(cancelKind(s({ status: 'cancelled' }))).toBe('not_recorded');
     expect(cancelKind(s({ status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'client' }))).toBe('late');
-    expect(owedLabel(s({ status: 'no_show' }))).toBe('No-show');
+    expect(owedLabel(s({ status: 'no_show' }))).toBe('No\u2011show');
     expect(owedLabel(s())).toBeNull();
   });
   it('counts by month and year, and says fee due / paid / not charged', () => {

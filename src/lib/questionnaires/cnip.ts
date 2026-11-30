@@ -235,7 +235,7 @@ export function parseCnipAnswers(raw: unknown): CnipAnswers | null {
  *  "would like a therapist who …". */
 export const SUMMARY_PHRASES: Record<CnipScale['id'], { left: string; right: string; neutral: string }> = {
   pa_pr:  { left: 'explores their past, including early years', right: 'focuses on the present, including what they can do next', neutral: 'focusing on the past or the present' },
-  tl_ntl: { left: 'takes the lead, with structure in sessions', right: 'leaves space for them to lead, with sessions unfolding', neutral: 'who leads the sessions' },
+  tl_ntl: { left: 'takes the lead, with structure in sessions', right: 'leaves space for them to lead as sessions unfold', neutral: 'who leads the sessions' },
   ws_pr:  { left: 'is warm, friendly and personable', right: 'keeps a more formal, professional distance', neutral: 'warmth or professional reserve' },
   bw_nbw: { left: 'gives tasks, worksheets or homework between sessions', right: 'doesn’t set work between sessions', neutral: 'work between sessions' },
   in_ac:  { left: 'helps them understand themselves, including their patterns', right: 'focuses on action, with practical strategies', neutral: 'insight or action' },

@@ -85,10 +85,39 @@ describe('sessions/update: moving to paid', () => {
     expect(state.ledger).toBe(1);
   });
 
-  it('a waived session revived and paid in one save is still refused', async () => {
-    state.existing = { ...base(), status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'client', fee_waived_at: '2026-12-01T10:00:00Z' };
-    expect((await call({ session_id: 's1', client_id: 'c1', status: 'attended', payment_status: 'paid' })).status).toBe(409);
-    expect(state.ledger).toBe(0);
+  it('leaving cancelled clears what the cancellation recorded, so the corrected session is not left waived or free', async () => {
+    state.existing = { ...base(), status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'client', fee_waived_at: '2026-12-01T10:00:00Z', free_pass_used: true };
+    const res = await call({ session_id: 's1', client_id: 'c1', status: 'attended', payment_status: 'paid' });
+    expect(res.status).toBe(200);
+    expect(state.writes[0].patch).toMatchObject({ fee_waived_at: null, cancelled_by: null, cancellation_notice: null, free_pass_used: false, deleted_at: null });
+    expect(state.ledger).toBe(1);
+  });
+
+  it('leaving cancelled without paying also clears them', async () => {
+    state.existing = { ...base(), status: 'cancelled', cancellation_notice: 'early', cancelled_by: 'client' };
+    await call({ session_id: 's1', client_id: 'c1', status: 'scheduled' });
+    expect(state.writes[0].patch).toMatchObject({ fee_waived_at: null, cancelled_by: null, cancellation_notice: null, free_pass_used: false });
+  });
+
+  it('a waived no-show still cannot be paid, and the message names the waiver', async () => {
+    state.existing = { ...base(), status: 'no_show', fee_waived_at: '2026-12-01T10:00:00Z' };
+    const res = await pay();
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/waived/);
+    expect(state.writes).toHaveLength(0);
+  });
+
+  it('a free cancellation that stays cancelled names the cancellation', async () => {
+    state.existing = { ...base(), status: 'cancelled', cancellation_notice: 'early', cancelled_by: 'client' };
+    expect((await (await pay()).json()).error).toMatch(/cancelled without a fee/);
+  });
+
+  it('a refunded session is refused with the refund message before any write', async () => {
+    state.existing = { ...base(), payment_status: 'refunded' };
+    const res = await pay();
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/refunded/);
+    expect(state.writes).toHaveLength(0);
   });
 
   it('other edits are not held up by the guard', async () => {

@@ -8,7 +8,7 @@
 // from Google. A warning row shows when Google Calendar is not
 // connected, and the morning reminder run shouts only when it went wrong.
 
-import { useEffect, useMemo, useRef } from 'react';
+import { Fragment, useEffect, useMemo, useRef } from 'react';
 import { dedupeSessions } from '../api';
 import { dublinYmd, longDay, shortDay, slotsNextWeek } from '../desktopToday';
 import { reminderStripState } from '../Dashboard';
@@ -143,7 +143,7 @@ export function PhoneToday({
 
         {parts.length > 0 && (
           <button type="button" className="ph-nd-line" onClick={onReview} data-needs-decision>
-            <span>{parts.map((p, i) => <span key={p} className="ph-nd-part">{p}{i < parts.length - 1 ? ' · ' : ''}</span>)}</span>
+            <span>{parts.map((p, i) => <Fragment key={p}><span className="ph-nd-part">{p}{i < parts.length - 1 ? ' ·' : ''}</span>{i < parts.length - 1 ? ' ' : ''}</Fragment>)}</span>
             <span className="ph-nd-go">Review <span aria-hidden>›</span></span>
           </button>
         )}

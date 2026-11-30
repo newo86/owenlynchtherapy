@@ -1,7 +1,7 @@
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { sessionKind } from '@/lib/emailTemplates';
 import { sendReceiptEmail } from '@/lib/sendReceiptEmail';
-import { feeCanBePaid } from '@/lib/cancellations';
+import { cantBePaidMessage, feeCanBePaid } from '@/lib/cancellations';
 import { onlyIfStillPayable } from '@/lib/feePaidGuard';
 import { insertPaymentRow, type PaidVia } from '@/lib/paidVia';
 
@@ -43,20 +43,26 @@ export async function closeOutSession(sessionId: string, opts: CloseOutOptions):
 
   // A session that owes no fee (free cancellation, waived, deleted) can't be paid: nothing is written.
   if (opts.record_payment && session.payment_status === 'unpaid' && !feeCanBePaid(session)) {
-    return { ok: false, status: 409, error: "This session was cancelled without a fee, so it can't be marked paid." };
+    return { ok: false, status: 409, error: cantBePaidMessage(session) };
   }
 
   // 1. Mark attended. A late cancellation or no-show (fee due) being paid
   //    keeps its status: it was not attended.
   const keepStatus = session.status === 'cancelled' || session.status === 'no_show';
-  const { error: updateErr } = keepStatus ? { error: null } : await supabaseAdmin
+  const { data: attendedRows, error: updateErr } = keepStatus ? { data: [{ id: sessionId }], error: null } : await supabaseAdmin
     .from('sessions')
     .update({ status: 'attended' })
-    .eq('id', sessionId);
+    .eq('id', sessionId)
+    .eq('status', session.status as string)
+    .select('id');
 
   if (updateErr) {
     console.error('[close-out] update error:', dbError(updateErr));
     return { ok: false, status: 500, error: 'Failed to update session status' };
+  }
+
+  if (!attendedRows || attendedRows.length === 0) {
+    return { ok: false, status: 409, error: 'That session changed while you were looking. Nothing was changed.' };
   }
 
   // 2. Record the payment, if asked and not already paid.

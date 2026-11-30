@@ -58,7 +58,7 @@ export function cancelledYearLine(y: CancelStats): string {
     y.free > 0 && `${y.free} in time`,
     y.byYou > 0 && `${y.byYou} by you`,
   ].filter(Boolean) as string[];
-  const noShow = y.noShow > 0 ? `${y.noShow} no\u2011${y.noShow === 1 ? 'show' : 'shows'}` : '';
+  const noShow = y.noShow > 0 ? `${y.noShow}\u00a0no\u2011${y.noShow === 1 ? 'show' : 'shows'}` : '';
   if (cancels.length === 0 && !noShow) return 'Cancelled this year: none';
   return `Cancelled this year: ${cancels.length ? cancels.join(', ') : 'none'}${noShow ? ` · ${noShow}` : ''}`;
 }

@@ -3,7 +3,7 @@ import { requireAdmin } from '@/lib/adminAuth';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { sessionKind } from '@/lib/emailTemplates';
 import { onlyIfStillPayable } from '@/lib/feePaidGuard';
-import { feeCanBePaid } from '@/lib/cancellations';
+import { cantBePaidMessage, feeCanBePaid } from '@/lib/cancellations';
 import { insertPaymentRow, parsePaidVia } from '@/lib/paidVia';
 
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
@@ -88,9 +88,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'This session was refunded, so it can\'t be marked paid here' }, { status: 409 });
   }
 
-  const NO_FEE = "This session was cancelled without a fee, so it can't be marked paid.";
   if (!feeCanBePaid(session)) {
-    return NextResponse.json({ error: NO_FEE }, { status: 409 });
+    return NextResponse.json({ error: cantBePaidMessage(session) }, { status: 409 });
   }
 
   const client = (session as { clients: { id: string; is_low_cost?: boolean } | null }).clients;
@@ -117,7 +116,7 @@ export async function POST(req: NextRequest) {
     // Nothing changed: re-read so a refund (or a payment that landed first) is reported truthfully.
     const { data: now } = await supabaseAdmin.from('sessions').select('*').eq('id', session_id).single();
     if (now && now.payment_status === 'unpaid' && !feeCanBePaid(now)) {
-      return NextResponse.json({ error: NO_FEE }, { status: 409 });
+      return NextResponse.json({ error: cantBePaidMessage(now) }, { status: 409 });
     }
     if (now && now.payment_status === 'unpaid' && now.status !== session.status) {
       return NextResponse.json({ error: 'That session changed while you were looking. Nothing was changed.' }, { status: 409 });

@@ -59,13 +59,13 @@ export function cancelKind(s: CancelFields): CancelKind | null {
 
 export const KIND_LABEL: Record<CancelKind, string> = {
   late: 'Late cancellation', free_pass: 'Late cancellation (free pass)', free: 'Cancelled in time', by_you: 'Cancelled by you',
-  no_show: 'No-show', not_recorded: 'Not recorded',
+  no_show: 'No\u2011show', not_recorded: 'Not recorded',
 };
 
 /** The small label on a "Not paid yet" row, or null. */
 export function owedLabel(s: CancelFields): string | null {
   const k = cancelKind(s);
-  return k === 'late' ? 'Late cancellation' : k === 'no_show' ? 'No-show' : null;
+  return k === 'late' ? 'Late cancellation' : k === 'no_show' ? 'No\u2011show' : null;
 }
 
 /** Can a payment be recorded for this session? Live sessions and no-shows, and late client
@@ -78,6 +78,13 @@ export function feeCanBePaid(s: Pick<CancelFields, 'status' | 'cancelled_by' | '
   if (s.fee_waived_at) return false;
   if (s.status !== 'cancelled') return true;
   return s.cancellation_notice === 'late' && s.cancelled_by !== 'therapist' && !s.free_pass_used;
+}
+
+/** Why a payment can't be recorded (for the 409 message): the waiver, or a cancellation without a fee. */
+export function cantBePaidMessage(s: { fee_waived_at?: string | null }): string {
+  return s.fee_waived_at
+    ? "This session's fee was waived. Undo the waiver to record a payment."
+    : "This session was cancelled without a fee, so it can't be marked paid.";
 }
 
 /** Past, unpaid, not waived, and either an ordinary session, a late
