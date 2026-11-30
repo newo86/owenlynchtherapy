@@ -1,0 +1,100 @@
+'use client';
+
+// Cookie banner + consent-gated Google Tag Manager (public pages only).
+// Nothing from googletagmanager.com is requested until the visitor presses
+// Accept; Reject (or no answer) loads nothing. The choice is kept in
+// localStorage for about 6 months. "Cookie settings" in the footer reopens it.
+// Vercel Web Analytics is cookieless and is handled separately.
+
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import {
+  CHANGE_EVENT, CONSENT_KEY, OPEN_EVENT, gaCookieNames, mayLoadAnalytics, parseConsent, serialiseConsent, showBanner,
+  type Choice,
+} from '@/lib/analyticsConsent';
+
+function readRaw(): string | null {
+  try { return window.localStorage.getItem(CONSENT_KEY); } catch { return null; }
+}
+function subscribe(cb: () => void): () => void {
+  window.addEventListener(CHANGE_EVENT, cb);
+  window.addEventListener('storage', cb);
+  return () => { window.removeEventListener(CHANGE_EVENT, cb); window.removeEventListener('storage', cb); };
+}
+
+function save(choice: Choice) {
+  try { window.localStorage.setItem(CONSENT_KEY, serialiseConsent(choice, new Date())); } catch { /* private mode: the choice lasts this page only */ }
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+/** Remove the Google cookies this page can see (on this host and its parent domain). */
+function clearGaCookies() {
+  const host = window.location.hostname;
+  const parts = host.split('.');
+  const domains = ['', host, ...(parts.length > 2 ? [`.${parts.slice(-2).join('.')}`] : [`.${host}`])];
+  for (const name of gaCookieNames(document.cookie)) {
+    for (const d of domains) {
+      document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/${d ? `; domain=${d}` : ''}`;
+    }
+  }
+}
+
+function loadGtm(id: string) {
+  const w = window as unknown as Record<string, unknown>;
+  if (w.__olGtmLoaded) return;
+  w.__olGtmLoaded = true;
+  const layer = (w.dataLayer = (w.dataLayer as unknown[]) ?? []) as unknown[];
+  layer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+  const s = document.createElement('script');
+  s.async = true;
+  s.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(id)}`;
+  document.head.appendChild(s);
+}
+
+const btn = 'min-h-[44px] min-w-[110px] rounded-md border-2 border-[#2A4D3C] bg-[#2A4D3C] px-5 py-2 text-base font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A4D3C]';
+
+export default function CookieConsent({ gtm }: { gtm: string }) {
+  const pathname = usePathname() ?? '/';
+  const raw = useSyncExternalStore(subscribe, readRaw, () => 'server');
+  const [reopened, setReopened] = useState(false);
+  const choice = raw === 'server' ? null : parseConsent(raw, new Date());
+  const hydrated = raw !== 'server';
+
+  useEffect(() => {
+    const open = () => setReopened(true);
+    window.addEventListener(OPEN_EVENT, open);
+    return () => window.removeEventListener(OPEN_EVENT, open);
+  }, []);
+
+  useEffect(() => {
+    if (gtm && hydrated && mayLoadAnalytics(choice, pathname)) loadGtm(gtm);
+    if (hydrated && choice === 'rejected') clearGaCookies();
+  }, [gtm, hydrated, choice, pathname]);
+
+  if (!gtm || !hydrated || !showBanner(choice, pathname, reopened)) return null;
+
+  const decide = (c: Choice) => { setReopened(false); save(c); };
+
+  return (
+    <div
+      role="region"
+      aria-label="Cookie choices"
+      className="fixed inset-x-0 bottom-0 z-[110] border-t-2 px-4 py-4 md:px-8"
+      style={{ backgroundColor: '#F5F0E8', borderColor: '#2A4D3C', paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+    >
+      <div className="mx-auto flex max-w-5xl flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <p className="text-base" style={{ color: '#222', lineHeight: 1.6 }}>
+          I use Google Analytics cookies to see how people find this site. They only run if you accept.{' '}
+          <Link href="/privacy" className="underline underline-offset-2 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A4D3C]" style={{ color: '#2A4D3C', fontWeight: 600 }}>
+            Privacy policy
+          </Link>
+        </p>
+        <div className="flex gap-3">
+          <button type="button" className={btn} onClick={() => decide('accepted')}>Accept</button>
+          <button type="button" className={btn} onClick={() => decide('rejected')}>Reject</button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -8,6 +8,10 @@ Repo: `newo86/owenlynchtherapy` · deploy: push to `main` → Vercel production.
 
 ---
 
+## Cookie consent (Google Analytics)
+
+Google Analytics (via Tag Manager, `PRACTICE.gtmId`) runs only after the visitor presses **Accept** on the cookie banner (`src/components/ui/CookieConsent.tsx`, pure rules and tests in `src/lib/analyticsConsent.ts`); nothing from googletagmanager.com is requested before that, and the old `<noscript>` iframe is gone (it cannot be consent-gated). The banner shows on public pages only, never on `PRIVATE_PREFIXES` paths (admin, intake, unsubscribe, values, preferences, waitlist, agreement, payment-confirmed), with equal "Accept" and "Reject" buttons and a Privacy policy link. The choice is kept in `localStorage` (`ol-analytics-consent`) for 6 months. The footer's "Cookie settings" reopens it; choosing Reject removes the `_ga*` cookies the page can see and Tag Manager does not load on the next page. Vercel Web Analytics is cookieless and unchanged. No CSP change was needed.
+
 ## Email — master kill switch
 
 All outgoing email flows through `getResend()` in `src/lib/resend.ts`, which
