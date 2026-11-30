@@ -9,7 +9,7 @@ import { generateTherapeuticAgreementPDF } from '@/lib/pdf/generateTherapeuticAg
 import { generatePrivacyPolicyPDF } from '@/lib/pdf/generatePrivacyPolicyPDF';
 import { buildAgreementEmail } from '@/lib/agreementEmail';
 import {
-  MAX_PER_CALL, NEEDS_MIGRATION, expiryFrom, generateToken, hashToken, isMissingTable, recentlyAsked,
+  DAILY_CAP, MAX_PER_CALL, NEEDS_MIGRATION, expiryFrom, generateToken, hashToken, isMissingTable, recentlyAsked,
   type RequestRow,
 } from '@/lib/agreementRequests';
 import { PRACTICE, SITE_URL } from '@/practice.config';
@@ -27,11 +27,15 @@ import { PRACTICE, SITE_URL } from '@/practice.config';
 //     the row id, and the row is deleted again if the send fails, so there is
 //     never a live link nobody received
 //   - one email per client, at most 25 per call, sent one after another
+//   - a thrown send is "unconfirmed": the row stays, the client counts as asked
+//   - stops after ~45 s and reports the rest as "not sent yet"; at most 50
+//     requests per 24 hours, counted in the database
 //   - never logs a client's name, email or link
 // If the table isn't there yet it answers 503 and nothing else is affected.
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
+const SEND_BUDGET_MS = 45_000;
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
@@ -81,7 +85,7 @@ export async function POST(req: NextRequest) {
 
   const { data: existing, error: existingErr } = await supabaseAdmin
     .from('agreement_requests')
-    .select('client_id, sent_at, expires_at, signed_at')
+    .select('client_id, sent_at, expires_at, signed_at, created_at')
     .in('client_id', clientIds);
   if (existingErr) {
     if (isMissingTable(existingErr)) return NextResponse.json({ error: NEEDS_MIGRATION }, { status: 503, headers: noCache });
@@ -107,8 +111,27 @@ export async function POST(req: NextRequest) {
     eligible.push({ id, firstName, email });
   }
 
+  const none = { sent: 0, failed: 0, unrecorded: 0, sent_ids: [], failed_ids: [], unconfirmed_ids: [], not_sent_yet_ids: [] };
   if (eligible.length === 0) {
-    return NextResponse.json({ sent: 0, failed: 0, skipped, unrecorded: 0 }, { headers: noCache });
+    return NextResponse.json({ ...none, skipped }, { headers: noCache });
+  }
+
+  // Daily cap, counted in the database (not in memory): at most 50 requests
+  // created in any 24 hours, however many calls they come from.
+  const { count: recentCount, error: capErr } = await supabaseAdmin
+    .from('agreement_requests')
+    .select('id', { count: 'exact', head: true })
+    .gte('created_at', new Date(now.getTime() - 86_400_000).toISOString());
+  if (capErr) {
+    if (isMissingTable(capErr)) return NextResponse.json({ error: NEEDS_MIGRATION }, { status: 503, headers: noCache });
+    console.error('[agreements/send] cap read error:', dbError(capErr));
+    return NextResponse.json({ error: 'Could not check the daily limit. Nothing was sent.' }, { status: 500, headers: noCache });
+  }
+  if ((recentCount ?? 0) + eligible.length > DAILY_CAP) {
+    return NextResponse.json(
+      { error: `To be safe, at most ${DAILY_CAP} of these emails go out in 24 hours, and that limit would be passed. Nothing was sent. Try again tomorrow, or send fewer.` },
+      { status: 429, headers: noCache },
+    );
   }
 
   // The same two PDFs the welcome email attaches. The email says "attached",
@@ -128,14 +151,22 @@ export async function POST(req: NextRequest) {
   ];
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? SITE_URL).replace(/\/$/, '');
 
-  let sent = 0;
-  let failed = 0;
+  // Stop well inside the function limit (maxDuration is 60 s); whoever is left
+  // is reported as "not sent yet" and can be sent again.
+  const deadline = Date.now() + SEND_BUDGET_MS;
+  const sentIds: string[] = [];
+  const failedIds: string[] = [];
+  const unconfirmedIds: string[] = [];
+  const notSentYet: string[] = [];
   let unrecorded = 0;
   for (const c of eligible) {
+    if (Date.now() > deadline) { notSentYet.push(c.id); continue; }
     const token = generateToken();
     const requestId = randomUUID();
 
-    // 1. Claim: the row exists (hash only) before anything is emailed.
+    // 1. Claim: the row exists (hash only) before anything is emailed. The
+    // partial unique index allows one open claim per client, so a concurrent
+    // request for the same client loses here and sends nothing.
     const { error: claimErr } = await supabaseAdmin.from('agreement_requests').insert({
       id: requestId,
       client_id: c.id,
@@ -144,17 +175,20 @@ export async function POST(req: NextRequest) {
       sent_at: null,
     });
     if (claimErr) {
-      if (isMissingTable(claimErr) && sent === 0 && failed === 0) {
+      if (claimErr.code === '23505') { skipped.push({ client_id: c.id, reason: 'recently_sent' }); continue; }
+      if (isMissingTable(claimErr) && sentIds.length === 0 && failedIds.length === 0 && unconfirmedIds.length === 0) {
         return NextResponse.json({ error: NEEDS_MIGRATION }, { status: 503, headers: noCache });
       }
       console.error('[agreements/send] claim error:', dbError(claimErr));
-      failed += 1;
+      failedIds.push(c.id);
       continue;
     }
 
-    // 2. Send. Anything but a confirmed id counts as not sent.
+    // 2. Send. Only an explicit provider error proves nothing went out; a
+    // thrown send (timeout, network) or an answer with no id is unconfirmed,
+    // and its claim row is KEPT so the client counts as already asked.
     const mail = buildAgreementEmail({ firstName: c.firstName, url: `${siteUrl}/agreement/${token}` });
-    let ok = false;
+    let outcome: 'sent' | 'rejected' | 'unconfirmed' = 'unconfirmed';
     try {
       const result = await getResend().emails.send({
         from: EMAIL_FROM,
@@ -165,19 +199,24 @@ export async function POST(req: NextRequest) {
         text: mail.text,
         attachments,
       }, { idempotencyKey: `agreement-request/${requestId}` });
-      ok = !result.error && !!result.data?.id;
-      if (!ok) console.error('[agreements/send] send rejected:', result.error ? JSON.stringify({ name: result.error.name, message: result.error.message }) : 'no id returned');
+      if (result.error) {
+        outcome = 'rejected';
+        console.error('[agreements/send] send rejected:', JSON.stringify({ name: result.error.name, message: result.error.message }));
+      } else if (result.data?.id) {
+        outcome = 'sent';
+      }
     } catch (err) {
-      console.error('[agreements/send] send threw:', err instanceof Error ? err.message : String(err));
+      console.error('[agreements/send] send threw (unconfirmed):', err instanceof Error ? err.message : String(err));
     }
 
-    if (!ok) {
-      // 3a. Release: nobody received this link, so it must not exist.
+    if (outcome === 'rejected') {
+      // 3a. Release: the provider said no, so nobody received this link.
       const { error: releaseErr } = await supabaseAdmin.from('agreement_requests').delete().eq('id', requestId);
       if (releaseErr) console.error('[agreements/send] release error:', dbError(releaseErr));
-      failed += 1;
+      failedIds.push(c.id);
       continue;
     }
+    if (outcome === 'unconfirmed') { unconfirmedIds.push(c.id); continue; }
 
     // 3b. Record the send time (retry once; the email has already gone).
     let recorded = false;
@@ -186,9 +225,13 @@ export async function POST(req: NextRequest) {
       if (markErr) console.error('[agreements/send] mark-sent error:', dbError(markErr));
       else recorded = true;
     }
-    sent += 1;
+    sentIds.push(c.id);
     if (!recorded) unrecorded += 1;
   }
 
-  return NextResponse.json({ sent, failed, skipped, unrecorded }, { headers: noCache });
+  return NextResponse.json({
+    sent: sentIds.length, failed: failedIds.length, unrecorded,
+    sent_ids: sentIds, failed_ids: failedIds, unconfirmed_ids: unconfirmedIds, not_sent_yet_ids: notSentYet,
+    skipped,
+  }, { headers: noCache });
 }

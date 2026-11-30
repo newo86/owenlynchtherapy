@@ -23,12 +23,14 @@ vi.mock('@/lib/supabase', () => ({
         return { select: () => ({ in: (_c: string, ids: string[]) => Promise.resolve({ data: db.clients.filter(c => ids.includes(c.id as string)), error: null }) }) };
       }
       return {
-        select: () => ({ in: (_c: string, ids: string[]) => Promise.resolve(db.requestsError
+        select: (_cols?: string, opts?: { head?: boolean }) => opts?.head
+          ? { gte: (_c: string, since: string) => Promise.resolve({ count: db.requests.filter(r => new Date((r.created_at as string) ?? Date.now()).getTime() >= new Date(since).getTime()).length, error: null }) }
+          : ({ in: (_c: string, ids: string[]) => Promise.resolve(db.requestsError
           ? { data: null, error: db.requestsError }
           : { data: db.requests.filter(r => ids.includes(r.client_id as string)), error: null }) }),
         insert: (row: Row) => {
           if (db.insertError) return Promise.resolve({ error: db.insertError });
-          db.requests.push({ ...row });
+          db.requests.push({ created_at: new Date().toISOString(), ...row });
           return Promise.resolve({ error: null });
         },
         update: (patch: Row) => ({ eq: (_c: string, id: string) => { Object.assign(db.requests.find(r => r.id === id) ?? {}, patch); return Promise.resolve({ error: null }); } }),
@@ -41,7 +43,8 @@ vi.mock('@/lib/supabase', () => ({
 import { POST } from './route';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const call = (body: unknown) => POST(new NextRequest('http://localhost/api/admin/agreements/send', { method: 'POST', body: JSON.stringify(body) }));
+let ipN = 0;
+const call = (body: unknown) => POST(new NextRequest('http://localhost/api/admin/agreements/send', { method: 'POST', body: JSON.stringify(body), headers: { 'x-forwarded-for': `10.1.0.${++ipN}` } }));
 const client = (n: number, over: Row = {}) => ({ id: uuid(n), full_name: `Test Client${n}`, email: `client${n}@example.com`, status: 'active', ...over });
 const day = 86_400_000;
 
@@ -120,19 +123,66 @@ describe('sending', () => {
     expect((await (await call({ client_ids: [uuid(1)] })).json()).sent).toBe(1);
   });
 
-  it('leaves no row behind when the send fails or throws', async () => {
+  it('releases the claim only when the provider explicitly refuses', async () => {
     send.mockResolvedValueOnce({ data: null, error: { name: 'x', message: 'rejected' } });
-    send.mockRejectedValueOnce(new Error('network'));
-    const json = await (await call({ client_ids: [uuid(1), uuid(2)] })).json();
-    expect(json).toMatchObject({ sent: 0, failed: 2 });
+    const json = await (await call({ client_ids: [uuid(1)] })).json();
+    expect(json).toMatchObject({ sent: 0, failed: 1, failed_ids: [uuid(1)], unconfirmed_ids: [] });
     expect(db.requests).toHaveLength(0);
   });
 
-  it('counts a send with no confirmed id as failed and releases it', async () => {
+  it('a thrown send is unconfirmed: the row stays and the client counts as already asked', async () => {
+    send.mockRejectedValueOnce(new Error('network'));
+    const json = await (await call({ client_ids: [uuid(1)] })).json();
+    expect(json).toMatchObject({ sent: 0, failed: 0, unconfirmed_ids: [uuid(1)] });
+    expect(db.requests).toHaveLength(1);
+    expect(db.requests[0].sent_at).toBeNull();
+    send.mockClear();
+    const again = await (await call({ client_ids: [uuid(1)] })).json();
+    expect(again.skipped).toEqual([{ client_id: uuid(1), reason: 'recently_sent' }]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('an answer with no id is unconfirmed too, never deleted', async () => {
     send.mockResolvedValueOnce({ data: null, error: null });
     const json = await (await call({ client_ids: [uuid(1)] })).json();
-    expect(json.failed).toBe(1);
-    expect(db.requests).toHaveLength(0);
+    expect(json.unconfirmed_ids).toEqual([uuid(1)]);
+    expect(db.requests).toHaveLength(1);
+  });
+
+  it('an unsent claim made 2 days ago counts as asked; one from 8 days ago does not', async () => {
+    const claim = (ago: number) => ({ id: 'r1', client_id: uuid(1), sent_at: null, created_at: new Date(Date.now() - ago * day).toISOString(), expires_at: new Date(Date.now() + (30 - ago) * day).toISOString(), signed_at: null });
+    db.requests = [claim(2)];
+    expect((await (await call({ client_ids: [uuid(1)] })).json()).skipped).toEqual([{ client_id: uuid(1), reason: 'recently_sent' }]);
+    db.requests = [claim(8)];
+    expect((await (await call({ client_ids: [uuid(1)] })).json()).sent).toBe(1);
+  });
+
+  it('a lost claim race (unique violation) is reported as recently_sent and sends nothing', async () => {
+    db.insertError = { code: '23505', message: 'duplicate key value violates unique constraint "agreement_requests_one_open"' };
+    const json = await (await call({ client_ids: [uuid(1)] })).json();
+    expect(json.skipped).toEqual([{ client_id: uuid(1), reason: 'recently_sent' }]);
+    expect(json.sent).toBe(0);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('refuses, with a plain message, when the 24-hour cap would be passed', async () => {
+    db.requests = Array.from({ length: 49 }, (_, i) => ({ id: `x${i}`, client_id: uuid(100 + i), sent_at: new Date().toISOString(), created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 29 * day).toISOString(), signed_at: null }));
+    const res = await call({ client_ids: [uuid(1), uuid(2)] });
+    expect(res.status).toBe(429);
+    expect((await res.json()).error).toMatch(/at most 50/);
+    expect(send).not.toHaveBeenCalled();
+    expect(db.requests).toHaveLength(49);
+  });
+
+  it('stops at the time budget and reports the rest as not sent yet', async () => {
+    const real = Date.now();
+    let offset = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => real + offset);
+    send.mockImplementation(async () => { offset += 50_000; return { data: { id: 'e' }, error: null }; });
+    const json = await (await call({ client_ids: [uuid(1), uuid(2)] })).json();
+    expect(json).toMatchObject({ sent: 1, sent_ids: [uuid(1)], not_sent_yet_ids: [uuid(2)] });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(db.requests).toHaveLength(1);
   });
 
   it('sends nothing if the PDFs cannot be made', async () => {

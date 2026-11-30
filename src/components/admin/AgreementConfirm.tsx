@@ -16,7 +16,11 @@ import { SKIP_TEXT } from './agreementStatus';
 
 export interface Recipient { id: string; name: string }
 
-interface Result { sent: number; failed: number; unrecorded: number; skipped: Array<{ client_id: string; reason: string }> }
+interface Result {
+  sent: number; failed: number; unrecorded: number;
+  sent_ids: string[]; failed_ids: string[]; unconfirmed_ids: string[]; not_sent_yet_ids: string[];
+  skipped: Array<{ client_id: string; reason: string }>;
+}
 
 interface Props {
   recipients: Recipient[];
@@ -91,14 +95,20 @@ export function AgreementConfirm({ recipients, onClose, onSent }: Props) {
 
         {result ? (
           <div className="ag-body" role="status">
-            <p><b>{result.sent === 1 ? 'Sent to 1 client.' : `Sent to ${result.sent} clients.`}</b></p>
-            {result.failed > 0 && <p>{result.failed === 1 ? '1 could not be sent' : `${result.failed} could not be sent`}. Nothing was left half-done; you can try them again.</p>}
-            {result.unrecorded > 0 && <p>{result.unrecorded} went out but the sent date was not saved, so their status may read &ldquo;Not sent&rdquo;.</p>}
+            <Group title="Sent" ids={result.sent_ids} who={who} />
+            <Group title="Unconfirmed: the email service did not say whether these went. Check before sending again; they count as already asked for 7 days" ids={result.unconfirmed_ids} who={who} />
+            <Group title="Not sent: the email service refused these. Nothing is left half-done; you can try again" ids={result.failed_ids} who={who} />
+            <Group title="Not sent yet: ran out of time. Send these again" ids={result.not_sent_yet_ids} who={who} />
             {result.skipped.length > 0 && (
-              <ul className="ag-list">
-                {result.skipped.map(s => <li key={s.client_id}><span className="pii">{who(s.client_id)}</span>: not emailed, {SKIP_TEXT[s.reason] ?? 'skipped'}</li>)}
-              </ul>
+              <>
+                <p><b>Not emailed</b></p>
+                <ul className="ag-list">
+                  {result.skipped.map(s => <li key={s.client_id}><span className="pii">{who(s.client_id)}</span>: {SKIP_TEXT[s.reason] ?? 'skipped'}</li>)}
+                </ul>
+              </>
             )}
+            {result.unrecorded > 0 && <p>{result.unrecorded} went out but the sent date was not saved, so their status may read &ldquo;Sending, not confirmed&rdquo;.</p>}
+            {result.sent === 0 && result.unconfirmed_ids.length === 0 && result.failed_ids.length === 0 && result.not_sent_yet_ids.length === 0 && result.skipped.length === 0 && <p>Nothing was sent.</p>}
             <div className="ag-actions"><SageButton variant="secondary" data-first-focus onClick={onClose}>Close</SageButton></div>
           </div>
         ) : (
@@ -123,5 +133,15 @@ export function AgreementConfirm({ recipients, onClose, onSent }: Props) {
       </div>
     </div>,
     root,
+  );
+}
+
+function Group({ title, ids, who }: { title: string; ids: string[]; who: (id: string) => string }) {
+  if (ids.length === 0) return null;
+  return (
+    <>
+      <p><b>{title}</b> ({ids.length})</p>
+      <ul className="ag-list">{ids.map(id => <li key={id}><span className="pii">{who(id)}</span></li>)}</ul>
+    </>
   );
 }

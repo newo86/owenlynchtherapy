@@ -250,7 +250,7 @@ export function demoRoute(world: DemoWorld, method: string, rawUrl: string, body
     if (path === '/api/admin/agreements/send') {
       let ids: unknown[] = [];
       try { const v = JSON.parse(String(body ?? '{}')).client_ids; if (Array.isArray(v)) ids = v; } catch { /* none */ }
-      return ok({ ok: true, demo: true, sent: ids.length, failed: 0, skipped: [], unrecorded: 0 });
+      return ok({ ok: true, demo: true, sent: ids.length, failed: 0, skipped: [], unrecorded: 0, sent_ids: ids, failed_ids: [], unconfirmed_ids: [], not_sent_yet_ids: [] });
     }
     if (path.startsWith('/api/admin/calendar/followed')) return ok();
     return ok();

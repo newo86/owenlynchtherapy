@@ -51,33 +51,47 @@ export function linkState(row: Pick<RequestRow, 'expires_at' | 'signed_at'>, now
   return 'open';
 }
 
-/** True when this client was already asked in the last 7 days and hasn't signed. */
+export const DAILY_CAP = 50;
+
+/** When a request counts as asked: its send time, or (a claim not yet marked
+ *  sent, possibly a send whose outcome is unknown) its creation time. */
+function askedAt(r: RequestRow): number | null {
+  const t = r.sent_at ?? r.created_at;
+  return t ? new Date(t).getTime() : null;
+}
+
+/** True when this client was already asked in the last 7 days and hasn't signed.
+ *  A claim row with no sent_at yet counts: it may well have gone out. */
 export function recentlyAsked(rows: RequestRow[], now: Date): boolean {
-  return rows.some(r =>
-    r.sent_at !== null
-    && !r.signed_at
-    && new Date(r.expires_at).getTime() > now.getTime()
-    && new Date(r.sent_at).getTime() > now.getTime() - RESEND_GUARD_DAYS * DAY_MS,
-  );
+  return rows.some(r => {
+    const at = askedAt(r);
+    return at !== null
+      && !r.signed_at
+      && new Date(r.expires_at).getTime() > now.getTime()
+      && at > now.getTime() - RESEND_GUARD_DAYS * DAY_MS;
+  });
 }
 
 export interface AgreementStatus {
   client_id: string;
-  state: 'not_sent' | 'sent' | 'signed';
+  state: 'not_sent' | 'sending' | 'sent' | 'signed';
   sent_at: string | null;
   signed_at: string | null;
 }
 
-/** The latest sent request decides: signed, or sent and waiting. */
-export function statusFor(clientId: string, rows: RequestRow[]): AgreementStatus {
+/** The latest request decides: signed, sent and waiting, or "sending" (a claim
+ *  with no confirmed send; the email may or may not have gone). Expired unsent
+ *  claims are ignored. */
+export function statusFor(clientId: string, rows: RequestRow[], now: Date = new Date()): AgreementStatus {
   const mine = rows
-    .filter(r => r.sent_at !== null)
-    .sort((a, b) => new Date(b.sent_at as string).getTime() - new Date(a.sent_at as string).getTime());
+    .filter(r => r.sent_at !== null || r.signed_at || new Date(r.expires_at).getTime() > now.getTime())
+    .filter(r => askedAt(r) !== null)
+    .sort((a, b) => (askedAt(b) as number) - (askedAt(a) as number));
   const latest = mine[0];
   if (!latest) return { client_id: clientId, state: 'not_sent', sent_at: null, signed_at: null };
   return {
     client_id: clientId,
-    state: latest.signed_at ? 'signed' : 'sent',
+    state: latest.signed_at ? 'signed' : latest.sent_at ? 'sent' : 'sending',
     sent_at: latest.sent_at,
     signed_at: latest.signed_at,
   };

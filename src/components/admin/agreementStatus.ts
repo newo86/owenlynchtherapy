@@ -3,7 +3,7 @@
 
 export interface AgreementStatus {
   client_id: string;
-  state: 'not_sent' | 'sent' | 'signed';
+  state: 'not_sent' | 'sending' | 'sent' | 'signed';
   sent_at: string | null;
   signed_at: string | null;
 }
@@ -21,6 +21,7 @@ export function agreementDay(iso: string, withYear = false): string {
 export function statusLabel(s: AgreementStatus): string {
   if (s.state === 'signed' && s.signed_at) return `Signed ${agreementDay(s.signed_at)}`;
   if (s.state === 'sent' && s.sent_at) return `Sent ${agreementDay(s.sent_at)}, not signed`;
+  if (s.state === 'sending') return 'Sending, not confirmed';
   return 'Not sent';
 }
 
@@ -29,6 +30,7 @@ export function clientLine(s: AgreementStatus | undefined): string | null {
   if (!s) return null;
   if (s.state === 'signed' && s.signed_at) return `Agreement: signed ${agreementDay(s.signed_at, true)}`;
   if (s.state === 'sent' && s.sent_at) return `Agreement: sent ${agreementDay(s.sent_at)}, not signed yet`;
+  if (s.state === 'sending') return 'Agreement: sending, not confirmed';
   return null;
 }
 
