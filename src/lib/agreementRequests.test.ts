@@ -97,11 +97,12 @@ describe('missing table', () => {
 describe('the email', () => {
   it('has the agreed subject, escapes values, and has no em dashes', () => {
     const mail = buildAgreementEmail({ firstName: 'Aoife<script>', url: 'https://example.com/agreement/abc"onmouseover="x' });
-    expect(mail.subject).toBe('Please read and sign my updated therapy agreement');
+    expect(mail.subject).toBe('Please read my updated therapeutic agreement and privacy policy');
     expect(mail.html).not.toContain('<script>');
     expect(mail.html).toContain('Aoife&lt;script&gt;');
     expect(mail.html).not.toContain('"onmouseover="x');
     expect(mail.html).toContain('Read and agree');
+    expect(mail.html).toContain("I&#39;ve updated my therapeutic agreement and privacy policy");
     expect(mail.html).toContain('30 days');
     expect(mail.html + mail.text).not.toContain('—');
     expect(mail.text).toContain('Hi Aoife<script>,');

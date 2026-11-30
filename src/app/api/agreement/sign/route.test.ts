@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
-import { generateToken, hashToken } from '@/lib/agreementRequests';
+import { AGREEMENT_VERSION, generateToken, hashToken } from '@/lib/agreementRequests';
 
 type Row = Record<string, unknown>;
 const db = vi.hoisted(() => ({ rows: [] as Row[] }));
@@ -53,7 +53,7 @@ describe('signing', () => {
     const res = await call({ token, ...all });
     expect(res.status).toBe(200);
     const row = db.rows[0];
-    expect(row).toMatchObject({ consent_therapeutic_agreement: true, consent_privacy_policy: true, consent_data_storage: true, agreement_version: '2026-12' });
+    expect(row).toMatchObject({ consent_therapeutic_agreement: true, consent_privacy_policy: true, consent_data_storage: true, agreement_version: AGREEMENT_VERSION });
     expect(row.signed_at).toBeTruthy();
   });
 

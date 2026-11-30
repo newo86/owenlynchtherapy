@@ -37,7 +37,7 @@ type Row = {
 };
 const ROWS: Row[] = [
   { id: 'intake', title: 'Intake form', desc: 'Contact details, GP, what brings them', send: 'intake', pdf: { form: 'intake', file: 'intake-form-blank.pdf' } },
-  { id: 'agreement', title: 'Therapeutic agreement', desc: 'Fees, cancellations, confidentiality', pdf: { form: 'agreement', file: 'therapeutic-agreement.pdf' }, note: 'Sent with the intake form' },
+  { id: 'agreement', title: 'Therapeutic agreement', desc: 'Fees, cancellations, confidentiality', pdf: { form: 'agreement', file: 'therapeutic-agreement.pdf' }, note: 'Sent with the intake form, or ask again below.' },
   { id: 'privacy', title: 'Privacy policy', desc: 'How client information is kept and deleted', pdf: { form: 'privacy', file: 'privacy-policy.pdf' }, note: 'Sent with the intake form' },
   { id: 'values', title: 'Values questionnaire', desc: 'What matters to them, at the start', send: 'values' },
   { id: 'cnip', title: 'Therapy preferences (C–NIP–2)', desc: 'What they want from therapy', send: 'cnip' },

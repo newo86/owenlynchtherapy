@@ -302,8 +302,8 @@ function demoAgreementStatuses(world: DemoWorld) {
   const day = 86_400_000;
   const [a, b] = world.clients;
   return [
-    a && { client_id: a.id, state: 'signed', sent_at: new Date(world.nowMs - 5 * day).toISOString(), signed_at: new Date(world.nowMs - 4 * day).toISOString() },
-    b && { client_id: b.id, state: 'sent', sent_at: new Date(world.nowMs - 3 * day).toISOString(), signed_at: null },
+    a && { client_id: a.id, state: 'signed', asked_at: new Date(world.nowMs - 5 * day).toISOString(), sent_at: new Date(world.nowMs - 5 * day).toISOString(), signed_at: new Date(world.nowMs - 4 * day).toISOString() },
+    b && { client_id: b.id, state: 'sent', asked_at: new Date(world.nowMs - 3 * day).toISOString(), sent_at: new Date(world.nowMs - 3 * day).toISOString(), signed_at: null },
   ].filter(Boolean);
 }
 

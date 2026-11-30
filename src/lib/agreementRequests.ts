@@ -75,6 +75,8 @@ export function recentlyAsked(rows: RequestRow[], now: Date): boolean {
 export interface AgreementStatus {
   client_id: string;
   state: 'not_sent' | 'sending' | 'sent' | 'signed';
+  /** When it was asked: the send time, or the claim's creation time if the send is unconfirmed. */
+  asked_at: string | null;
   sent_at: string | null;
   signed_at: string | null;
 }
@@ -88,10 +90,11 @@ export function statusFor(clientId: string, rows: RequestRow[], now: Date = new 
     .filter(r => askedAt(r) !== null)
     .sort((a, b) => (askedAt(b) as number) - (askedAt(a) as number));
   const latest = mine[0];
-  if (!latest) return { client_id: clientId, state: 'not_sent', sent_at: null, signed_at: null };
+  if (!latest) return { client_id: clientId, state: 'not_sent', asked_at: null, sent_at: null, signed_at: null };
   return {
     client_id: clientId,
     state: latest.signed_at ? 'signed' : latest.sent_at ? 'sent' : 'sending',
+    asked_at: latest.sent_at ?? latest.created_at ?? null,
     sent_at: latest.sent_at,
     signed_at: latest.signed_at,
   };

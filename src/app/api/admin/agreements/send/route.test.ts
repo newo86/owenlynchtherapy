@@ -92,7 +92,7 @@ describe('sending', () => {
     const [payload, opts] = send.mock.calls[0];
     expect(payload.to).toBe('client1@example.com');
     expect(payload.replyTo).toBe('info@owenlynchtherapy.com');
-    expect(payload.subject).toBe('Please read and sign my updated therapy agreement');
+    expect(payload.subject).toBe('Please read my updated therapeutic agreement and privacy policy');
     expect(payload.attachments).toHaveLength(2);
     const token = /\/agreement\/([A-Za-z0-9_-]{43})/.exec(payload.html)![1];
     const row = db.requests.find(r => r.client_id === uuid(1))!;
