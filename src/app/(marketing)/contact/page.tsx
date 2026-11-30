@@ -1,4 +1,4 @@
-import { otherVenuesPhrase } from '@/lib/venues';
+import { otherVenues, otherVenuesPhrase } from '@/lib/venues';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import Image from 'next/image';
@@ -206,13 +206,29 @@ export default async function ContactPage() {
                   Dublin 1, D01 WY40
                 </address>
               </div>
+              {otherVenues().map(v => (
+                <div key={v.day}>
+                  <p className={labelClass}>{v.day}</p>
+                  <address className="font-normal text-base text-gray-700 not-italic leading-[1.8]">
+                    {v.address}
+                  </address>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.address)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+              className="inline-flex min-h-[44px] items-center w-fit font-normal text-base text-orange underline underline-offset-2 h-hover:opacity-80"
+                  >
+                    Open in Google Maps
+                  </a>
+                </div>
+              ))}
             </div>
 
             <a
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${practice.address.streetAddress}, ${practice.address.addressLocality} 1, ${practice.address.postalCode}`)}`}
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${practice.address.streetAddress}, ${practice.address.addressLocality}, ${practice.address.postalCode}`)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-block w-fit font-normal text-base text-orange underline underline-offset-2 h-hover:opacity-80"
+              className="inline-flex min-h-[44px] items-center w-fit font-normal text-base text-orange underline underline-offset-2 h-hover:opacity-80"
             >
               Open in Google Maps
             </a>
