@@ -87,7 +87,7 @@ const nextConfig: NextConfig = {
       // Listed AFTER the global rule so this one wins. Keep in step with
       // PRIVATE_PREFIXES in src/lib/analyticsConsent.ts (a test checks it).
       ...[
-        '/intake', '/values', '/preferences', '/ocir', '/unsubscribe', '/payment-confirmed',
+        '/intake', '/values', '/preferences', '/check-in', '/unsubscribe', '/payment-confirmed',
         '/waitlist/:path*', '/agreement/:path*', '/admin/:path*', '/admin-demo/:path*',
       ].map(source => ({
         source,

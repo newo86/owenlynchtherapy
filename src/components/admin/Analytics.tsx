@@ -199,7 +199,7 @@ function KindPicker({ value, onChange, labelId }: { value: Kind[]; onChange: (k:
         return (
           <button key={k} type="button" aria-pressed={on} className={on ? 'is-on' : ''}
             onClick={() => onChange(on ? value.filter(x => x !== k) : ALL_KINDS.filter(x => x === k || value.includes(x)))}>
-            {on ? '✓ ' : ''}{KIND_SHORT[k]}
+            {on ? <span aria-hidden>✓ </span> : null}{KIND_SHORT[k]}
           </button>
         );
       })}
@@ -830,7 +830,7 @@ function OcirSection({ responses, nameOf, compact }: { responses: ResponseRow[];
                   <i className="admin-qa-cut" style={{ left: pct(OCIR_SUBSCALE_CUTOFF, 4) }} />
                   {others.map(o => <i key={o.id} className="admin-qa-ghost" style={{ left: pct(o.s.subscales[i]?.mean ?? 0, 4) }} />)}
                 </div>
-                <span className="admin-qa-muted">Items {sc.items.join(', ')}</span>
+                <span className="admin-qa-muted">Items {sc.items.join(', ')}{v.above ? ` · at or above ${OCIR_SUBSCALE_CUTOFF}` : ''}</span>
               </li>
             );
           })}

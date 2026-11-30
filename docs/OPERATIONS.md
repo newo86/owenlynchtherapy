@@ -332,7 +332,8 @@ exists, signing out only clears the current browser's cookie), `questionnaires.s
 Three questionnaires clients fill in online from a private link:
 **Finding your values** (ACT worksheet, page `/values`), the **C–NIP–2**
 therapy-preferences inventory (page `/preferences`) and the **OCI-R**
-(Obsessive-Compulsive Inventory – Revised, page `/ocir`, added Nov 2026).
+(Obsessive-Compulsive Inventory – Revised, page `/check-in`: a neutral path,
+as it shows in link previews and browser history; added Nov 2026).
 
 - **OCI-R:** 18 statements, each 0–4 for the past month, wording verbatim
   (© Edna B. Foa 2002). The client sees only a thank-you: no score, no PDF, no

@@ -77,7 +77,7 @@ export async function issueQuestionnaires(input: IssueInput): Promise<IssueResul
   const prefix = input.isTest ? '[Test] ' : '';
   const single = kinds.length === 1 ? kinds[0] : null;
   const subject = single
-    ? `${prefix}${single === 'values' ? 'Values questionnaire for our sessions' : 'A short questionnaire before we continue'}`
+    ? `${prefix}${single === 'values' ? 'Values questionnaire for our sessions' : single === 'ocir' ? 'A short questionnaire for our sessions' : 'A short questionnaire before we continue'}`
     : `${prefix}${kinds.length >= 3 ? 'Three' : 'Two'} short questionnaires`;
   const html = single
     ? buildQuestionnaireHtml({ firstName: input.firstName, kind: single, url: urls[single]!, ttlDays: LINK_TTL_DAYS })

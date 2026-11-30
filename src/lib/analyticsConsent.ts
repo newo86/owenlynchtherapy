@@ -32,7 +32,7 @@ export function parseConsent(raw: string | null | undefined, now: Date): Choice 
 
 /** Pages that carry private links or clinical data: no analytics, no banner. Same list as the GTM
  *  exclusion used to be; also used by PrivateAnalytics (Vercel). */
-export const PRIVATE_PREFIXES = ['admin', 'intake', 'unsubscribe', 'values', 'preferences', 'ocir', 'waitlist', 'agreement', 'payment-confirmed', 'admin-demo'] as const;
+export const PRIVATE_PREFIXES = ['admin', 'intake', 'unsubscribe', 'values', 'preferences', 'check-in', 'waitlist', 'agreement', 'payment-confirmed', 'admin-demo'] as const;
 
 export function isPrivatePath(pathname: string): boolean {
   return PRIVATE_PREFIXES.some(p => pathname === `/${p}` || pathname.startsWith(`/${p}/`));

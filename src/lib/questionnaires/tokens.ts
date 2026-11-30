@@ -19,7 +19,8 @@ export const KIND_LABELS: Record<QuestionnaireKind, string> = {
 export const KIND_PATHS: Record<QuestionnaireKind, string> = {
   values: '/values',
   cnip: '/preferences',
-  ocir: '/ocir',
+  // Neutral on purpose: the path shows in link previews and browser history.
+  ocir: '/check-in',
 };
 
 export const LINK_TTL_DAYS = 14;

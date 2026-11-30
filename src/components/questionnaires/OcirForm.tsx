@@ -49,7 +49,7 @@ export default function OcirForm({ token, firstName }: { token: string; firstNam
     return (
       <QMessage
         heading={firstName ? `Thank you, ${firstName}` : 'Thank you'}
-        body={<>Your answers have been sent securely, so there’s nothing more you need to do. If anything in it brought something up for you, you’re welcome to bring it to our next session.</>}
+        body={<>Your answers have been sent securely, so there’s nothing more you need to do. If anything in the questionnaire brought something up for you, you’re welcome to bring it to our next session.</>}
       />
     );
   }
@@ -62,7 +62,7 @@ export default function OcirForm({ token, firstName }: { token: string; firstNam
       {page === 0 && (
         <>
           <QHeading
-            title="OCI-R"
+            title="How things have been"
             lead={firstName ? `Hi ${firstName}. This takes about five minutes.` : 'This takes about five minutes.'}
           />
           <QCard className="flex flex-col gap-4 text-base leading-relaxed text-forest/90">
@@ -83,8 +83,8 @@ export default function OcirForm({ token, firstName }: { token: string; firstNam
       {page >= 1 && (
         <>
           <QProgress step={page} total={PAGES} label="During the past month" />
-          <p className="sm:hidden -mt-4 text-sm text-ink-soft">
-            {OCIR_RESPONSES.map(r => `${r}\u00a0${OCIR_LABELS[r].replace(/ /g, '\u00a0')}`).join(' · ')}
+          <p className="sm:hidden -mt-4 text-sm text-ink-soft flex flex-wrap gap-x-3 gap-y-1">
+            {OCIR_RESPONSES.map(r => <span key={r} className="whitespace-nowrap"><b className="font-medium tabular-nums">{r}</b> {OCIR_LABELS[r]}</span>)}
           </p>
           <div className="flex flex-col gap-4">
             {pageItems.map(it => (
@@ -109,8 +109,7 @@ export default function OcirForm({ token, firstName }: { token: string; firstNam
 function ItemRow({ n, text, value, onChange }: { n: number; text: string; value?: OcirResponse; onChange: (v: OcirResponse) => void }) {
   const labelId = `ocir-${n}`;
   return (
-    <fieldset className="bg-white rounded-lg border border-[#E9E2D6] px-4 py-5 md:px-6 flex flex-col gap-4">
-      <legend className="sr-only">{n}. {text}</legend>
+    <div className="bg-white rounded-lg border border-[#E9E2D6] px-4 py-5 md:px-6 flex flex-col gap-4">
       <p id={labelId} className="text-base font-medium text-forest [text-wrap:pretty]">
         <span className="text-ink-soft tabular-nums">{n}.</span> {text}
       </p>
@@ -134,6 +133,6 @@ function ItemRow({ n, text, value, onChange }: { n: number; text: string; value?
         })}
       </div>
       <p className="sm:hidden -mt-2 text-sm text-ink-soft min-h-5" aria-hidden>{value !== undefined ? `${value} = ${OCIR_LABELS[value]}` : ''}</p>
-    </fieldset>
+    </div>
   );
 }

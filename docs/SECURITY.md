@@ -157,7 +157,7 @@ Numbers 1–20 match the "20 ways someone hacks your vibecoded app" list.
   `console.log`, error messages, analytics events or URLs. Retention follows
   docs/DATA-RETENTION.md.
 - **Tokenised public pages** (intake, unsubscribe, the `/values`,
-  `/preferences` and `/ocir` questionnaires, and any future one): the path is
+  `/preferences` and `/check-in` (OCI-R) questionnaires, and any future one): the path is
   in BOTH `PRIVATE_PREFIXES` in `src/lib/analyticsConsent.ts` AND the
   `Referrer-Policy: no-referrer` list in `next.config.ts`
   (`src/lib/privatePaths.test.ts` fails if they drift). `PRIVATE_PREFIXES` is the one list used by the

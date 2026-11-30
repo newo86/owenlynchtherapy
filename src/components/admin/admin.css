@@ -1976,7 +1976,7 @@
 .admin-qa-select:focus-visible, .admin-qa-seg button:focus-visible, .admin-qa-chips button:focus-visible, .admin-qa-tab:focus-visible {
   outline: 2px solid var(--sage); outline-offset: 2px;
 }
-.admin-qa-seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: 12px; background: var(--cream); border: 1px solid var(--line); }
+.admin-qa-seg { display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 3px; border-radius: 12px; background: var(--cream); border: 1px solid var(--line); }
 .admin-qa-seg button {
   min-height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: transparent;
   color: var(--ink); font: inherit; font-size: 14px; cursor: pointer;
@@ -2724,25 +2724,29 @@ details.admin-qa-block summary { cursor: pointer; font-size: 14px; color: var(--
 }
 
 /* ── OCI-R results (Analytics + client page) ─────────────────────────────── */
-.admin-qa-summary.is-flagged { box-shadow: inset 3px 0 0 var(--sd-danger); }
+.admin-qa-summary.is-flagged { box-shadow: inset 3px 0 0 var(--sd-art-yellow); }
 .admin-qa-cut-swatch { width: 2px; height: 14px; background: var(--forest-deep); }
-.admin-qa-legend .admin-qa-dot-swatch.is-ghost.is-ocir { border-color: rgba(31, 43, 36, 0.45); }
+.admin-qa-legend .admin-qa-dot-swatch.is-ghost.is-ocir { border-color: rgba(31, 43, 36, 0.6); }
 .admin-qa-ocirtotal, .admin-qa-ocirsubs li { display: flex; flex-direction: column; gap: 6px; }
 .admin-qa-ocirhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; color: var(--forest-deep); }
 .admin-qa-ocirhead b { font-weight: 500; }
 .admin-qa-big { font-size: 26px; font-weight: 400 !important; font-variant-numeric: tabular-nums; }
-.admin-qa-ocirsubs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px 28px; }
+.admin-qa-ocirsubs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 18px 28px; }
 .admin-qa-meter { position: relative; height: 12px; border-radius: 6px; background: var(--cream); }
 .admin-qa-meter.is-thin { height: 9px; border-radius: 5px; }
 .admin-qa-meterfill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: var(--sage); }
 /* At/over a cut-off: the same yellow the C–NIP–2 uses for a strong preference. */
 .is-above > .admin-qa-meter .admin-qa-meterfill, .admin-qa-ocirtotal.is-above .admin-qa-meterfill { background: var(--sd-art-yellow); }
 .admin-qa-cut { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--forest-deep); border-radius: 1px; }
-.admin-qa-ghost { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #fff; border: 2px solid rgba(31, 43, 36, 0.45); }
-.admin-qa-ocirsubs li.is-above .admin-qa-ocirhead b { color: var(--sd-danger); }
+.admin-qa-ghost { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #fff; border: 2px solid rgba(31, 43, 36, 0.6); }
 .admin-qa-ocirtrend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-qa-ocirtrend li { display: flex; gap: 8px; align-items: baseline; padding: 8px 12px; border-radius: 10px; background: var(--cream); font-size: 13px; }
 .admin-qa-ocirtrend li.is-current { box-shadow: inset 0 0 0 1px var(--forest-deep); }
 .admin-qa-ocirtrend b { font-weight: 500; font-size: 15px; color: var(--forest-deep); }
-.admin-qa-ocirtrend em { font-style: normal; color: var(--sd-danger); font-size: 12px; }
+.admin-qa-ocirtrend em { font-style: normal; color: var(--ink-muted); font-size: 12px; }
 .tabular { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 768px) {
+  .admin-qa-field .admin-qa-seg { display: flex; width: 100%; align-self: stretch; }
+  .admin-qa-seg button { flex: 1 1 auto; padding: 0 10px; min-height: 44px; }
+}

@@ -383,7 +383,7 @@ export function buildQuestionnaireHtml(input: QuestionnaireEmailInput): string {
     : `I&rsquo;d like therapy to fit you as well as it can. This short questionnaire asks how you&rsquo;d like a therapist to work with you. It takes about five minutes, there are no right or wrong answers, and we can talk through it together in a session.`;
   const button = 'Open the questionnaire';
   return emailShell(`
-    <p style="color:#2A4D3C;font-size:16px;margin:0 0 16px;font-weight:400;">Hi ${firstName},</p>
+    <p style="color:#2A4D3C;font-size:16px;margin:0 0 16px;font-weight:400;">Hi ${firstName || 'there'},</p>
     <p style="color:#555;font-size:14px;line-height:1.7;margin:0 0 24px;">${intro}</p>
     <a href="${input.url}" style="display:inline-block;background-color:#C85A1A;color:#FFFFFF;padding:14px 32px;border-radius:6px;text-decoration:none;font-size:13px;font-weight:600;">${button}</a>
     <p style="color:#777;font-size:13px;line-height:1.7;margin:24px 0 0;">
@@ -505,7 +505,7 @@ const VALUES_PARAGRAPHS = [
 function buildValuesQuestionnaireHtml(firstName: string, url: string, ttlDays: number): string {
   const p = (t: string) => `<p style="color:#555;font-size:14px;line-height:1.7;margin:0 0 16px;">${t}</p>`;
   return emailShell(`
-    <p style="color:#2A4D3C;font-size:16px;margin:0 0 16px;font-weight:400;">Hi ${firstName},</p>
+    <p style="color:#2A4D3C;font-size:16px;margin:0 0 16px;font-weight:400;">Hi ${firstName || 'there'},</p>
     ${VALUES_PARAGRAPHS.map(p).join('\n    ')}
     <a href="${url}" style="display:inline-block;background-color:#C85A1A;color:#FFFFFF;padding:14px 32px;border-radius:6px;text-decoration:none;font-size:13px;font-weight:600;margin:8px 0 0;">Open the values questionnaire</a>
     <p style="color:#777;font-size:13px;line-height:1.7;margin:24px 0 0;">
@@ -521,7 +521,8 @@ function buildValuesQuestionnaireHtml(firstName: string, url: string, ttlDays: n
 // ── Both questionnaires in one email (Owen's wording, Nov 2026) ─────────────
 
 /** The OCI-R in a client email: what it asks, without naming a condition. */
-const OCIR_ASKS = 'asks how much some common experiences, like checking things, keeping things in order or unwanted thoughts, have bothered you over the past month. It gives me a clearer picture of how things have been for you day to day.';
+// No topic list here: the first line shows in inbox and lock-screen previews.
+const OCIR_ASKS = 'asks how much some common experiences have bothered you over the past month. It gives me a clearer picture of how things have been for you day to day.';
 
 export interface QuestionnaireBundleEmailInput {
   firstName: string;
@@ -562,7 +563,7 @@ export function buildQuestionnaireBundleHtml(input: QuestionnaireBundleEmailInpu
     : 'Just a quick email with two short questionnaires. Both are completely optional, and there are no right or wrong answers.';
 
   return emailShell(`
-    <p style="color:#2A4D3C;font-size:16px;margin:0 0 16px;font-weight:400;">Hi ${firstName},</p>
+    <p style="color:#2A4D3C;font-size:16px;margin:0 0 16px;font-weight:400;">Hi ${firstName || 'there'},</p>
     ${p(intro)}
     ${sections.join('\n    ')}${input.urls.cnip ? `
     <div style="background:#F5F0E8;border-radius:8px;padding:16px 18px;margin:24px 0 0;">
