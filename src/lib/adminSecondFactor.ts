@@ -19,6 +19,6 @@ export async function checkSecondFactor(code: unknown): Promise<SecondFactor> {
 
 export const SECOND_FACTOR_MESSAGE: Record<Exclude<SecondFactor, 'ok'>, string> = {
   required: 'Enter the 6-digit code from your authenticator app.',
-  wrong: 'That code is not right. Please try again.',
+  wrong: 'That code is not right, or was just used. Wait for the next code and try again.',
   limited: 'Too many codes tried. Please wait 15 minutes and try again.',
 };

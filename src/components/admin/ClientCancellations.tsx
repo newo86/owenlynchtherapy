@@ -50,7 +50,7 @@ export function ClientCancellations({ client, onChanged, phone = false }: { clie
   if (list.length === 0 && !note) return null;
   const passLine = client.status === 'completed' ? null : <p className={phone ? 'ph-passline' : 'dt-passline'} data-free-pass>{pass}</p>;
   const first = client.full_name.split(' ')[0];
-  async function usePass(s: SessionRow) {
+  async function applyFreePass(s: SessionRow) {
     setBusyId(s.id);
     const r = await recordOutcome(s.id, { outcome: 'cancelled', cancelled_by: 'client', notice: 'late', free_pass: true });
     setBusyId(null); setConfirmId(null);
@@ -97,7 +97,7 @@ export function ClientCancellations({ client, onChanged, phone = false }: { clie
                     Use <span className="pii">{first}</span>’s free pass for {freePassYear(s.session_date)} on {shortDay(dublinYmd(s.session_date))}? No fee will be due.
                   </p>
                   <div className="oc-btns">
-                    <button type="button" ref={confirmBtn} className={phone ? 'ph-smallbtn is-yellow' : 'dt-btn is-main'} disabled={busyId === s.id} onClick={() => void usePass(s)}>{busyId === s.id ? 'Saving…' : 'Use free pass'}</button>
+                    <button type="button" ref={confirmBtn} className={phone ? 'ph-smallbtn is-yellow' : 'dt-btn is-main'} disabled={busyId === s.id} onClick={() => void applyFreePass(s)}>{busyId === s.id ? 'Saving…' : 'Use free pass'}</button>
                     <button type="button" className={phone ? 'ph-smallbtn' : 'dt-btn'} disabled={busyId === s.id} onClick={() => { setBackTo(s.id); setConfirmId(null); }}>Not now</button>
                   </div>
                 </div>

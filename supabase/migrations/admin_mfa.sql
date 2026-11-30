@@ -15,3 +15,6 @@ create table if not exists public.admin_mfa (
 alter table public.admin_mfa enable row level security;
 -- No policies for anon/authenticated => all access denied. service_role bypasses RLS.
 grant all on public.admin_mfa to service_role;
+
+-- Two-factor codes are single-use (admin_credentials.sql adds this too; repeated here so migration order does not matter).
+alter table public.admin_mfa add column if not exists last_step bigint;
