@@ -169,12 +169,12 @@ export function receiptKind(s: { status: string; cancellation_notice?: string | 
   if (s.status === 'cancelled' && s.cancellation_notice === 'late' && s.cancelled_by !== 'therapist') return 'late_cancellation';
   return null;
 }
-/** "Late cancellation fee: session booked for Friday, 20 November 2026, 5:00 pm" */
-export function missedReceiptLine(kind: ReceiptKind, date: string, time: string): string {
-  return `${kind === 'late_cancellation' ? 'Late cancellation fee' : 'Missed session fee'}: session booked for ${date}, ${time}`;
+/** The Service row on a missed-session receipt: "Late cancellation fee" / "Missed session fee". The Date row already has the date and time. */
+export function missedReceiptLine(kind: ReceiptKind): string {
+  return kind === 'late_cancellation' ? 'Late cancellation fee' : 'Missed session fee';
 }
 export function missedReceiptSubject(kind: ReceiptKind, practitioner: string): string {
-  return `Receipt: ${kind === 'late_cancellation' ? 'late cancellation fee' : 'missed session fee'} with ${practitioner}`;
+  return `Receipt from ${practitioner}: ${kind === 'late_cancellation' ? 'late cancellation fee' : 'missed session fee'}`;
 }
 /** Short label for the statement. */
 export const MISSED_STATEMENT_LABEL: Record<ReceiptKind, string> = { late_cancellation: 'Late cancellation', no_show: 'Missed session' };

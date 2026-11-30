@@ -153,7 +153,7 @@ export async function generateReceiptPDF(data: ReceiptData): Promise<Buffer> {
 
     row('Date', dateOnly ? dublinDate(session.session_date) : `${dublinDate(session.session_date)} at ${dublinTime(session.session_date)}`);
     if (session.missedKind) {
-      row('Service', missedReceiptLine(session.missedKind, dublinDate(session.session_date), dublinTime(session.session_date)));
+      row('Service', missedReceiptLine(session.missedKind));
     } else {
       row('Service', `Psychotherapy Session (${PRACTICE.sessionMinutes} minutes)`);
       row('Format', isOnline ? 'Online' : `In Person — ${inPersonAddressFor(session.session_date)}`);

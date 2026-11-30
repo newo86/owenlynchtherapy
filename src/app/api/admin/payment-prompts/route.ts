@@ -52,6 +52,7 @@ export async function GET(req: NextRequest) {
   // (They are no longer unpaid, so the query above can't see them.)
   type FailedRow = {
     id: string; session_date: string; fee: number | null; receipt_sent_at: string | null;
+    status?: string; cancellation_notice?: string | null; cancelled_by?: string | null;
     clients: { full_name: string; email: string | null } | null;
   };
   let failedReceipts: FailedRow[] = [];
@@ -62,7 +63,7 @@ export async function GET(req: NextRequest) {
     if (failedIds.length > 0) {
       const { data: fs } = await supabaseAdmin
         .from('sessions')
-        .select('id, session_date, fee, receipt_sent_at, clients(full_name, email)')
+        .select('id, session_date, fee, receipt_sent_at, status, cancellation_notice, cancelled_by, clients(full_name, email)')
         .in('id', failedIds)
         .eq('payment_status', 'paid')
         .is('receipt_sent_at', null);
@@ -96,7 +97,7 @@ export async function GET(req: NextRequest) {
       receipt_sent_at: null,
       snoozed: false,
       receipt_failed: true,
-      missed_kind: null,
+      missed_kind: receiptKind({ status: f.status ?? 'attended', cancellation_notice: f.cancellation_notice, cancelled_by: f.cancelled_by }),
     });
   }
   out.sort((a, b) => new Date(a.session_date).getTime() - new Date(b.session_date).getTime());

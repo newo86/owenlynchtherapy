@@ -19,8 +19,8 @@ interface ReceiptFields {
 
 export function needsReceipt(s: ReceiptFields): boolean {
   // Paid late cancellations and no-shows still count (the receipt says what they are); free cancellations never do.
-  const missed = s.status === 'cancelled' && receiptKind({ status: s.status, cancellation_notice: s.cancellation_notice, cancelled_by: s.cancelled_by }) === null;
-  return s.payment_status === 'paid' && !missed
+  const freeCancellation = s.status === 'cancelled' && receiptKind({ status: s.status, cancellation_notice: s.cancellation_notice, cancelled_by: s.cancelled_by }) === null;
+  return s.payment_status === 'paid' && !freeCancellation
     && !s.receipt_sent_at && !s.receipt_not_needed_at;
 }
 

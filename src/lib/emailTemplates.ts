@@ -233,7 +233,7 @@ export interface ReceiptEmailInput {
   firstName: string;
   /** Client's full name — printed on the receipt ("Issued to"). */
   fullName: string;
-  /** e.g. "Thursday, 12 June 2026" */
+  /** e.g. "Friday 20 November 2026" */
   date: string;
   /** e.g. "5:00 pm" */
   time: string;
@@ -273,7 +273,7 @@ export function buildReceiptHtml(input: ReceiptEmailInput): string {
         </tr>
         <tr>
           <td style="padding:7px 0;color:#777;border-bottom:1px solid #F0EAE0;">Service</td>
-          <td style="padding:7px 0;text-align:right;border-bottom:1px solid #F0EAE0;">${input.missedKind ? escapeHtml(missedReceiptLine(input.missedKind, date, time)) : `Psychotherapy Session (${PRACTICE.sessionMinutes} minutes)`}</td>
+          <td style="padding:7px 0;text-align:right;border-bottom:1px solid #F0EAE0;">${input.missedKind ? escapeHtml(missedReceiptLine(input.missedKind)) : `Psychotherapy Session (${PRACTICE.sessionMinutes} minutes)`}</td>
         </tr>${input.missedKind ? '' : `
         <tr>
           <td style="padding:7px 0;color:#777;border-bottom:1px solid #F0EAE0;">Format</td>
@@ -298,7 +298,7 @@ export function buildReceiptHtml(input: ReceiptEmailInput): string {
       If you have any questions, please email
       <a href="mailto:${CONTACT_EMAIL}" style="color:#C85A1A;text-decoration:none;">${CONTACT_EMAIL}</a>.
     </p>
-    <p style="color:#555;font-size:14px;line-height:1.7;margin:0 0 16px;">See you at your next session.</p>
+    <p style="color:#555;font-size:14px;line-height:1.7;margin:0 0 16px;">${input.missedKind ? 'Thank you, and take care.' : 'See you at your next session.'}</p>
     <p style="color:#2A4D3C;font-size:14px;margin:0;font-weight:500;">${PRACTICE.practitionerFirstName}</p>`);
 }
 

@@ -27,6 +27,7 @@ describe('receipt wording', () => {
     expect(m.subject).toMatch(/^Receipt — Psychotherapy Session with /);
     expect(m.html).toContain('Psychotherapy Session (');
     expect(m.html).toContain('>Format<');
+    expect(m.html).toContain('See you at your next session.');
     // Passing the new option as undefined changes nothing.
     const input = { firstName: 'Test', fullName: 'Test Client', date: 'Tuesday, 10 November 2026', time: '6:00 pm', feeEuros: 80, sessionFormat: 'in_person' };
     expect(buildReceiptHtml({ ...input, missedKind: undefined })).toBe(buildReceiptHtml(input));
@@ -34,16 +35,19 @@ describe('receipt wording', () => {
   it('a late cancellation fee says so, in the subject and the line', async () => {
     await sendReceiptEmail({ ...base, status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'client' }, client);
     const m = send.mock.calls[0][0];
-    expect(m.subject).toMatch(/^Receipt: late cancellation fee with /);
-    expect(m.html).toContain('Late cancellation fee: session booked for Tuesday 10 November 2026, 6:00 pm');
+    expect(m.subject).toMatch(/^Receipt from .+: late cancellation fee$/);
+    expect(m.html).toContain('>Late cancellation fee</td>');
+    expect(m.html).toContain('Tuesday 10 November 2026 at 6:00 pm');
+    expect(m.html).toContain('Thank you, and take care.');
+    expect(m.html).not.toContain('See you at your next session');
     expect(m.html).not.toContain('Psychotherapy Session (');
     expect(m.html).not.toContain('>Format<');
   });
   it('a no-show fee says so', async () => {
     await sendReceiptEmail({ ...base, status: 'no_show' }, client);
     const m = send.mock.calls[0][0];
-    expect(m.subject).toMatch(/^Receipt: missed session fee with /);
-    expect(m.html).toContain('Missed session fee: session booked for');
+    expect(m.subject).toMatch(/^Receipt from .+: missed session fee$/);
+    expect(m.html).toContain('>Missed session fee</td>');
   });
 });
 
@@ -56,6 +60,6 @@ describe('who gets a receipt', () => {
     expect(needsReceipt({ ...paid, status: 'no_show' })).toBe(true);
     expect(isFreeCancellation({ status: 'cancelled', cancellation_notice: 'early' })).toBe(true);
     expect(receiptKind({ status: 'attended' })).toBeNull();
-    expect(missedReceiptLine('no_show', 'Tuesday, 10 November 2026', '6:00 pm')).toBe('Missed session fee: session booked for Tuesday, 10 November 2026, 6:00 pm');
+    expect(missedReceiptLine('no_show')).toBe('Missed session fee');
   });
 });
