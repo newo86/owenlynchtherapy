@@ -61,6 +61,15 @@ export async function POST(req: NextRequest) {
   const cancel = { status: 'cancelled' as const };
   const isMissing = (e: { message?: string } | null) => Boolean(e && (e.message ?? '').includes('deleted_at'));
 
+  // One update with every flag; if a column does not exist yet (optional
+  // migrations), set the others one at a time.
+  const wipe: Record<string, unknown> = { deleted_at: deletedAt, cancellation_notice: null, cancelled_by: null, fee_waived_at: null, free_pass_used: false };
+  async function markDeleted(id: string) {
+    const { error } = await supabaseAdmin.from('sessions').update(wipe).eq('id', id);
+    if (!error) return;
+    for (const [k, v] of Object.entries(wipe)) await supabaseAdmin.from('sessions').update({ [k]: v }).eq('id', id);
+  }
+
   // Cancel the row itself plus any duplicate rows at the exact same
   // (client, time) slot — recurring-sync sometimes leaves a twin that would
   // otherwise stay 'scheduled' and still receive a reminder.
@@ -75,8 +84,9 @@ export async function POST(req: NextRequest) {
       .select('id');
     let { data: cancelledRows, error: slotErr } = await cancelSlot(withMark);
     if (isMissing(slotErr)) ({ data: cancelledRows, error: slotErr } = await cancelSlot(cancel));
-    // A session that was already cancelled is skipped above; mark it too.
-    await supabaseAdmin.from('sessions').update({ deleted_at: deletedAt }).eq('id', session_id!);
+    // A session that was already cancelled is skipped above; mark it too, and wipe
+    // any cancellation / fee / free-pass record so nothing about it can count.
+    await markDeleted(session_id!);
     if (slotErr) {
       console.error('[sessions/delete] Supabase error:', dbError(slotErr));
       return NextResponse.json({ error: slotErr.message ?? 'Failed to delete session' }, { status: 500 });
@@ -90,6 +100,7 @@ export async function POST(req: NextRequest) {
       console.error('[sessions/delete] Supabase error:', dbError(error));
       return NextResponse.json({ error: error.message ?? 'Failed to delete session' }, { status: 500 });
     }
+    await markDeleted(session_id!);
     cancelled = 1;
   }
 
