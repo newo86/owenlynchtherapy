@@ -31,13 +31,14 @@ const GO: Record<AttentionKey, { section: AdminSection; sessionsFilter?: Session
 
 const ROWS = 3;
 
-function Row({ onClick, label, children }: { onClick: () => void; label: string; children: ReactNode }) {
+function Row({ onClick, label, children, after }: { onClick: () => void; label: string; children: ReactNode; after?: ReactNode }) {
   return (
     <li className="nd-li">
       <button type="button" className="nd-row" aria-label={label} onClick={onClick}>
         <span className="nd-main">{children}</span>
         <span className="nd-chev" aria-hidden>›</span>
       </button>
+      {after}
     </li>
   );
 }
@@ -107,8 +108,6 @@ export function NeedsDecision({ clients, tokens, events, drift, onChanged, onOpe
     );
   };
 
-  const receipts = notices.find(n => n.key === 'receipts');
-
   return (
     <div className="dt-group" data-needs-decision>
       {!phone && <h2 className="dt-h">Needs a decision <small>{decisions}</small></h2>}
@@ -127,13 +126,13 @@ export function NeedsDecision({ clients, tokens, events, drift, onChanged, onOpe
         )}
         <Group title="To check" count={notices.length} phone={phone}>
           {notices.map(n => (
-            <Row key={n.key} label={`${n.short}. ${n.action}`} onClick={() => onNavigate(GO[n.key].section, GO[n.key])}>{n.short}</Row>
+            <Row key={n.key} label={`${n.short}. ${n.action}`} onClick={() => onNavigate(GO[n.key].section, GO[n.key])}
+              after={n.key === 'receipts' && n.olderIds && n.olderIds.length > 0 ? (
+                <ClearOlderReceipts ids={n.olderIds} label="No receipt needed for the older ones"
+                  onDone={r => { setNote(r); onChanged(); }} />
+              ) : undefined}>{n.short}</Row>
           ))}
         </Group>
-        {receipts?.olderIds && receipts.olderIds.length > 0 && (
-          <ClearOlderReceipts ids={receipts.olderIds} label="Clear all older than 30 days"
-            onDone={r => { setNote(r); onChanged(); }} />
-        )}
         {note && <ReceiptNote note={note} onUndo={ids => void undoClear(ids)} onDismiss={() => setNote(null)} />}
         {decisions === 0 && !note && <p className="dt-hint">Nothing needs a decision right now.</p>}
       </div>

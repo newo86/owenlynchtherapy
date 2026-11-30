@@ -67,7 +67,9 @@ export function BeforeSession({ session, client, sessions, phone = false, onOpen
     [responses, client, sessions, session.id],
   );
 
-  const upcoming = session.status === 'scheduled' && dublinYmd(session.session_date) >= dublinYmd(new Date().toISOString());
+  // Open by default only until the session starts; closed afterwards.
+  const isPast = new Date(session.session_date).getTime() <= Date.now();
+  const upcoming = session.status === 'scheduled' && !isPast;
   const defaultOpen = upcoming && !privacy;
   const open = choice && choice.privacy === privacy ? choice.open : defaultOpen;
   const first = client.full_name.trim().split(/\s+/)[0] || 'their';
@@ -89,9 +91,12 @@ export function BeforeSession({ session, client, sessions, phone = false, onOpen
 
   // No results: one quiet line, nothing to open.
   if (!summary) {
+    // A session that has already happened with no questionnaires: nothing to show.
+    if (isPast) return null;
     return (
       <section ref={rootRef} className={`bs-card${phone ? ' is-phone' : ''}`} aria-labelledby={`bs-h-${session.id}`}>
         <h3 id={`bs-h-${session.id}`} className="bs-title">Before this session</h3>
+        {contextLine}
         <p className="bs-quiet">No questionnaires yet.</p>
       </section>
     );
@@ -108,7 +113,7 @@ export function BeforeSession({ session, client, sessions, phone = false, onOpen
         <button type="button" className="bs-toggle" aria-expanded={open} aria-controls={bodyId}
           onClick={() => setChoice({ open: !open, privacy })}>
           <span id={`bs-h-${session.id}`} className="bs-title">Before this session</span>
-          {privacy && !open && <span className="bs-tap">Tap to show</span>}
+          {privacy && !open && <span className="bs-tap">{phone ? 'Tap to show' : 'Show'}</span>}
           <Chevron open={open} />
         </button>
       </h3>

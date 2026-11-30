@@ -185,7 +185,7 @@
 .admin-root .ph-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .admin-root .ph-stat { background: var(--sd-card); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .admin-root .ph-stat b { font-size: 22px; font-variant-numeric: tabular-nums; }
-.admin-root .ph-stat span { font-size: 13px; color: var(--sd-ink-soft); }
+.admin-root .ph-stat span { font-size: 14px; color: var(--sd-ink-soft); }
 .admin-root .ph-pad { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .admin-root .ph-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .admin-root .ph-smallbtn { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--sd-pill); color: var(--sd-ink); font-weight: 600; cursor: pointer; }
@@ -287,3 +287,8 @@
 .admin-root .ph-quiet-line { margin: 0 2px; }
 .admin-root .ph-fix { display: flex; flex-direction: column; gap: 10px; padding: 0 12px 12px; }
 .admin-root .ph-fix .ph-opt { background: var(--sd-page); }
+
+.admin-root .ph-nd-part { white-space: nowrap; }
+
+.admin-root .ph-layer-head p { text-wrap: balance; }
+.admin-root .nowrap { white-space: nowrap; }

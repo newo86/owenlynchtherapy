@@ -13,8 +13,7 @@ import { dedupeSessions } from '../api';
 import { dublinYmd, longDay, shortDay, slotsNextWeek } from '../desktopToday';
 import { reminderStripState } from '../Dashboard';
 import { attentionNotices } from '../needsAttention';
-import { usePromptCounts } from '../usePaymentPrompt';
-import { FollowedQuiet } from '../FollowedQuiet';
+import { useFollowedCount, usePromptCounts } from '../usePaymentPrompt';
 import type { FreeTimes } from '../useFreeTimes';
 import type { DriftItem } from '@/lib/calendarDrift';
 import type { CalendarEvent, CalendarStatus, ClientRow, ReminderHealth, SessionRow, TokenRow } from '../types';
@@ -62,12 +61,14 @@ export function PhoneToday({
   const weekSlots = useMemo(() => slotsNextWeek(free.slots, todayYmd).slice(0, 6), [free.slots, todayYmd]);
   const strip = reminderStripState(reminderHealth);
   const pay = usePromptCounts(clients);
+  const followed = useFollowedCount(clients);
   const notices = useMemo(() => attentionNotices(clients, tokens, events, new Date()), [clients, tokens, events]);
   const parts = [
     pay.unpaid > 0 && `${pay.unpaid} not paid`,
     pay.failed > 0 && `${pay.failed} receipt not sent`,
     drift.length > 0 && `${drift.length} calendar ${drift.length === 1 ? 'difference' : 'differences'}`,
     notices.length > 0 && `${notices.length} to check`,
+    followed > 0 && `${followed} ${followed === 1 ? 'change' : 'changes'} followed from Google`,
   ].filter(Boolean) as string[];
 
   // A one-time peek so the swipe is discoverable (skipped with reduced motion).
@@ -142,11 +143,10 @@ export function PhoneToday({
 
         {parts.length > 0 && (
           <button type="button" className="ph-nd-line" onClick={onReview} data-needs-decision>
-            <span>{parts.join(' · ')}</span>
+            <span>{parts.map((p, i) => <span key={p} className="ph-nd-part">{p}{i < parts.length - 1 ? ' · ' : ''}</span>)}</span>
             <span className="ph-nd-go">Review <span aria-hidden>›</span></span>
           </button>
         )}
-        <FollowedQuiet onChanged={onReload} />
       </div>
     </>
   );

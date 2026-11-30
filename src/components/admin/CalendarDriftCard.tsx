@@ -6,7 +6,7 @@
 // choices as buttons; the server re-checks every choice before acting.
 
 import { useState } from 'react';
-import { utcToDublinLocal } from '@/lib/dateUtils';
+import { formatShortDay, utcToDublinLocal } from '@/lib/dateUtils';
 import type { DriftItem, DriftKind } from '@/lib/calendarDrift';
 import type { FixChoice } from '@/lib/calendarFix';
 import { adminFetch } from './api';
@@ -136,7 +136,7 @@ export function CalendarDriftCard({ items, onResolved, compact = false, bare = f
                 onClick={() => setOpenKey(k => (k === i.key ? null : i.key))}>
                 <span className="nd-main">
                   <b className="pii">{shortName(i.clientName)}</b>
-                  <span aria-hidden> · </span>{when(i.appStart ?? i.googleStart).split(',')[0]}
+                  <span aria-hidden> · </span>{formatShortDay((i.appStart ?? i.googleStart) as string)}
                   <span aria-hidden> · </span>{SHORT[i.kind]}
                 </span>
                 <span className="nd-chev" aria-hidden>›</span>

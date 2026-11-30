@@ -91,7 +91,8 @@
 .admin-root .nd-main { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .admin-root .nd-main b { font-weight: 600; }
 .admin-root .nd-chev { color: var(--sd-ink-soft); font-size: 22px; line-height: 1; flex: none; }
-.admin-root .nd-more { padding: 4px 4px 12px; }
+.admin-root .nd-more { padding: 4px 4px 0; }
+.admin-root .nd-more .drift-actions { margin-bottom: 6px; }
 .admin-root .dt-nd .drift-list { gap: 0; }
 .admin-root .dt-nd .nd-group > .is-bare { margin: 0; }
 .admin-root .dt-nd .nd-group .dt-link { margin-top: 2px; }
@@ -115,7 +116,8 @@
 .admin-root .dt-nd .pp-list, .admin-root .dt-nd .drift-list { gap: 14px; display: flex; flex-direction: column; }
 .admin-root .dt-nd .pp-row, .admin-root .dt-nd .pp-row:first-child { border-top: 0; padding-top: 0; }
 .admin-root .dt-nd .pp-row.is-notice, .admin-root .dt-nd .drift-item.is-notice { display: flex; gap: 12px; align-items: flex-start; }
-.admin-root .dt-nd .drift-item { border-top: 0; padding: 0; }
+.admin-root .dt-nd .drift-item:not(.nd-li) { border-top: 0; padding: 0; }
+.admin-root .dt-nd .drift-item.nd-li { padding: 0; }
 .admin-root .dt-nd .drift-line { margin: 0 0 4px; font-size: 16px; color: var(--sd-ink); }
 .admin-root .dt-nd .drift-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .admin-root .dt-fg-line { margin: 0 2px; font-size: 14px; color: var(--sd-ink-soft); }
@@ -245,8 +247,12 @@
 .admin-root .dt-more-txt { flex: 1; display: flex; flex-direction: column; }
 .admin-root .dt-more-txt b { font-weight: 600; }
 .admin-root .dt-more-txt > span { font-size: 14px; color: var(--sd-ink-soft); }
-.admin-root .dt-more-chev { transition: transform 150ms; color: var(--sd-ink-soft); }
-.admin-root .dt-more[open] .dt-more-chev { transform: rotate(180deg); }
+.admin-root .dt-more-chev { transition: transform 150ms; color: var(--sd-ink-soft); display: grid; place-items: center; }
+.admin-root .dt-more-chev svg { width: 20px; height: 20px; }
+.admin-root .dt-more[open] .dt-more-chev { transform: rotate(90deg); }
+.admin-root .dt-opt-chev { color: var(--sd-ink-soft); display: grid; place-items: center; flex: none; transition: transform 150ms; }
+.admin-root .dt-opt-chev svg { width: 20px; height: 20px; }
+.admin-root .dt-opt.is-open .dt-opt-chev { transform: rotate(90deg); }
 .admin-root .dt-more-body { padding: 8px 16px 20px; }
 /* The old calendar's own yellow "schedule" button: the band already has the one primary. */
 .admin-root .dt-more-body .admin-cal-actions { display: none !important; }
@@ -421,7 +427,7 @@
 .admin-root .sem-chips button { min-height: 44px; min-width: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--sd-card); color: var(--sd-ink); font: inherit; font-weight: 600; cursor: pointer; box-shadow: inset 0 0 0 1px var(--sd-line); }
 .admin-root .sem-chips button[aria-pressed="true"] { background: var(--sd-pill); box-shadow: inset 0 0 0 2px var(--sd-ink); }
 .admin-root .sem-delete { color: var(--sd-danger); }
-.admin-root .sem-foot { display: flex; gap: 10px; flex-wrap: wrap; }
+.admin-root .sem-foot { display: flex; gap: 10px; flex-wrap: wrap; position: sticky; bottom: 0; background: var(--sd-page); padding: 12px 0 max(12px, env(safe-area-inset-bottom, 0px)); margin-top: auto; }
 .admin-root .sem-body .dt-more { margin-top: 0; }
 @media (max-width: 768px) {
   .admin-root .sem { top: 0; left: 0; transform: none; width: 100vw; height: 100dvh; max-height: none; border-radius: 0; }
@@ -451,7 +457,7 @@
 .admin-root .bs-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-root .bs-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 14px; border-radius: 999px; background: var(--sd-pill); color: var(--sd-ink); font-size: 15px; line-height: 1.25; border: 0; font-family: inherit; }
 .admin-root .bs-more { min-height: 44px; cursor: pointer; background: var(--sd-card); border: 1.5px solid var(--sd-ink); font-weight: 600; }
-.admin-root .bs-new { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--sd-action); color: var(--sd-on-action); }
+.admin-root .bs-new { flex: none; white-space: nowrap; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--sd-action); color: var(--sd-on-action); }
 .admin-root .bs-rank { width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--sd-rail); color: #fff; font-size: 13px; font-weight: 600; display: inline-grid; place-items: center; }
 .admin-root .bs-line { margin: 0; font-size: 15px; line-height: 1.45; }
 .admin-root .bs-quiet { margin: 0; font-size: 15px; line-height: 1.45; color: var(--sd-ink-soft); }
@@ -460,3 +466,7 @@
 .admin-root .bs-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; width: 100%; background: transparent; border: 0; border-top: 1px solid var(--sd-line); padding: 0; font: inherit; font-size: 16px; font-weight: 600; color: var(--sd-ink); cursor: pointer; text-align: left; }
 .admin-root .bs-link:hover { background: var(--sd-action-soft); }
 .admin-root .bs-card.is-phone .bs-chip { font-size: 15px; }
+.admin-root #client-results { scroll-margin-top: 24px; }
+
+.admin-root .dt-panel .dt-chip { background: var(--sd-page); }
+.admin-root .dt-panel .dt-chip[aria-pressed="true"] { background: var(--sd-pill); }

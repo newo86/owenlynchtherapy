@@ -19,7 +19,7 @@ interface Props {
   client: ClientRow;
   onClose: () => void;
   onSuccess: () => void;
-  /** Opens the client's page (the editor closes first). */
+  /** Opens the client's page (no longer linked from the editor). */
   onOpenClient?: (client: ClientRow) => void;
 }
 
@@ -54,9 +54,10 @@ function Seg<T extends string>({ label, value, options, onChange }: {
   );
 }
 
-export function SessionEditModal({ session, client, onClose, onSuccess, onOpenClient }: Props) {
+export function SessionEditModal({ session, client, onClose, onSuccess }: Props) {
   const uid = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const deleteRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLInputElement>(null);
@@ -99,6 +100,8 @@ export function SessionEditModal({ session, client, onClose, onSuccess, onOpenCl
     // once, on open
   }, []);
 
+  // Choosing Delete brings its confirmation into view (Save and Cancel are hidden meanwhile).
+  useEffect(() => { if (deleting) deleteRef.current?.scrollIntoView({ block: 'center' }); }, [deleting]);
   const onCloseRef = useRef(onClose);
   useEffect(() => { onCloseRef.current = onClose; });
   useEffect(() => {
@@ -204,12 +207,6 @@ export function SessionEditModal({ session, client, onClose, onSuccess, onOpenCl
         </div>
 
         <form className="sem-body" onSubmit={save} noValidate>
-          {onOpenClient && (
-            <button type="button" className="dt-link" onClick={() => { onClose(); onOpenClient(client); }}>
-              Open <span className="pii">{first}</span>&rsquo;s page
-            </button>
-          )}
-
           <div className="sem-row">
             <div className="sem-field">
               <label htmlFor={`${uid}-date`}>Date</label>
@@ -255,7 +252,7 @@ export function SessionEditModal({ session, client, onClose, onSuccess, onOpenCl
             <textarea id={`${uid}-notes`} className="sem-input sem-notes" rows={3} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Private session notes" />
           </div>
 
-          <DtDisclosure title="Fix a mistake" sub="Session status and payment status">
+          <DtDisclosure title="Status and payment" sub="Session status and payment status">
             <Seg label="Session status" value={status} onChange={setStatus} options={[
               { id: 'scheduled', label: 'Scheduled' }, { id: 'attended', label: 'Attended' },
               { id: 'cancelled', label: 'Cancelled' }, { id: 'no_show', label: 'No show' }]} />
@@ -291,16 +288,18 @@ export function SessionEditModal({ session, client, onClose, onSuccess, onOpenCl
           {error && <p className="sem-err" id={errId} role="alert">{error}</p>}
 
           {session.payment_status === 'paid' || session.payment_status === 'refunded' ? null : deleting ? (
-            <DeleteSessionConfirm sessionId={session.id} first={first} phone={false} onKeep={() => setDeleting(false)}
-              onDeleted={() => { onSuccess(); onClose(); }} />
+            <div ref={deleteRef}>
+              <DeleteSessionConfirm sessionId={session.id} first={first} phone={false} onKeep={() => setDeleting(false)}
+                onDeleted={() => { onSuccess(); onClose(); }} />
+            </div>
           ) : (
             <button type="button" className="dt-link sem-delete" onClick={() => setDeleting(true)}>Delete this session</button>
           )}
 
-          <div className="sem-foot">
+          {!deleting && <div className="sem-foot">
             <SageButton type="submit" variant="primary" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</SageButton>
             <SageButton type="button" variant="secondary" onClick={onClose}>Cancel</SageButton>
-          </div>
+          </div>}
         </form>
       </div>
     </>

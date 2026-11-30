@@ -37,6 +37,19 @@ export function repeatFor(slot: FreeSlot, current: Repeat): Repeat {
   return current;
 }
 
+/** Sessions already booked ahead for a client (not cancelled, still to come): the next one and its rhythm
+ *  (read from the gap between the next two; a single one is "once"). Null when nothing is booked ahead. */
+export function bookedAhead(c: ClientRow, now: Date): { next: string; repeat: Repeat } | null {
+  const future = dedupeSessions(c.sessions)
+    .filter(s => s.status === 'scheduled' && new Date(s.session_date).getTime() > now.getTime())
+    .map(s => s.session_date)
+    .sort((a, b) => new Date(a).getTime() - new Date(b).getTime());
+  if (future.length === 0) return null;
+  if (future.length === 1) return { next: future[0], repeat: 'once' };
+  const days = Math.round((new Date(future[1]).getTime() - new Date(future[0]).getTime()) / 86_400_000);
+  return { next: future[0], repeat: days >= 12 && days <= 16 ? 'biweekly' : days <= 8 ? 'weekly' : 'once' };
+}
+
 /** The first free time that fits a repeat (a weekly client gets a time free every week); null when none does. */
 export function firstFittingSlot(slots: FreeSlot[], repeat: Repeat): FreeSlot | null {
   return slots.find(s => !repeatClashes(s, repeat)) ?? null;

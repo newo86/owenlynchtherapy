@@ -140,7 +140,7 @@ describe('C–NIP–2 written summary', () => {
   it('names strong preferences, neutral scales and topics to discuss', async () => {
     const { summariseCnip } = await import('./cnip');
     const out = summariseCnip('Jane', withBands({ tl_ntl: 'strong_left', bw_nbw: 'strong_right' }), ['frequency', 'dislike']);
-    expect(out[0]).toBe('Jane would like a therapist who takes the lead and gives sessions structure and doesn’t set work between sessions.');
+    expect(out[0]).toBe('Jane would like a therapist who takes the lead, with structure in sessions and doesn’t set work between sessions.');
     expect(out[1]).toMatch(/^No strong preference about focusing on the past or the present, /);
     expect(out[2]).toBe('They would like to talk about how often to meet and something they would dislike or despise happening in therapy.');
   });

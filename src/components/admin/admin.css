@@ -2039,7 +2039,7 @@
 .admin-qa-summary .admin-qa-quiet { color: var(--sd-ink-soft); font-size: 14px; }
 .admin-qa-summary ul.admin-qa-chips { gap: 8px; list-style: none; padding: 0; margin: 4px 0 0; flex-direction: row; }
 .admin-qa-summary .admin-qa-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 14px; border-radius: 999px; background: var(--sd-pill); color: var(--sd-ink); font-size: 15px; }
-.admin-qa-new { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--sd-action); color: var(--sd-on-action); }
+.admin-qa-new { flex: none; white-space: nowrap; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--sd-action); color: var(--sd-on-action); }
 .admin-qa-resultshead { margin: 4px 0 -8px; }
 .admin-qa-summary b { font-weight: 600; color: var(--sd-ink); }
 .admin-qa-summary ul { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }

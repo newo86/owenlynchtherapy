@@ -44,11 +44,11 @@ describe('moneySummary: cancelled and missed', () => {
 });
 
 describe('cancelledYearLine', () => {
-  it('lists what there is and leaves out zeros', () => {
-    expect(cancelledYearLine({ late: 2, free: 2, byYou: 1, noShow: 1, notRecorded: 0 })).toBe('This year: 2 late, 2 in time, 1 by you, 1 no-show');
-    expect(cancelledYearLine({ late: 0, free: 3, byYou: 0, noShow: 2, notRecorded: 1 })).toBe('This year: 3 in time, 2 no-shows');
+  it('lists what there is and leaves out zeros, with a non-breaking hyphen', () => {
+    expect(cancelledYearLine({ late: 2, free: 2, byYou: 1, noShow: 1, notRecorded: 0 })).toBe('Cancelled this year: 2 late, 2 in time, 1 by you · 1 no\u2011show');
+    expect(cancelledYearLine({ late: 0, free: 3, byYou: 0, noShow: 2, notRecorded: 1 })).toBe('Cancelled this year: 3 in time · 2 no\u2011shows');
   });
   it('says so when there is nothing', () => {
-    expect(cancelledYearLine({ late: 0, free: 0, byYou: 0, noShow: 0, notRecorded: 0 })).toMatch(/no cancellations/);
+    expect(cancelledYearLine({ late: 0, free: 0, byYou: 0, noShow: 0, notRecorded: 0 })).toBe('Cancelled this year: none');
   });
 });

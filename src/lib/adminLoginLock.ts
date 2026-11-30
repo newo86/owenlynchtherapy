@@ -18,7 +18,7 @@ import { verifyAdminPassword } from '@/lib/adminPassword';
 export const LOGIN_FAIL_LIMIT = 30;
 export const LOGIN_FAIL_WINDOW_MS = 60 * 60 * 1000;
 const BUCKET = 'admin-login-fail';
-export const LOGIN_PAUSED_MESSAGE = 'Sign-in is paused for an hour after too many wrong passwords. Please try again later.';
+export const LOGIN_PAUSED_MESSAGE = 'Too many wrong passwords, so sign-in is paused for an hour. If two-factor is on, your 6-digit code still lets you in.';
 
 let memLockedUntil = 0;
 

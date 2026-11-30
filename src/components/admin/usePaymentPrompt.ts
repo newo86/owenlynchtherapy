@@ -70,3 +70,21 @@ export function usePromptCounts(refreshOn?: unknown): { unpaid: number; failed: 
   }, [refreshOn]);
   return counts;
 }
+
+/** How many changes the app followed from Google that can still be undone (for the one quiet line on phone Today). */
+export function useFollowedCount(refreshOn?: unknown): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await adminFetch('/api/admin/calendar/followed');
+        if (!res.ok || !alive) return;
+        const items: Array<{ undone?: boolean }> = (await res.json()).items ?? [];
+        if (alive) setN(items.filter(i => !i.undone).length);
+      } catch { /* no count: the line just leaves it out */ }
+    })();
+    return () => { alive = false; };
+  }, [refreshOn]);
+  return n;
+}

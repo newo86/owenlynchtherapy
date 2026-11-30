@@ -97,7 +97,10 @@ export function AuthGate({ children }: Props) {
               />
               </>
             ) : (
+              <>
+              <label htmlFor="signin-code" style={{ display: 'block', fontSize: 14, margin: '0 0 6px' }}>6-digit code</label>
               <input
+                id="signin-code"
                 type="text"
                 inputMode="numeric"
                 autoComplete="one-time-code"
@@ -110,9 +113,10 @@ export function AuthGate({ children }: Props) {
                 className="admin-input"
                 style={{ letterSpacing: '0.4em', textAlign: 'center', fontSize: 18 }}
               />
+              </>
             )}
             {error && (
-              <p style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--sd-danger)' }}>{error}</p>
+              <p role="alert" style={{ margin: '10px 0 0', fontSize: 14, color: /paused/i.test(error) ? 'var(--sd-ink)' : 'var(--sd-danger)' }}>{error}</p>
             )}
             <button type="submit" disabled={busy} className="admin-btn-primary" style={{ marginTop: 18, width: '100%', justifyContent: 'center' }}>
               {busy ? (mfaStep ? 'Verifying…' : 'Signing in…') : (mfaStep ? 'Verify' : 'Continue')}

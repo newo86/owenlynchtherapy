@@ -75,7 +75,14 @@ export function PhoneMoney({ clients, onOpenSession, onChanged, fullMoney }: Mon
   const m = useMemo(() => moneySummary(clients, new Date()), [clients]);
   const total = m.methods.reduce((n, x) => n + x.cents, 0) || 1;
   const rows = showAll ? m.unpaid : m.unpaid.slice(0, 6);
-  const recent = m.paidNow.slice().sort((a, b) => new Date(b.s.session_date).getTime() - new Date(a.s.session_date).getTime()).slice(0, 5);
+  // Last five paid in the past 30 days, newest first.
+  const recent = useMemo(() => {
+    const now = Date.now();
+    return m.paidNow
+      .filter(x => { const t = new Date(x.s.session_date).getTime(); return t <= now && t >= now - 30 * 86_400_000; })
+      .sort((a, b) => new Date(b.s.session_date).getTime() - new Date(a.s.session_date).getTime())
+      .slice(0, 5);
+  }, [m]);
 
   return (
     <>
@@ -131,8 +138,8 @@ export function PhoneMoney({ clients, onOpenSession, onChanged, fullMoney }: Mon
         </>
       )}
 
-      <DtDisclosure id="money-detail" title="Income report, monthly chart and statement import"
-        sub="The full income report, the CSV for your accountant, the weekly report email and the Revolut statement import">
+      <DtDisclosure id="money-detail" title="Reports and statement import"
+        sub="Income report, accountant CSV, weekly report email, Revolut statement import">
         {fullMoney}
       </DtDisclosure>
     </>

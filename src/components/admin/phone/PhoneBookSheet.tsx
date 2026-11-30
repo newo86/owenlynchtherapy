@@ -10,10 +10,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { adminFetch } from '../api';
 import { CADENCE_LABEL, checkTime, type Cadence, type FreeSlot } from '../freeSlots';
-import { shortDay, firstName } from '../desktopToday';
+import { shortDay, firstName, dublinYmd } from '../desktopToday';
 import type { FreeTimes } from '../useFreeTimes';
 import type { ClientRow } from '../types';
-import { firstFittingSlot, lastFormat, REPEAT_LABEL, REPEAT_WORDS, repeatClashes, repeatFor, usualRepeat, type Repeat } from './phoneHelpers';
+import { bookedAhead, firstFittingSlot, lastFormat, REPEAT_LABEL, REPEAT_WORDS, repeatClashes, repeatFor, usualRepeat, type Repeat } from './phoneHelpers';
 
 interface Props {
   clients: ClientRow[];
@@ -38,7 +38,9 @@ export function PhoneBookSheet({ clients, free, title, initialClientId, initialS
   // A time Owen tapped (a chip on Today) is kept; otherwise the sheet starts on
   // the first free time that fits the client's rhythm.
   const tapped = initialSlot ? free.slots.find(s => s.local === initialSlot) ?? { local: initialSlot, startMs: 0, cadence: 'once' as Cadence } : undefined;
-  const startRepeat: Repeat = initialClient ? usualRepeat(initialClient) : 'weekly';
+  // Someone already booked ahead is booked Once (it would double up); only a client with nothing ahead gets their rhythm.
+  const rhythmFor = (c: ClientRow): Repeat => (bookedAhead(c, new Date()) ? 'once' : usualRepeat(c));
+  const startRepeat: Repeat = initialClient ? rhythmFor(initialClient) : 'weekly';
   const startSlot = tapped ?? firstFittingSlot(free.slots, startRepeat) ?? free.slots[0];
   const [clientId, setClientId] = useState(initialClient?.id ?? '');
   const [format, setFormat] = useState<'in_person' | 'online'>(initialClient ? lastFormat(initialClient) : 'in_person');
@@ -59,6 +61,7 @@ export function PhoneBookSheet({ clients, free, title, initialClientId, initialS
   const firstField = useRef<HTMLSelectElement>(null);
 
   const client = active.find(c => c.id === clientId);
+  const ahead = client ? bookedAhead(client, new Date()) : null;
   const clash = repeatClashes(slot, repeat);
   const needsFee = Boolean(client && !client.session_fee);
   const feeCents = needsFee ? Math.round(Number(fee) * 100) : client?.session_fee ?? 0;
@@ -77,7 +80,7 @@ export function PhoneBookSheet({ clients, free, title, initialClientId, initialS
     if (!c) return;
     setFormat(lastFormat(c));
     // The client's own rhythm first, then the first free time that fits it.
-    const rhythm = usualRepeat(c);
+    const rhythm = rhythmFor(c);
     if (slotChosen && slot) { setRepeat(repeatFor(slot, rhythm)); return; }
     const fit = firstFittingSlot(free.slots, rhythm);
     if (fit) { setSlot(fit); setRepeat(rhythm); }
@@ -151,6 +154,11 @@ export function PhoneBookSheet({ clients, free, title, initialClientId, initialS
               <button key={r} type="button" role="radio" aria-checked={repeat === r} onClick={() => setRepeat(r)}>{REPEAT_LABEL[r]}</button>
             ))}
           </div>
+          {ahead && (
+            <p className="ph-note">
+              Already booked{ahead.repeat === 'once' ? '' : ` ${REPEAT_WORDS[ahead.repeat] === 'every week' ? 'weekly' : REPEAT_WORDS[ahead.repeat]}`} · next {shortDay(dublinYmd(ahead.next))}
+            </p>
+          )}
           {clash && (
             <p className="ph-warn" role="alert">
               {slot?.cadence === 'fortnightly'

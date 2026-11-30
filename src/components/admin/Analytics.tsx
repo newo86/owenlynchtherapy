@@ -526,7 +526,7 @@ function CnipSection({ responses, nameOf, compact }: { responses: ResponseRow[];
               <div className="admin-qa-scalefoot">
                 <span>{label}</span>
                 {delta !== null && delta !== 0 && (
-                  <span className="admin-qa-muted">{delta > 0 ? `${Math.abs(delta)} towards ${s.leftPole.toLowerCase()}` : `${Math.abs(delta)} towards ${s.rightPole.toLowerCase()}`} since {formatDate(prev!.submitted_at)}</span>
+                  <span className="admin-qa-muted">Moved {Math.abs(delta)} towards {(delta > 0 ? s.leftPole : s.rightPole).toLowerCase().replace(/^focusing on /, '')} since {formatDate(prev!.submitted_at)}</span>
                 )}
               </div>
             </li>

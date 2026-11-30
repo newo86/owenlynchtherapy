@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useFreeTimes } from '../useFreeTimes';
 import { Waitlist } from '../Waitlist';
+import { FollowedQuiet } from '../FollowedQuiet';
 import { FormsBody } from '../DesktopForms';
 import { SettingsOverview } from '../SettingsOverview';
 import { SettingsPanel } from '../SettingsPanel';
@@ -193,8 +194,11 @@ export function PhoneApp(p: Props) {
       case 'money':
         return { title: 'Money', sub: `${monthName} so far`, body: <PhoneMoney clients={clients} onChanged={refresh} onOpenSession={(id, o) => openSession(id, o)} fullMoney={p.fullMoney} /> };
       case 'decisions':
-        return { title: 'Needs a decision', sub: 'Tap one to open it', body: <NeedsDecision phone clients={clients} tokens={p.tokens} events={p.events} drift={p.drift}
-          onChanged={refresh} onOpenSession={id => openSession(id, 'paid')} onNavigate={navigate} /> };
+        return { title: 'Needs a decision', sub: 'Tap one to open it', body: <>
+          <NeedsDecision phone clients={clients} tokens={p.tokens} events={p.events} drift={p.drift}
+            onChanged={refresh} onOpenSession={id => openSession(id, 'paid')} onNavigate={navigate} />
+          <FollowedQuiet onChanged={refresh} />
+        </> };
       case 'forms':
         return { title: 'Forms', sub: 'Send to a client, or download a PDF', body: <FormsBody clients={clients} submissions={p.submissions} tokens={p.tokens} formsTab={p.formsTab} onNewClient={p.onNewClient} /> };
       case 'waitlist':

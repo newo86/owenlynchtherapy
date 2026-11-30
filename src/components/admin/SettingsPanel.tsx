@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { adminFetch } from './api';
-import { BackupDialog } from './BackupDialog';
 import type { PracticeSettings } from '@/lib/practiceSettings';
 
 // Practice Settings (Platform plan, Phase 1).
@@ -58,8 +57,6 @@ export function SettingsPanel() {
   const [saving, setSaving] = useState(false);
   const [storageUnavailable, setStorageUnavailable] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'error'; msg: string } | null>(null);
-  const [backupOpen, setBackupOpen] = useState(false);
-  const [backupNote, setBackupNote] = useState<{ kind: 'ok' | 'error'; msg: string } | null>(null);
   const [testEmail, setTestEmail] = useState('');
   const [testBusy, setTestBusy] = useState(false);
   const [testNote, setTestNote] = useState<{ kind: 'ok' | 'error'; msg: string } | null>(null);
@@ -384,29 +381,6 @@ export function SettingsPanel() {
           </span>
         )}
       </div>
-
-      <section className="admin-card" style={{ padding: 24, marginTop: 8 }}>
-        <h2 className="admin-h2" style={{ marginBottom: 4 }}>Backup</h2>
-        <p style={{ fontSize: 12, color: 'var(--ink-muted)', margin: '0 0 16px', maxWidth: 560 }}>
-          Downloads a complete copy of your practice data (clients, sessions, payments,
-          intake forms, waitlist) as one file to keep on your own computer. Your data
-          always stays in your database; this is an extra copy for peace of mind.
-        </p>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-          <button className="admin-btn-secondary" onClick={() => { setBackupNote(null); setBackupOpen(true); }}>
-            Download backup
-          </button>
-          {backupNote && (
-            <span role="status" style={{
-              fontSize: 13,
-              color: backupNote.kind === 'ok' ? 'var(--sd-rail)' : 'var(--sd-danger)',
-            }}>
-              {backupNote.msg}
-            </span>
-          )}
-        </div>
-        {backupOpen && <BackupDialog onClose={() => setBackupOpen(false)} onDone={n => { setBackupNote(n); setBackupOpen(false); }} />}
-      </section>
 
       <section className="admin-card" style={{ padding: 24, marginTop: 8 }}>
         <h2 className="admin-h2" style={{ marginBottom: 4 }}>Test receipt email</h2>

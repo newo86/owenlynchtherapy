@@ -9,7 +9,7 @@
 // opening a page or choosing an option emails nobody.
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { Bell, CalendarX, Receipt, Video, Wallet } from 'lucide-react';
+import { Bell, CalendarX, Pencil, Receipt, Video, Wallet } from 'lucide-react';
 import { PRACTICE } from '@/practice.config';
 import { formatClock24 } from '@/lib/dateUtils';
 import { adminFetch, displayFee } from '../api';
@@ -22,7 +22,7 @@ import { IconChart, IconClose, IconDone, IconForms, IconMail, IconMoney, IconMov
 import type { FreeTimes } from '../useFreeTimes';
 import type { ClientRow, SessionRow } from '../types';
 import { OutcomeChooser } from '../OutcomeChooser';
-import { cancelKind, KIND_LABEL } from '@/lib/cancellations';
+import { cancelKind, KIND_LABEL, owesFee } from '@/lib/cancellations';
 import { setReceiptNotNeeded } from '../receiptActions';
 import { PhoneOpt } from './PhoneOpt';
 import { BeforeSession } from '../BeforeSession';
@@ -72,6 +72,8 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
   const viaStripe = paid && Boolean(session.stripe_payment_intent_id);
   const scheduled = session.status === 'scheduled';
   const cancelled = session.status === 'cancelled';
+  // A late cancellation or no-show that still owes its fee can be marked paid too.
+  const canMarkPaid = !cancelled || owesFee(session, new Date());
   const attended = session.status === 'attended';
   const online = session.session_format === 'online';
   const first = firstName(client.full_name);
@@ -249,6 +251,9 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
     } catch { setMsg({ ok: false, text: 'No connection. The session is still booked.' }); } finally { setBusy(false); }
   }
 
+  // The Fix a mistake line names what is actually inside.
+  const fixSub = ['Edit', scheduled && 'cancel', !paid && session.payment_status !== 'refunded' && 'delete', paid && !session.receipt_sent_at && 'no receipt needed']
+    .filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()).replace(/, ([^,]*)$/, ' or $1').replace(/^Edit or /, 'Edit or ');
   const formCount = Number(forms.values) + Number(forms.cnip);
   const formNames = [forms.values && 'the Values questionnaire', forms.cnip && 'the Therapy preferences questionnaire'].filter(Boolean).join(' and ');
   const reminderLine = optedOut ? 'Reminders are turned off for this client'
@@ -261,7 +266,7 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
         <div className="ph-layer-head">
           <div>
             <h2 id={titleId} className="pii">{client.full_name}</h2>
-            <p>{longDay(ymd)}, {clockTime(session.session_date)} · {online ? 'Online' : 'In person'}</p>
+            <p>{longDay(ymd)}, {clockTime(session.session_date)} · <span className="nowrap">{online ? 'Online' : 'In person'}</span></p>
           </div>
           <button type="button" className="ph-close" ref={closeRef} onClick={onClose} aria-label="Close and go back"><IconClose /></button>
         </div>
@@ -273,7 +278,7 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
           <section className="ph-card" aria-label="Where this session stands">
             <ul className="ph-status">
               <li className={firstReminder ? 'is-ok' : ''}><Bell aria-hidden /> {reminderLine}</li>
-              <li className={paid ? 'is-ok' : ''}><Wallet aria-hidden /> {paid ? (viaStripe ? 'Paid by Stripe' : 'Paid') : cancelled ? 'Cancelled' : `Not paid yet · ${fee}`}</li>
+              <li className={paid ? 'is-ok' : ''}><Wallet aria-hidden /> {paid ? (viaStripe ? 'Paid by Stripe' : 'Paid') : cancelled && !canMarkPaid ? 'Cancelled' : `Not paid yet · ${fee}`}</li>
               {paid && <li className={session.receipt_sent_at ? 'is-ok' : ''}><Receipt aria-hidden /> {session.receipt_sent_at ? `Receipt sent ${when(session.receipt_sent_at)}` : session.receipt_not_needed_at ? 'No receipt needed' : 'No receipt sent'}</li>}
               {attended && <li className="is-ok"><IconDone /> Attended</li>}
               {kind && <li>{KIND_LABEL[kind]}{session.fee_waived_at ? ' · not charged' : ''}</li>}
@@ -293,14 +298,14 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
               <p className="ph-note">This session is paid{viaStripe ? ' by Stripe' : ''}.</p>
               {!viaStripe && <button type="button" className="ph-quiet" disabled={busy} onClick={() => void markUnpaid()}>Mark as not paid</button>}
             </PhoneOpt>
-          ) : !cancelled && (
+          ) : canMarkPaid && (
             <PhoneOpt icon={<IconMoney />} title="Mark as paid" sub={`${fee} · no receipt is emailed`} open={openOpt === 'paid'} onToggle={() => toggle('paid')} headRef={reg('paid')}>
               <PayHow value={payVia} onChange={setPayVia} disabled={busy} />
               <button type="button" className="ph-do" disabled={busy} onClick={() => void markPaid()}>{busy ? 'Saving…' : `Mark ${fee} as paid`}</button>
               <p className="ph-note">No email goes to <span className="pii">{first}</span>.</p>
             </PhoneOpt>
           )}
-          {!paid && !cancelled && prompt.inPrompt && (prompt.snoozed
+          {!paid && canMarkPaid && prompt.inPrompt && (prompt.snoozed
             ? <p className="ph-note ph-quiet-line">Asking again tomorrow morning.</p>
             : <button type="button" className="ph-quiet ph-quiet-btn" disabled={busy} onClick={() => void askTomorrow()}>Ask me tomorrow</button>)}
           {paid && (
@@ -385,11 +390,11 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
             </button>
           </div>
 
-          <DtDisclosure id="fix-a-mistake" title="Fix a mistake" sub="Edit, cancel, delete" defaultOpen={initialOption === 'cancel' || initialOption === 'delete'}>
+          <DtDisclosure id="fix-a-mistake" title="Fix a mistake" sub={fixSub} defaultOpen={initialOption === 'cancel' || initialOption === 'delete'}>
             <div className="ph-fix">
           <div className="ph-opt">
             <button type="button" className="ph-opt-head" onClick={onEditSession}>
-              <span className="ph-ic" aria-hidden><IconMove /></span>
+              <span className="ph-ic" aria-hidden><Pencil /></span>
               <span className="ph-txt"><b>Edit</b><span>Time, format, fee and notes</span></span>
               <span className="ph-chev" aria-hidden><IconChevronRight /></span>
             </button>

@@ -25,7 +25,7 @@ interface Spec {
 // Tuesday 4–8pm and Friday 3–7pm, as Owen's real week runs. Names are invented.
 const SPECS: Spec[] = [
   { id: 'demo-c1', name: 'Aoife Example', email: 'aoife@example.com', day: 'tue', time: '16:00', every: 1, fee: 8000, format: 'in_person', status: 'active', from: -6, to: 5 },
-  { id: 'demo-c2', name: 'Ciara Sample', email: 'ciara@example.com', day: 'tue', time: '17:00', every: 1, fee: 5000, format: 'online', status: 'active', lowCost: true, unpaidWeeks: [-1, -2], from: -6, to: 5 },
+  { id: 'demo-c2', name: 'Ciara Sample', email: 'ciara@example.com', day: 'tue', time: '17:00', every: 1, fee: 5000, format: 'online', status: 'active', lowCost: true, unpaidWeeks: [-1], from: -6, to: 5 },
   { id: 'demo-c3', name: 'Tom Placeholder', email: 'tom@example.com', day: 'tue', time: '18:00', every: 2, fee: 8000, format: 'in_person', status: 'active', from: -6, to: 4 },
   { id: 'demo-c4', name: 'Sam Tester', email: 'sam@example.com', day: 'fri', time: '15:00', every: 1, fee: 8000, format: 'in_person', status: 'active', unpaidWeeks: [-1], from: -6, to: 5 },
   { id: 'demo-c5', name: 'Nora Invented', email: 'nora@example.com', day: 'fri', time: '16:00', every: 2, fee: 8000, format: 'online', status: 'active', from: -6, to: 4 },
@@ -160,7 +160,8 @@ export function buildDemoWorld(nowMs: number, opts: { calendarConnected?: boolea
         if (m.status === 'cancelled') s.gcal_event_id = null;
       }
       own.push(s);
-      if (unpaid) {
+      // Did they pay? only asks about sessions from the last 7 days; older unpaid ones are counted elsewhere.
+      if (unpaid && new Date(when).getTime() >= nowMs - 7 * 86_400_000) {
         prompts.push({
           session_id: s.id, session_date: when, fee: spec.fee,
           label: `${spec.name.split(' ')[0]} ${spec.name.split(' ')[1][0]}.`,
