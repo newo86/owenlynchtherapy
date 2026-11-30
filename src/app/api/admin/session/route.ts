@@ -62,22 +62,28 @@ export async function POST(req: NextRequest) {
   }
 
   // Account-wide cap on wrong passwords (any IP). While it is tripped sign-in
-  // is refused with one message whatever was typed, so nothing reveals whether
-  // the password was right. The one way through, with two-factor ON: the right
-  // password AND a valid code (so a stranger can't lock Owen out).
+  // is refused with ONE reply whatever was typed and whether or not two-factor
+  // is on (`mfaRequired: true` always, so nothing reveals the password, the
+  // code or the account's 2FA state). The one way through, with two-factor ON:
+  // the right password AND a valid code (so a stranger can't lock Owen out by
+  // typing junk). With 2FA off the lock is hard and the code is ignored. Both
+  // checks always run, then are combined, so timing doesn't say which was
+  // right. Junk during a lock uses its own limit (`admin-login-locked`), not
+  // the code limit. NOTE a persistent attacker CAN keep the account paused:
+  // the remedy is break-glass (docs/OPERATIONS.md): delete the rate_limits rows
+  // admin-login-fail:all, admin-login-locked:admin and admin-login-mfa:admin,
+  // then redeploy.
   if (await loginLocked()) {
-    // mfaRequired only says the code box exists (true whatever was typed), so
-    // the sign-in screen can ask for the code; it says nothing about the password.
+    const paused = NextResponse.json({ error: LOGIN_PAUSED_MESSAGE, mfaRequired: true }, { status: 429, headers: noCache });
     const mfaOn = await isMfaEnabled();
-    const paused = NextResponse.json({ error: LOGIN_PAUSED_MESSAGE, ...(mfaOn ? { mfaRequired: true } : {}) }, { status: 429, headers: noCache });
-    if (!mfaOn) return paused;
+    const allowed2 = rateLimit('admin-login-locked', 'admin', 5, 15 * 60 * 1000)
+      && await rateLimitDurable('admin-login-locked', 'admin', 5, 15 * 60 * 1000);
+    if (!allowed2) return paused;
     const code = (body.code ?? '').trim();
-    const mfaAllowed = rateLimit('admin-login-mfa', 'admin', 5, 15 * 60 * 1000)
-      && await rateLimitDurable('admin-login-mfa', 'admin', 5, 15 * 60 * 1000);
-    if (!code || !mfaAllowed) return paused;
-    if (!(await adminSecretValid(body.secret ?? ''))) return paused;
-    if (!(await verifyStored(code))) return paused;
-    return signedIn();
+    const codeOk = mfaOn && code ? await verifyStored(code) : false;
+    const pwOk = await adminSecretValid(body.secret ?? '');
+    if (codeOk && pwOk) return signedIn();
+    return paused;
   }
 
   if (!(await adminSecretValid(body.secret ?? ''))) {

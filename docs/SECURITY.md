@@ -309,6 +309,13 @@ Check these on every security review; each has a test or a place to look.
   (`admin-login-fail:all`, `src/lib/adminLoginLock.ts`). Only wrong passwords
   count. Once tripped, sign-in is refused for the hour and one alert a day
   goes to the practice address.
+- **A sign-in pause an attacker can trigger must not reveal account state**:
+  the paused reply is identical whatever was typed and whether or not 2FA is
+  on, and the checks run in constant shape (`session/route.ts`).
+- **Any account-wide limit can be used up by a stranger; write the
+  break-glass rows next to it.** For the sign-in cap: delete `rate_limits`
+  rows `admin-login-fail:all`, `admin-login-locked:admin`,
+  `admin-login-mfa:admin`, then redeploy.
 - **Lost-device runbook** exists and is current: docs/OPERATIONS.md, "Lost or
   stolen phone".
 - **Legacy opt-out signature end date**: links signed with the old

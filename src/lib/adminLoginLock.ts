@@ -10,8 +10,10 @@ import { verifyAdminPassword } from '@/lib/adminPassword';
 // tripped, sign-in is refused until the hour ends, even with the right password
 // (the one exception, with two-factor ON: the right password AND a valid code
 // still get in, so a stranger can't lock Owen out of his own dashboard). One
-// alert goes to the practice address per day. Break-glass: delete the
-// rate_limits row `admin-login-fail:all` in Supabase and redeploy (clears memory). The durable counter fails
+// alert goes to the practice address per day. A persistent attacker CAN keep
+// the account paused. Break-glass: delete the rate_limits rows
+// `admin-login-fail:all`, `admin-login-locked:admin` and `admin-login-mfa:admin`
+// in Supabase, then redeploy (clears memory). The durable counter fails
 // open if its migration is missing; the in-memory one still applies.
 export const LOGIN_FAIL_LIMIT = 30;
 export const LOGIN_FAIL_WINDOW_MS = 60 * 60 * 1000;

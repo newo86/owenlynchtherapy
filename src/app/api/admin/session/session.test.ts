@@ -105,7 +105,21 @@ describe('account-wide wrong-password cap', () => {
     h.mfa = false;
     const { POST } = await routes();
     for (let i = 0; i < 31; i++) await POST(req('POST', { secret: 'wrong-' + i }));
-    expect((await POST(req('POST', { secret: 'right-password', code: '123456' }))).status).toBe(429);
+    const r = await POST(req('POST', { secret: 'right-password', code: '123456' }));
+    expect(r.status).toBe(429);
+    // identical to the 2FA-on paused reply: always mfaRequired
+    expect((await r.json())).toEqual({ error: expect.stringMatching(/paused/), mfaRequired: true });
+  });
+
+  it('junk during a lock uses its own limit and leaves the code limit alone', async () => {
+    h.mfa = true;
+    const { POST } = await routes();
+    for (let i = 0; i < 31; i++) await POST(req('POST', { secret: 'wrong-' + i, code: '000000' }));
+    for (let i = 0; i < 8; i++) await POST(req('POST', { secret: 'x', code: '000000' }));
+    const { rateLimit } = await import('@/lib/rateLimit');
+    // the real in-memory limiter: admin-login-mfa was never touched during the lock
+    expect(rateLimit('admin-login-mfa', 'admin', 1, 1000)).toBe(true);
+    expect(rateLimit('admin-login-locked', 'admin', 5, 1000)).toBe(false);
   });
 
   it('locked with 2FA on: the right password AND a valid code still sign in; every other mix gets the same paused answer', async () => {
