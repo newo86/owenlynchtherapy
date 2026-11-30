@@ -47,11 +47,11 @@ export function SuggestedChange({ suggestion, phone, onOpenSession }: Props) {
         <h3 id="sc-title" className="sc-title">Free up {day} {s.freed} every week</h3>
         <p className="sc-body">
           Move <b className="sc-name pii">{s.move.name}</b> from {s.move.from} to {s.move.to} on {s.weekday}s,
-          from {shortDay(s.move.startYmd).replace(',', '')}. They come every 2 weeks on the weeks <b className="sc-name pii">{partner}</b> isn&apos;t
-          there, so they&apos;d never meet.
+          starting {shortDay(s.move.startYmd).replace(',', '')}. <b className="sc-name pii">{partner}</b> has that hour on the other weeks,
+          so the two never clash.
         </p>
         <p className="sc-hint">
-          Ask <span className="pii">{who}</span> first. Nothing changes from this card: if they agree, move their sessions from their session page.
+          Ask <span className="pii">{who}</span> first. This card changes nothing: if they agree, move the sessions one by one from their session page.
         </p>
         <div className="sc-btns">
           <button type="button" className="sc-btn" onClick={() => onOpenSession(s.move.nextSessionId)}>
