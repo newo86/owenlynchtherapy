@@ -1,12 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/adminAuth';
 import { supabaseAdmin } from '@/lib/supabase';
+import { rateLimit } from '@/lib/rateLimit';
+import { rateLimitDurable } from '@/lib/rateLimitDurable';
+import { verifyAdminPassword } from '@/lib/adminPassword';
+import { checkSecondFactor, SECOND_FACTOR_MESSAGE } from '@/lib/adminSecondFactor';
+import { backupEmail, sendAdminPasswordEmail } from '@/lib/adminPasswordEmail';
+import { blankLiveTokens } from '@/lib/backupExport';
 
 export const dynamic = 'force-dynamic';
 
 // Full-practice backup: every business table as one JSON download, so the
 // practitioner can keep an offline copy of their client data (and a future
 // restore has everything it needs).
+//
+// POST only, and it asks for the dashboard password again (plus the 6-digit
+// code when two-factor is on): a stolen session alone must not be able to walk
+// off with every client record. Each download emails a notice to the practice
+// address. Live intake/questionnaire link tokens are blanked in the file.
 //
 // Deliberately NOT included: google_oauth_tokens and admin_mfa (secrets that
 // must never leave the server) and rate_limits (operational noise).
@@ -43,9 +54,27 @@ async function fetchAll(table: string): Promise<unknown[]> {
   return rows;
 }
 
-export async function GET(req: NextRequest) {
+const noCache = { 'Cache-Control': 'no-store, no-cache' };
+
+export async function POST(req: NextRequest) {
   const denied = await requireAdmin(req);
   if (denied) return denied;
+
+  const allowed = rateLimit('admin-backup', 'admin', 5, 15 * 60 * 1000)
+    && await rateLimitDurable('admin-backup', 'admin', 5, 15 * 60 * 1000);
+  if (!allowed) {
+    return NextResponse.json({ error: 'Too many attempts. Please wait 15 minutes and try again.' }, { status: 429, headers: noCache });
+  }
+  let creds: { password?: unknown; code?: unknown } = {};
+  try { creds = await req.json(); } catch { /* treated as no password */ }
+  const password = typeof creds.password === 'string' ? creds.password : '';
+  if (!(await verifyAdminPassword(password))) {
+    return NextResponse.json({ error: 'Your password is not right.' }, { status: 400, headers: noCache });
+  }
+  const second = await checkSecondFactor(creds.code);
+  if (second !== 'ok') {
+    return NextResponse.json({ error: SECOND_FACTOR_MESSAGE[second], mfaRequired: true }, { status: second === 'limited' ? 429 : 400, headers: noCache });
+  }
 
   const tables: Record<string, unknown[]> = {};
   const errors: Record<string, string> = {};
@@ -54,7 +83,7 @@ export async function GET(req: NextRequest) {
   // sink the rest of the backup.
   for (const table of TABLES) {
     try {
-      tables[table] = await fetchAll(table);
+      tables[table] = blankLiveTokens(table, await fetchAll(table));
     } catch (err) {
       errors[table] = err instanceof Error ? err.message : String(err);
     }
@@ -74,6 +103,8 @@ export async function GET(req: NextRequest) {
     2,
   );
 
+  const now = new Date();
+  await sendAdminPasswordEmail(backupEmail(now), `admin-backup/${now.getTime()}`);
   console.log(`[backup] exported ${Object.keys(tables).length} tables`);
   return new NextResponse(body, {
     headers: {

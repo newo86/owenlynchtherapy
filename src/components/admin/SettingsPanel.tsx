@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { adminFetch } from './api';
+import { BackupDialog } from './BackupDialog';
 import type { PracticeSettings } from '@/lib/practiceSettings';
 
 // Practice Settings (Platform plan, Phase 1).
@@ -57,7 +58,7 @@ export function SettingsPanel() {
   const [saving, setSaving] = useState(false);
   const [storageUnavailable, setStorageUnavailable] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'error'; msg: string } | null>(null);
-  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
   const [backupNote, setBackupNote] = useState<{ kind: 'ok' | 'error'; msg: string } | null>(null);
   const [testEmail, setTestEmail] = useState('');
   const [testBusy, setTestBusy] = useState(false);
@@ -129,31 +130,6 @@ export function SettingsPanel() {
       setTestNote({ kind: 'error', msg: 'Network error. No test receipt was sent.' });
     } finally {
       setTestBusy(false);
-    }
-  }
-
-  async function downloadBackup() {
-    setBackupBusy(true);
-    setBackupNote(null);
-    try {
-      const res = await adminFetch('/api/admin/backup');
-      if (!res.ok) {
-        const json = await res.json().catch(() => ({}));
-        setBackupNote({ kind: 'error', msg: json.error ?? 'Backup failed, try again.' });
-        return;
-      }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `practice-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      setBackupNote({ kind: 'ok', msg: 'Backup downloaded. Store it somewhere safe, it contains client information.' });
-    } catch {
-      setBackupNote({ kind: 'error', msg: 'Network error. No backup was downloaded.' });
-    } finally {
-      setBackupBusy(false);
     }
   }
 
@@ -417,8 +393,8 @@ export function SettingsPanel() {
           always stays in your database; this is an extra copy for peace of mind.
         </p>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-          <button className="admin-btn-secondary" onClick={() => void downloadBackup()} disabled={backupBusy}>
-            {backupBusy ? 'Preparing…' : 'Download backup'}
+          <button className="admin-btn-secondary" onClick={() => { setBackupNote(null); setBackupOpen(true); }}>
+            Download backup
           </button>
           {backupNote && (
             <span role="status" style={{
@@ -429,6 +405,7 @@ export function SettingsPanel() {
             </span>
           )}
         </div>
+        {backupOpen && <BackupDialog onClose={() => setBackupOpen(false)} onDone={n => { setBackupNote(n); setBackupOpen(false); }} />}
       </section>
 
       <section className="admin-card" style={{ padding: 24, marginTop: 8 }}>
