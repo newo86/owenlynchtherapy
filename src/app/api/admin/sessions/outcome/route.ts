@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
 
   const passYear = session.session_date ? freePassYear(session.session_date) : null;
   const alreadyUsed = (used: { session_date: string }) => NextResponse.json(
-    { error: `Their free pass for ${passYear} was already used on ${new Date(used.session_date).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', timeZone: 'Europe/Dublin' })}.` },
+    { error: `Their free pass for ${passYear} was already used on ${new Date(used.session_date).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Dublin' })}.` },
     { status: 409, headers: noCache });
   if (freePass) {
     if (!session.client_id || passYear === null) {

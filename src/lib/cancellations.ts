@@ -31,7 +31,7 @@ export interface OutcomeChoice {
 }
 export const OUTCOME_CHOICES: OutcomeChoice[] = [
   { id: 'early', label: 'They cancelled more than 48 hours before (no charge)', body: { outcome: 'cancelled', cancelled_by: 'client', notice: 'early' } },
-  { id: 'late', label: 'They cancelled within 48 hours (charge the fee)', body: { outcome: 'cancelled', cancelled_by: 'client', notice: 'late' } },
+  { id: 'late', label: 'They cancelled within 48 hours (fee due)', body: { outcome: 'cancelled', cancelled_by: 'client', notice: 'late' } },
   { id: 'late_free_pass', label: 'They cancelled within 48 hours (use their free pass)', body: { outcome: 'cancelled', cancelled_by: 'client', notice: 'late', free_pass: true } },
   { id: 'by_you', label: 'I cancelled (no charge)', body: { outcome: 'cancelled', cancelled_by: 'therapist' } },
   { id: 'no_show', label: 'They didn’t come (fee due)', body: { outcome: 'no_show' } },

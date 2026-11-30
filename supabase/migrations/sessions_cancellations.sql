@@ -14,6 +14,8 @@
 -- The app works without these columns (it treats them as null; the buttons
 -- that need them say a one-off database update is needed). Safe to re-run.
 
+begin;
+
 alter table public.sessions add column if not exists cancelled_at timestamptz;
 alter table public.sessions add column if not exists cancelled_by text
   check (cancelled_by in ('client', 'therapist'));
@@ -26,4 +28,14 @@ alter table public.sessions add column if not exists free_pass_used boolean not 
 -- by the database so two saves at once cannot both win.
 create unique index if not exists sessions_free_pass_once_a_year
   on public.sessions (client_id, (extract(year from (session_date at time zone 'Europe/Dublin'))))
-  where free_pass_used;
+  where free_pass_used and status = 'cancelled';
+
+commit;
+
+-- Verification: expect columns = 5 and index = 1.
+select
+  (select count(*) from information_schema.columns
+    where table_schema = 'public' and table_name = 'sessions'
+      and column_name in ('cancelled_at', 'cancelled_by', 'cancellation_notice', 'fee_waived_at', 'free_pass_used')) as columns,
+  (select count(*) from pg_indexes
+    where schemaname = 'public' and indexname = 'sessions_free_pass_once_a_year') as index;

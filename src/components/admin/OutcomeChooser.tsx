@@ -8,6 +8,7 @@
 import { useId, useState } from 'react';
 import { OUTCOME_CHOICES, OUTCOME_DONE, freePassUsedIn, freePassYear, outcomeSummary, type OutcomeChoiceId } from '@/lib/cancellations';
 import { recordOutcome } from './outcomeActions';
+import { dublinYmd, shortDay } from './desktopToday';
 import type { SessionRow } from './types';
 
 export interface OutcomeDone {
@@ -37,8 +38,7 @@ export function OutcomeChooser({ session, clientSessions, who, onDone, onCancel,
   const [err, setErr] = useState<string | null>(null);
   const year = freePassYear(session.session_date);
   const passUsed = clientSessions ? freePassUsedIn(clientSessions, year, session.id) : null;
-  const passUsedOn = passUsed
-    ? new Date(passUsed.session_date).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', timeZone: 'Europe/Dublin' }) : null;
+  const passUsedOn = passUsed ? shortDay(dublinYmd(passUsed.session_date)) : null;
   const choice = OUTCOME_CHOICES.find(c => c.id === pick) ?? null;
 
   async function save() {

@@ -143,7 +143,7 @@ describe('yearly free pass', () => {
     state.passRows = [{ id: 'other', session_date: '2026-11-13T16:00:00Z', status: 'cancelled', free_pass_used: true }];
     const res = await call(pass);
     expect(res.status).toBe(409);
-    expect((await res.json()).error).toBe('Their free pass for 2026 was already used on 13 Nov.');
+    expect((await res.json()).error).toBe('Their free pass for 2026 was already used on Fri, 13 Nov.');
     expect(state.patch).toBeNull();
   });
   it('a pass used last year does not block this year', async () => {

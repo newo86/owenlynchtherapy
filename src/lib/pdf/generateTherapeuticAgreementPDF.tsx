@@ -291,8 +291,8 @@ export async function generateTherapeuticAgreementPDF(): Promise<Buffer> {
           questions, please raise them before or during your first session.
         </P>
         <Text style={{ fontSize: 9, color: '#888', fontStyle: 'italic', marginTop: 4 }}>
-          Note: Your agreement to these terms is recorded via the consent checkboxes
-          on your intake form.
+          Note: Your agreement to these terms is recorded when you tick the consent
+          boxes on your intake form or on the agreement page you were sent.
         </Text>
       </View>
     </BrandedDoc>

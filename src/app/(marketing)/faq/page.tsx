@@ -120,7 +120,7 @@ const faqCategories: FaqCategory[] = [
       },
       {
         q: 'What is your cancellation policy?',
-        a: 'I ask for at least 48 hours notice to cancel or reschedule a session. The full session fee is charged for sessions cancelled within 48 hours. Once in each calendar year, I will not charge for one cancellation made within 48 hours. I understand that emergencies happen and I try to be reasonable. If something unexpected comes up, just get in touch as soon as you can.',
+        a: 'I ask for more than 48 hours’ notice to cancel or reschedule a session, and there is no charge then. The full session fee is charged for sessions cancelled within 48 hours. Once in each calendar year, I will not charge for one cancellation made within 48 hours. This does not apply to a session missed without notice, which is charged the full fee. I understand that emergencies happen and I try to be reasonable. If something unexpected comes up, just get in touch as soon as you can.',
       },
       {
         q: 'Do you offer reduced fees?',

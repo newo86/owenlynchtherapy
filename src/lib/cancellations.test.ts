@@ -62,7 +62,7 @@ describe('yearly free pass', () => {
   const pass = s({ status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'client', free_pass_used: true });
   it('the choices: free pass sits between late and by_you, with the agreed labels', () => {
     expect(OUTCOME_CHOICES.map(c => c.id)).toEqual(['early', 'late', 'late_free_pass', 'by_you', 'no_show', 'waive']);
-    expect(OUTCOME_CHOICES[1].label).toBe('They cancelled within 48 hours (charge the fee)');
+    expect(OUTCOME_CHOICES[1].label).toBe('They cancelled within 48 hours (fee due)');
     expect(OUTCOME_CHOICES[2].label).toBe('They cancelled within 48 hours (use their free pass)');
   });
   it('year is the Dublin calendar year', () => {
