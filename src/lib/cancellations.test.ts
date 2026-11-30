@@ -118,12 +118,22 @@ describe('deleted (booked by mistake)', () => {
   const gone = s({ status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'client', deleted_at: '2026-11-30T10:00:00Z' });
   it('is never a cancellation, a fee, an income line or a prompt', () => {
     expect(cancelKind(gone)).toBeNull();
-    expect(cancelKind({ ...gone, status: 'no_show' })).toBeNull();
     expect(owesFee(gone, NOW)).toBe(false);
-    expect(owesFee({ ...gone, status: 'attended', cancellation_notice: null }, NOW)).toBe(false);
     expect(incomeCounts(gone, 'attended')).toBe(false);
     expect(promptableStatus(gone)).toBe(false);
     expect(owedLabel(gone)).toBeNull();
+  });
+  it('only while it is still cancelled: a session that came back to life is not deleted', () => {
+    const back = { ...gone, status: 'scheduled' };
+    expect(owesFee(back, NOW)).toBe(true);
+    expect(cancelKind({ ...gone, status: 'no_show' })).toBe('no_show');
+    expect(cancelKind({ ...gone, status: 'attended', cancellation_notice: null })).toBeNull();
+    expect(promptableStatus(back)).toBe(true);
+    expect(incomeCounts({ ...back, status: 'attended', payment_status: 'paid' }, 'paid')).toBe(true);
+  });
+  it('recording an outcome or restoring clears the mark', () => {
+    expect(outcomePatch('cancelled', { cancelled_by: 'client', notice: 'late' }, NOW).deleted_at).toBeNull();
+    expect(outcomePatch('no_show', {}, NOW).deleted_at).toBeNull();
   });
   it('stats ignore it', () => {
     expect(cancelStats([{ s: gone }], '2026', iso => iso.slice(0, 7))).toMatchObject({ late: 0, free: 0, noShow: 0, notRecorded: 0 });

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withOptionalColumns } from '@/lib/optionalColumns';
 import { requireAdmin } from '@/lib/adminAuth';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { moveSessionEvent, removeSessionEvent, addSessionEvent, type GoogleResult } from '@/lib/googleSessionEvents';
@@ -99,16 +100,16 @@ export async function POST(req: NextRequest) {
   }
   if (typeof body.status === 'string' && VALID_STATUS.includes(body.status)) {
     sessionPatch.status = body.status;
+    // A session that is live again is no longer "deleted" (deleted_at is optional, see below).
+    if (body.status !== 'cancelled') sessionPatch.deleted_at = null;
   }
   if (typeof body.notes === 'string') {
     sessionPatch.notes = body.notes.trim() || null;
   }
 
   if (Object.keys(sessionPatch).length > 0) {
-    const { error: sessionErr } = await supabaseAdmin
-      .from('sessions')
-      .update(sessionPatch)
-      .eq('id', session_id);
+    const { error: sessionErr } = await withOptionalColumns(sessionPatch, ['deleted_at'], p =>
+      supabaseAdmin.from('sessions').update(p).eq('id', session_id));
     if (sessionErr) {
       console.error('[sessions/update] session update error:', dbError(sessionErr));
       return NextResponse.json({ error: sessionErr.message }, { status: 500 });

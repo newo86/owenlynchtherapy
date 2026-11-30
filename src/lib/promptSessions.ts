@@ -7,7 +7,7 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { isMissingColumn } from '@/lib/receiptNotNeeded';
 
 export async function fetchPromptSessions(select: string, sinceIso: string, nowIso: string) {
-  // Sessions deleted as "booked by mistake" (deleted_at, sessions_deleted_at.sql)
+  // Sessions deleted as "booked by mistake" (deleted_at, sessions_deleted_at.sql, while still cancelled)
   // are never prompted; if that column is not there yet, ask without the filter.
   const extendedQuery = (skipDeleted: boolean) => {
     const q = supabaseAdmin
@@ -16,7 +16,8 @@ export async function fetchPromptSessions(select: string, sinceIso: string, nowI
       .or('status.in.(scheduled,attended,no_show),and(status.eq.cancelled,cancellation_notice.eq.late)')
       .eq('payment_status', 'unpaid')
       .is('fee_waived_at', null);
-    return (skipDeleted ? q.is('deleted_at', null) : q)
+    // A deleted session is cancelled; one that came back to life is not deleted.
+    return (skipDeleted ? q.or('deleted_at.is.null,status.neq.cancelled') : q)
       .gte('session_date', sinceIso)
       .lte('session_date', nowIso)
       .order('session_date', { ascending: true });

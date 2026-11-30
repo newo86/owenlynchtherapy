@@ -397,6 +397,7 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
             </PhoneOpt>
           )}
 
+          {!paid && session.payment_status !== 'refunded' && (
           <PhoneOpt danger icon={<IconTrash />} title="Delete" sub="Booked by mistake" open={openOpt === 'delete'} onToggle={() => toggle('delete')} headRef={reg('delete')}>
             <DeleteSessionConfirm phone sessionId={session.id} first={first} onKeep={() => setOpenOpt(null)}
               onDeleted={cal => {
@@ -406,6 +407,7 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
                 onClose();
               }} />
           </PhoneOpt>
+          )}
         </div>
       </div>
 

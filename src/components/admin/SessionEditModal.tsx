@@ -290,7 +290,7 @@ export function SessionEditModal({ session, client, onClose, onSuccess, onOpenCl
 
           {error && <p className="sem-err" id={errId} role="alert">{error}</p>}
 
-          {deleting ? (
+          {session.payment_status === 'paid' || session.payment_status === 'refunded' ? null : deleting ? (
             <DeleteSessionConfirm sessionId={session.id} first={first} phone={false} onKeep={() => setDeleting(false)}
               onDeleted={() => { onSuccess(); onClose(); }} />
           ) : (

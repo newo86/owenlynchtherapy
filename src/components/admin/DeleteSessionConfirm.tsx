@@ -24,7 +24,7 @@ export function DeleteSessionConfirm({ sessionId, first, phone = false, onDelete
     if (busy) return;
     setBusy(true); setErr('');
     try {
-      const res = await adminFetch('/api/admin/sessions/delete', { method: 'POST', body: JSON.stringify({ session_id: sessionId }) });
+      const res = await adminFetch('/api/admin/sessions/delete', { method: 'POST', body: JSON.stringify({ session_id: sessionId, mistake: true }) });
       const json = await res.json().catch(() => ({})) as { error?: string; calendar?: string };
       if (!res.ok) { setErr(json.error ?? 'That did not work. Nothing was changed.'); setBusy(false); return; }
       onDeleted(json.calendar);

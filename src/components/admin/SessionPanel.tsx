@@ -318,6 +318,7 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
             </button>
           </div>
 
+          {!paid && session.payment_status !== 'refunded' && (
           <Opt id="delete" danger icon={<IconTrash />} title="Delete" sub="Booked by mistake"
             open={openOpt === 'delete'} onToggle={() => toggle('delete')} optRef={reg('delete')}>
             <DeleteSessionConfirm sessionId={session.id} first={first} onKeep={() => setOpenOpt(null)}
@@ -329,6 +330,7 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
                 } else onClose();
               }} />
           </Opt>
+          )}
         </div>
       </aside>
 
