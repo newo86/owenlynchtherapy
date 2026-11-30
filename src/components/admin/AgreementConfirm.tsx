@@ -14,21 +14,38 @@ import { adminFetch } from './api';
 import { SageButton } from './sage';
 import { SKIP_TEXT } from './agreementStatus';
 
-export interface Recipient { id: string; name: string }
+export interface Recipient { id: string; name: string; /** e.g. "Signed 27 Nov" */ status?: string }
 
-interface Result { sent: number; failed: number; unrecorded: number; skipped: Array<{ client_id: string; reason: string }> }
+interface Result {
+  sent: number; failed: number; unrecorded: number;
+  sent_ids: string[]; failed_ids: string[]; unconfirmed_ids: string[]; not_sent_yet_ids: string[];
+  skipped: Array<{ client_id: string; reason: string }>;
+}
 
 interface Props {
   recipients: Recipient[];
   onClose: () => void;
+  /** Where focus goes on close if the opening button is gone or disabled. */
+  fallbackFocusId?: string;
   /** Called after a send attempt finished, so the lists can reload. */
   onSent: () => void;
 }
 
-export function AgreementConfirm({ recipients, onClose, onSent }: Props) {
+export function AgreementConfirm({ recipients, onClose, onSent, fallbackFocusId }: Props) {
   const sheet = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   useEffect(() => { closeRef.current = onClose; });
+
+  // Give focus back to whatever opened this (the button, or the fallback if
+  // that button is disabled or gone by then).
+  const opener = useRef<HTMLElement | null>(typeof document === 'undefined' ? null : document.activeElement as HTMLElement | null);
+  useEffect(() => () => {
+    const el = opener.current;
+    window.setTimeout(() => {
+      const usable = el && el.isConnected && !(el as HTMLButtonElement).disabled;
+      (usable ? el : fallbackFocusId ? document.getElementById(fallbackFocusId) : null)?.focus();
+    }, 0);
+  }, [fallbackFocusId]);
   // Only mounted after a tap, so the browser is always there.
   const [root] = useState<Element | null>(() => (typeof document === 'undefined' ? null : document.querySelector('.admin-root') ?? document.body));
   const [busy, setBusy] = useState(false);
@@ -79,33 +96,42 @@ export function AgreementConfirm({ recipients, onClose, onSent }: Props) {
   if (!root) return null;
   const n = recipients.length;
   const who = (id: string) => recipients.find(r => r.id === id)?.name ?? 'A client';
+  // Unconfirmed ones may have gone out, so they do not count as "nothing".
+  const nothingSent = !!result && result.sent === 0 && result.unconfirmed_ids.length === 0;
   const lines = agreementEmailLines('[first name]', PRACTICE.practitionerName);
 
   return createPortal(
     <div className="m-scrim" onClick={onClose}>
       <div className="m-sheet ag-sheet" ref={sheet} role="dialog" aria-modal="true" aria-labelledby="ag-confirm-h" onClick={e => e.stopPropagation()}>
+        <div className="ph-grab" aria-hidden />
         <div className="m-sheet-head">
-          <h2 className="admin-h2" id="ag-confirm-h">{result ? 'Done' : n === 1 ? 'Email 1 client?' : `Email ${n} clients?`}</h2>
+          <h2 className="admin-h2" id="ag-confirm-h">{result ? (nothingSent ? 'Nothing sent' : 'Done') : n === 1 ? 'Email 1 client?' : `Email ${n} clients?`}</h2>
           <button type="button" className="m-close" onClick={onClose} aria-label="Close"><X size={20} /></button>
         </div>
 
         {result ? (
           <div className="ag-body" role="status">
-            <p><b>{result.sent === 1 ? 'Sent to 1 client.' : `Sent to ${result.sent} clients.`}</b></p>
-            {result.failed > 0 && <p>{result.failed === 1 ? '1 could not be sent' : `${result.failed} could not be sent`}. Nothing was left half-done; you can try them again.</p>}
-            {result.unrecorded > 0 && <p>{result.unrecorded} went out but the sent date was not saved, so their status may read &ldquo;Not sent&rdquo;.</p>}
+            {nothingSent && <p><b>No emails went out.</b></p>}
+            <Group title="Sent" ids={result.sent_ids} who={who} />
+            <Group title="Unconfirmed: the email service did not say whether these went. Check before sending again; they count as already asked for 7 days" ids={result.unconfirmed_ids} who={who} />
+            <Group title="Not sent: the email service refused these. Nothing is left half-done; you can try again" ids={result.failed_ids} who={who} />
+            <Group title="Not sent yet: ran out of time. Send these again" ids={result.not_sent_yet_ids} who={who} />
             {result.skipped.length > 0 && (
-              <ul className="ag-list">
-                {result.skipped.map(s => <li key={s.client_id}><span className="pii">{who(s.client_id)}</span>: not emailed, {SKIP_TEXT[s.reason] ?? 'skipped'}</li>)}
-              </ul>
+              <>
+                <p><b>Not emailed</b></p>
+                <ul className="ag-list">
+                  {result.skipped.map(s => <li key={s.client_id}><span className="pii">{who(s.client_id)}</span>: {SKIP_TEXT[s.reason] ?? 'skipped'}</li>)}
+                </ul>
+              </>
             )}
+            {result.unrecorded > 0 && <p>{result.unrecorded} went out but the sent date was not saved, so their status may read &ldquo;Sending, not confirmed&rdquo;.</p>}
             <div className="ag-actions"><SageButton variant="secondary" data-first-focus onClick={onClose}>Close</SageButton></div>
           </div>
         ) : (
           <div className="ag-body">
             <p>This emails each person below their own private link. Nothing is sent until you press Send.</p>
             <ul className="ag-list" aria-label="Who will be emailed">
-              {recipients.map(r => <li key={r.id}><span className="pii">{r.name}</span></li>)}
+              {recipients.map(r => <li key={r.id}><span className="pii">{r.name}</span>{r.status ? ` · ${r.status.charAt(0).toLowerCase()}${r.status.slice(1)}` : ''}</li>)}
             </ul>
             <div className="ag-preview">
               <p className="ag-sub"><b>Subject:</b> {SUBJECT}</p>
@@ -123,5 +149,15 @@ export function AgreementConfirm({ recipients, onClose, onSent }: Props) {
       </div>
     </div>,
     root,
+  );
+}
+
+function Group({ title, ids, who }: { title: string; ids: string[]; who: (id: string) => string }) {
+  if (ids.length === 0) return null;
+  return (
+    <>
+      <p><b>{title}</b> ({ids.length})</p>
+      <ul className="ag-list">{ids.map(id => <li key={id}><span className="pii">{who(id)}</span></li>)}</ul>
+    </>
   );
 }

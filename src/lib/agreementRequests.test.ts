@@ -75,6 +75,16 @@ describe('status for the dashboard', () => {
   });
 });
 
+describe('claims not yet marked sent', () => {
+  it('count as asked by their creation time, and show as sending', () => {
+    const claim = { sent_at: null, created_at: iso(now.getTime() - 2 * day), expires_at: iso(now.getTime() + 28 * day), signed_at: null };
+    expect(recentlyAsked([claim], now)).toBe(true);
+    expect(recentlyAsked([{ ...claim, created_at: iso(now.getTime() - 8 * day) }], now)).toBe(false);
+    expect(statusFor('c1', [claim], now).state).toBe('sending');
+    expect(statusFor('c1', [{ ...claim, expires_at: iso(now.getTime() - day) }], now).state).toBe('not_sent');
+  });
+});
+
 describe('missing table', () => {
   it('is recognised by code or message', () => {
     expect(isMissingTable({ code: 'PGRST205' })).toBe(true);
@@ -87,11 +97,12 @@ describe('missing table', () => {
 describe('the email', () => {
   it('has the agreed subject, escapes values, and has no em dashes', () => {
     const mail = buildAgreementEmail({ firstName: 'Aoife<script>', url: 'https://example.com/agreement/abc"onmouseover="x' });
-    expect(mail.subject).toBe('Please read and sign my updated therapy agreement');
+    expect(mail.subject).toBe('Please read my updated therapeutic agreement and privacy policy');
     expect(mail.html).not.toContain('<script>');
     expect(mail.html).toContain('Aoife&lt;script&gt;');
     expect(mail.html).not.toContain('"onmouseover="x');
     expect(mail.html).toContain('Read and agree');
+    expect(mail.html).toContain("I&#39;ve updated my therapeutic agreement and privacy policy");
     expect(mail.html).toContain('30 days');
     expect(mail.html + mail.text).not.toContain('—');
     expect(mail.text).toContain('Hi Aoife<script>,');

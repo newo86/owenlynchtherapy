@@ -39,6 +39,7 @@ export default function AgreementForm({ token, firstName }: { token: string; fir
       if (res.ok) { setEnd('done'); return; }
       const json = await res.json().catch(() => ({}));
       if (json.reason === 'signed') { setEnd('signed'); return; }
+      if (json.reason === 'invalid') { setEnd('invalid'); return; }
       if (json.reason === 'expired') { setEnd('expired'); return; }
       setError(json.error ?? 'That did not go through. Please try again.');
     } catch {

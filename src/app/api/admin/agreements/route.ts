@@ -7,7 +7,8 @@ import { isMissingTable, statusFor, type RequestRow } from '@/lib/agreementReque
 // request's status (sent date, signed date). Clients never asked are simply
 // absent (the dashboard reads that as "Not sent"). If the table isn't there
 // yet (migration not applied) it answers { available: false } and nothing
-// else is affected. Admin session required. Returns no names or emails.
+// else is affected. A request whose send was never confirmed shows as
+// "sending" (not hidden). Admin session required. Returns no names or emails.
 
 export const dynamic = 'force-dynamic';
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
@@ -19,7 +20,6 @@ export async function GET(req: NextRequest) {
   const { data, error } = await supabaseAdmin
     .from('agreement_requests')
     .select('client_id, sent_at, expires_at, signed_at, created_at')
-    .not('sent_at', 'is', null)
     .order('created_at', { ascending: false })
     .limit(5000);
 
@@ -35,6 +35,6 @@ export async function GET(req: NextRequest) {
     list.push(r);
     byClient.set(r.client_id, list);
   }
-  const statuses = [...byClient.entries()].map(([id, rows]) => statusFor(id, rows));
+  const statuses = [...byClient.entries()].map(([id, rows]) => statusFor(id, rows)).filter(s => s.state !== 'not_sent');
   return NextResponse.json({ available: true, statuses }, { headers: noCache });
 }

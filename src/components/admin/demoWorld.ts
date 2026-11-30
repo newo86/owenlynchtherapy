@@ -252,7 +252,7 @@ export function demoRoute(world: DemoWorld, method: string, rawUrl: string, body
     if (path === '/api/admin/agreements/send') {
       let ids: unknown[] = [];
       try { const v = JSON.parse(String(body ?? '{}')).client_ids; if (Array.isArray(v)) ids = v; } catch { /* none */ }
-      return ok({ ok: true, demo: true, sent: ids.length, failed: 0, skipped: [], unrecorded: 0 });
+      return ok({ ok: true, demo: true, sent: ids.length, failed: 0, skipped: [], unrecorded: 0, sent_ids: ids, failed_ids: [], unconfirmed_ids: [], not_sent_yet_ids: [] });
     }
     if (path.startsWith('/api/admin/calendar/followed')) return ok();
     return ok();
@@ -304,8 +304,8 @@ function demoAgreementStatuses(world: DemoWorld) {
   const day = 86_400_000;
   const [a, b] = world.clients;
   return [
-    a && { client_id: a.id, state: 'signed', sent_at: new Date(world.nowMs - 5 * day).toISOString(), signed_at: new Date(world.nowMs - 4 * day).toISOString() },
-    b && { client_id: b.id, state: 'sent', sent_at: new Date(world.nowMs - 3 * day).toISOString(), signed_at: null },
+    a && { client_id: a.id, state: 'signed', asked_at: new Date(world.nowMs - 5 * day).toISOString(), sent_at: new Date(world.nowMs - 5 * day).toISOString(), signed_at: new Date(world.nowMs - 4 * day).toISOString() },
+    b && { client_id: b.id, state: 'sent', asked_at: new Date(world.nowMs - 3 * day).toISOString(), sent_at: new Date(world.nowMs - 3 * day).toISOString(), signed_at: null },
   ].filter(Boolean);
 }
 
