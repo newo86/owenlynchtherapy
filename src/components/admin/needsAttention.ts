@@ -5,10 +5,12 @@
 //  - unpaid: past sessions not marked paid and OLDER than the "Did they pay?"
 //    window (the newer ones already get a prompt, so counting them twice would
 //    just be noise).
-//  - receipts: past sessions that are paid but whose receipt was never emailed.
+//  - receipts: past sessions that are paid but whose receipt was never emailed
+//    and which Owen has not cleared with "No receipt needed".
 //  - forms: intake forms sent, not returned, still valid.
 //  - unlinked: Google Calendar events that match no client session.
 import { PROMPT_WINDOW_DAYS } from '@/lib/paymentPrompts';
+import { needsReceipt, olderThan } from '@/lib/receiptNotNeeded';
 import { dedupeSessions, displayFee, isSameDay } from './api';
 import type { CalendarEvent, ClientRow, TokenRow } from './types';
 
@@ -22,6 +24,8 @@ export interface AttentionNotice {
   hint: string;
   /** Button label (the place it leads to). */
   action: string;
+  /** Receipts notice: the sessions from before 30 days ago, for "Clear older than 30 days". */
+  olderIds?: string[];
 }
 
 /** Sessions before this date predate proper payment tracking (as on Money). */
@@ -66,7 +70,7 @@ export function attentionNotices(
     && new Date(s.session_date).getTime() < nowMs - PROMPT_WINDOW_DAYS * DAY);
   const unpaidCents = unpaid.reduce((n, s) => n + (s.fee ?? 0), 0);
 
-  const receipts = past.filter(s => s.payment_status === 'paid' && !s.receipt_sent_at);
+  const receipts = past.filter(needsReceipt);
   const forms = tokens.filter(t => !t.is_used && new Date(t.expires_at) > now);
   const unlinked = unlinkedEvents(clients, events);
 
@@ -79,6 +83,7 @@ export function attentionNotices(
   });
   if (receipts.length > 0) out.push({
     key: 'receipts', count: receipts.length, action: 'Review',
+    olderIds: receipts.filter(s => olderThan(s.session_date, now)).map(s => s.id),
     line: `${receipts.length} paid ${plural(receipts.length, 'session', 'sessions')} without a receipt sent.`,
     hint: 'Nothing is emailed until you choose to',
   });

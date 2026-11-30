@@ -19,6 +19,7 @@ import { PRACTICE } from '@/practice.config';
 import { adminFetch, displayFee } from './api';
 import { SessionDoneOptions, type SessionDoneChoice } from './SessionDoneOptions';
 import { SendReminderModal } from './SendReminderModal';
+import { setReceiptNotNeeded } from './receiptActions';
 import { PayHow } from './PayHow';
 import { defaultPayChoice, type PayChoice } from './paymentMethods';
 import { IconChart, IconClose, IconDone, IconMail, IconMoney, IconMove } from './sage';
@@ -179,6 +180,16 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
     finally { setBusy(false); }
   }
 
+  async function receiptNotNeeded(undo: boolean) {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await setReceiptNotNeeded([session.id], undo);
+      if (!r.ok) { setMsg({ ok: false, text: r.error ?? 'That did not work. Nothing was changed.' }); return; }
+      setMsg({ ok: true, text: undo ? 'Put back. This session needs a receipt again.' : 'No receipt needed. Still paid; nothing was emailed.' });
+      onChanged();
+    } finally { setBusy(false); }
+  }
+
   const local = `${dublinYmd(session.session_date)}T${clockTime(session.session_date)}`;
   const reg = useCallback((k: string) => (el: HTMLButtonElement | null) => {
     if (el) optionRefs.current.set(k, el); else optionRefs.current.delete(k);
@@ -212,7 +223,7 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
               </li>
               {paid && (
                 <li className={session.receipt_sent_at ? 'is-ok' : ''}>
-                  <Receipt size={16} aria-hidden /> {session.receipt_sent_at ? `Receipt sent ${when(session.receipt_sent_at)}` : 'No receipt sent'}
+                  <Receipt size={16} aria-hidden /> {session.receipt_sent_at ? `Receipt sent ${when(session.receipt_sent_at)}` : session.receipt_not_needed_at ? 'No receipt needed' : 'No receipt sent'}
                 </li>
               )}
               {attended && <li className="is-ok"><IconDone /> Attended</li>}
@@ -269,6 +280,18 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
                 {busy ? 'Sending…' : session.receipt_sent_at ? 'Send it again' : 'Send receipt'}
               </button>
             </Opt>
+          )}
+
+          {paid && !session.receipt_sent_at && (
+            <div className="dt-opt">
+              <button type="button" className="dt-opt-head" disabled={busy} onClick={() => void receiptNotNeeded(Boolean(session.receipt_not_needed_at))}>
+                <span className="dt-opt-ic" aria-hidden><Receipt size={18} /></span>
+                <span className="dt-opt-txt">
+                  <b>{session.receipt_not_needed_at ? 'Needs a receipt again' : 'No receipt needed'}</b>
+                  <span>{session.receipt_not_needed_at ? 'Puts it back in Needs receipt' : 'Stays paid; nothing is emailed'}</span>
+                </span>
+              </button>
+            </div>
           )}
 
           <div className="dt-opt">

@@ -30,6 +30,10 @@ urgent.
   sessions. `method` (`stripe | cash | manual`) is the ledger category;
   `paid_via` (`revolut | cash | card | stripe | other`, nullable, added by
   `payments_paid_via.sql`) is how the client actually paid.
+- **"No receipt needed"** — `sessions.receipt_not_needed_at` (timestamptz,
+  nullable, added by `sessions_receipt_not_needed.sql`): Owen cleared a paid
+  session from "Needs receipt" without emailing one. Null = still needs a
+  receipt. Optional: the app treats a missing column as null.
 - **Fail-safe cron bookkeeping** — `reminder_runs` logs every run;
   `session_reminders` is claimed *before* sending (the flood-proof design).
 - **Retention is enforced by the schema's crons** (token purge, 7-year

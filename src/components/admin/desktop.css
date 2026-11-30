@@ -262,3 +262,15 @@
   background: var(--sd-pill); color: var(--sd-ink); border-color: transparent; box-shadow: none;
 }
 .admin-root .pp-card.is-bare .pp-btn.admin-btn-primary:hover { background: var(--sd-action-soft); }
+
+/* "No receipt needed" and "Clear older than 30 days" */
+.admin-root .rcpt-quiet { background: transparent; box-shadow: inset 0 0 0 1px var(--sd-ink-soft); }
+.admin-root .rcpt-confirm { flex: 1 1 100%; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 14px; background: var(--sd-pill); }
+.admin-root .rcpt-confirm p { margin: 0; font-size: 15px; color: var(--sd-ink); line-height: 1.45; }
+.admin-root .rcpt-confirm-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-root .rcpt-confirm .dt-btn { background: var(--sd-page); }
+.admin-root .rcpt-note { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
+.admin-root .rcpt-note span { flex: 1 1 220px; }
+.admin-root .rcpt-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.admin-root .rcpt-row-btn { min-height: 44px; }
+.admin-root .rcpt-bar .rcpt-note { flex: 1 1 320px; }

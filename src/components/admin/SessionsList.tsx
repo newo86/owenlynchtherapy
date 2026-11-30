@@ -11,6 +11,9 @@ import { SendReminderModal } from './SendReminderModal';
 import { CalendarWeekGrid } from './CalendarWeekGrid';
 import { CalendarMonth } from './CalendarMonth';
 import { SessionDoneOptions, type SessionDoneChoice } from './SessionDoneOptions';
+import { ClearOlderReceipts, ReceiptNote, type ReceiptNoteState } from './ClearReceipts';
+import { setReceiptNotNeeded } from './receiptActions';
+import { needsReceipt, olderThan } from '@/lib/receiptNotNeeded';
 import { PRACTICE } from '@/practice.config';
 
 interface Props {
@@ -85,6 +88,7 @@ export function SessionsList({ clients, events, weekOffset, onWeekOffsetChange, 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ id: string; kind: 'ok' | 'error'; msg: string } | null>(null);
+  const [receiptNote, setReceiptNote] = useState<ReceiptNoteState | null>(null);
   const [reminderData, setReminderData] = useState<{ session: SessionRow; client: ClientRow } | null>(null);
 
   // Sync filter AND view if a parent navigates here with a different intent.
@@ -116,7 +120,8 @@ export function SessionsList({ clients, events, weekOffset, onWeekOffsetChange, 
           && s.status !== 'cancelled' && d <= now;
       }
       if (filter === 'needs_receipt') {
-        return s.status === 'attended' && !s.receipt_sent_at;
+        // Paid, no receipt sent, and not cleared with "No receipt needed".
+        return needsReceipt(s) && new Date(s.session_date) <= now;
       }
       if (filter === 'this_week') {
         const d = new Date(s.session_date);
@@ -177,6 +182,27 @@ export function SessionsList({ clients, events, weekOffset, onWeekOffsetChange, 
     } catch { setFeedback({ id: sessionId, kind: 'error', msg: 'Network error. Receipt not sent.' }); }
     finally { setBusyId(null); }
   }
+  // Receipts older than 30 days that are still waiting (for "Clear all older").
+  const olderReceiptIds = useMemo(() => {
+    if (filter !== 'needs_receipt') return [];
+    const now = new Date();
+    return filtered.filter(({ s }) => olderThan(s.session_date, now)).map(({ s }) => s.id);
+  }, [filtered, filter]);
+
+  async function noReceiptNeeded(s: SessionRow, name: string) {
+    setBusyId(s.id);
+    const r = await setReceiptNotNeeded([s.id]);
+    setBusyId(null);
+    if (!r.ok) { setReceiptNote({ ok: false, text: r.error ?? 'That did not work. Nothing was changed.' }); return; }
+    setReceiptNote({ ok: true, undoIds: [s.id], text: `${name}: no receipt needed. Still paid; nothing was emailed.` });
+    onReload();
+  }
+  async function undoReceiptClear(ids: string[]) {
+    const r = await setReceiptNotNeeded(ids, true);
+    setReceiptNote(r.ok ? { ok: true, text: 'Put back. They need a receipt again.' } : { ok: false, text: r.error ?? 'That did not work.' });
+    onReload();
+  }
+
   async function markPaid(sessionId: string, isLowCost: boolean) {
     setBusyId(sessionId);
     try {
@@ -274,6 +300,18 @@ export function SessionsList({ clients, events, weekOffset, onWeekOffsetChange, 
           </div>
         )}
       </div>
+
+      {view === 'list' && (receiptNote || (filter === 'needs_receipt' && olderReceiptIds.length > 0)) && (
+        <div className="rcpt-bar">
+          {filter === 'needs_receipt' && olderReceiptIds.length > 0 && (
+            <ClearOlderReceipts ids={olderReceiptIds} label="Clear all older than 30 days"
+              onDone={r => { setReceiptNote(r); onReload(); }} />
+          )}
+          {receiptNote && (
+            <ReceiptNote note={receiptNote} onUndo={ids => void undoReceiptClear(ids)} onDismiss={() => setReceiptNote(null)} />
+          )}
+        </div>
+      )}
 
       {view === 'list' && (
         <div className="admin-table-wrap">
@@ -383,6 +421,12 @@ export function SessionsList({ clients, events, weekOffset, onWeekOffsetChange, 
                     <button onClick={() => sendReceipt(s.id)} disabled={busyId === s.id} className="admin-btn-secondary">
                       Receipt
                     </button>
+                    {filter === 'needs_receipt' && needsReceipt(s) && (
+                      <button onClick={() => void noReceiptNeeded(s, c.full_name)} disabled={busyId === s.id}
+                        className="admin-btn-secondary rcpt-row-btn">
+                        No receipt needed
+                      </button>
+                    )}
                   </div>
                   {confirmId === s.id && (
                     <SessionDoneOptions

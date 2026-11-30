@@ -21,6 +21,7 @@ import { clockTime, dublinYmd, firstName, longDay, shortDay } from '../desktopTo
 import { IconChart, IconClose, IconDone, IconForms, IconMail, IconMoney, IconMove, IconTrash } from '../sage';
 import type { FreeTimes } from '../useFreeTimes';
 import type { ClientRow, SessionRow } from '../types';
+import { setReceiptNotNeeded } from '../receiptActions';
 import { PhoneOpt } from './PhoneOpt';
 import type { PhoneOption } from './SwipeRow';
 import { cancelSentence } from './phoneHelpers';
@@ -119,6 +120,28 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
         onChanged();
       });
       onClose();
+    } catch { offline(); } finally { setBusy(false); }
+  }
+
+  async function receiptNotNeeded() {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await setReceiptNotNeeded([session.id]);
+      if (!r.ok) { setMsg({ ok: false, text: r.error ?? 'That did not work. Nothing was changed.' }); return; }
+      onChanged();
+      onToast(`No receipt needed for ${first}. Still paid.`, async () => {
+        await setReceiptNotNeeded([session.id], true);
+        onChanged();
+      });
+    } catch { offline(); } finally { setBusy(false); }
+  }
+  async function receiptNeededAgain() {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await setReceiptNotNeeded([session.id], true);
+      if (!r.ok) { setMsg({ ok: false, text: r.error ?? 'That did not work. Nothing was changed.' }); return; }
+      setMsg({ ok: true, text: 'Put back. This session needs a receipt again.' });
+      onChanged();
     } catch { offline(); } finally { setBusy(false); }
   }
 
@@ -231,7 +254,7 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
             <ul className="ph-status">
               <li className={firstReminder ? 'is-ok' : ''}><Bell aria-hidden /> {reminderLine}</li>
               <li className={paid ? 'is-ok' : ''}><Wallet aria-hidden /> {paid ? (viaStripe ? 'Paid by Stripe' : 'Paid') : cancelled ? 'Cancelled' : `Not paid yet · ${fee}`}</li>
-              {paid && <li className={session.receipt_sent_at ? 'is-ok' : ''}><Receipt aria-hidden /> {session.receipt_sent_at ? `Receipt sent ${when(session.receipt_sent_at)}` : 'No receipt sent'}</li>}
+              {paid && <li className={session.receipt_sent_at ? 'is-ok' : ''}><Receipt aria-hidden /> {session.receipt_sent_at ? `Receipt sent ${when(session.receipt_sent_at)}` : session.receipt_not_needed_at ? 'No receipt needed' : 'No receipt sent'}</li>}
               {attended && <li className="is-ok"><IconDone /> Attended</li>}
               {online && PRACTICE.telehealthUrl && <li><Video aria-hidden /> <a href={PRACTICE.telehealthUrl} target="_blank" rel="noopener noreferrer">Open video room</a></li>}
             </ul>
@@ -325,6 +348,19 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
                 {busy ? 'Sending…' : session.receipt_sent_at ? 'Send it again' : 'Send receipt'}
               </button>
             </PhoneOpt>
+          )}
+
+          {paid && !session.receipt_sent_at && (
+            <div className="ph-opt">
+              <button type="button" className="ph-opt-head" disabled={busy}
+                onClick={() => void (session.receipt_not_needed_at ? receiptNeededAgain() : receiptNotNeeded())}>
+                <span className="ph-ic" aria-hidden><Receipt /></span>
+                <span className="ph-txt">
+                  <b>{session.receipt_not_needed_at ? 'Needs a receipt again' : 'No receipt needed'}</b>
+                  <span>{session.receipt_not_needed_at ? 'Puts it back in Needs receipt' : 'Stays paid; nothing is emailed'}</span>
+                </span>
+              </button>
+            </div>
           )}
 
           {scheduled && (

@@ -54,7 +54,7 @@ function nextAction(client: ClientRow): NextAction {
   const unpaidDue = active.filter(s =>
     s.payment_status !== 'paid' && s.payment_status !== 'refunded' && new Date(s.session_date) <= now
   );
-  const needsReceipt = active.filter(s => s.status === 'attended' && !s.receipt_sent_at);
+  const needsReceipt = active.filter(s => s.status === 'attended' && !s.receipt_sent_at && !s.receipt_not_needed_at);
   const upcoming = active
     .filter(s => s.status === 'scheduled' && new Date(s.session_date) > now)
     .sort((a, b) => new Date(a.session_date).getTime() - new Date(b.session_date).getTime())[0];

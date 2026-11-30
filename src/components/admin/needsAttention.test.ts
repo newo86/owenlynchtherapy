@@ -73,3 +73,20 @@ describe('unlinkedEvents', () => {
     expect(list.map(e => e.id)).toEqual(['personal']);
   });
 });
+
+describe('receipts: "No receipt needed"', () => {
+  it('leaves out cleared sessions, and offers the ones older than 30 days to clear', () => {
+    const c = client([
+      sess('old', { payment_status: 'paid', session_date: day(-50) }),
+      sess('cleared', { payment_status: 'paid', session_date: day(-60), receipt_not_needed_at: day(-1) }),
+      sess('recent', { payment_status: 'paid', session_date: day(-5) }),
+    ]);
+    const n = attentionNotices([c], [], [], NOW).find(x => x.key === 'receipts')!;
+    expect(n.count).toBe(2);
+    expect(n.olderIds).toEqual(['old']);
+  });
+  it('shows no receipts notice once everything is cleared', () => {
+    const c = client([sess('a', { payment_status: 'paid', receipt_not_needed_at: day(-1) })]);
+    expect(attentionNotices([c], [], [], NOW)).toEqual([]);
+  });
+});

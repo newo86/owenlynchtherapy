@@ -17,6 +17,8 @@ export interface SessionRow {
   /** How it was paid: revolut | cash | card | stripe | other. From the payments ledger; absent on older rows. */
   paid_via?: string | null;
   receipt_sent_at: string | null;
+  /** Owen cleared it from "Needs receipt" without sending. Missing until the migration is applied. */
+  receipt_not_needed_at?: string | null;
   notes: string | null;
   gcal_event_id?: string | null;
   /** Reminder log rows for this session (nested from session_reminders). */

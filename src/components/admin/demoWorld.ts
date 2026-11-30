@@ -37,6 +37,11 @@ const SPECS: Spec[] = [
 
 const PAID_VIA_DEMO: Record<string, string> = { 'demo-c1': 'revolut', 'demo-c2': 'cash', 'demo-c3': 'card', 'demo-c7': 'revolut' };
 
+/** Old paid sessions that never got a receipt (week offsets): the "Needs receipt" pile. */
+const NO_RECEIPT_WEEKS: Record<string, number[]> = {
+  'demo-c1': [-6, -5], 'demo-c2': [-6], 'demo-c3': [-6], 'demo-c5': [-6, -5], 'demo-c7': [-5],
+};
+
 export interface DemoWorld {
   nowMs: number;
   clients: ClientRow[];
@@ -128,7 +133,7 @@ export function buildDemoWorld(nowMs: number, opts: { calendarConnected?: boolea
         // How they paid, where recorded (the rest show Money's older derivation).
         paid_via: past && !unpaid ? PAID_VIA_DEMO[spec.id] ?? null : null,
         // Most past sessions had a receipt; one paid Friday did not (shows "needs receipt").
-        receipt_sent_at: past && !unpaid && !(spec.id === 'demo-c6' && w === -1) ? when : null,
+        receipt_sent_at: past && !unpaid && !(spec.id === 'demo-c6' && w === -1) && !(NO_RECEIPT_WEEKS[spec.id] ?? []).includes(w) ? when : null,
         notes: null,
         gcal_event_id: spec.status === 'completed' ? null : `demo-evt-${spec.id}-${w + 10}`,
         session_reminders: [],
@@ -208,7 +213,7 @@ const ok = (body: unknown = { ok: true, demo: true }): DemoReply => ({ status: 2
 
 /** Answer one admin API call. Reads come from the world; writes are accepted
  *  and ignored (the screen shows its normal success message). */
-export function demoRoute(world: DemoWorld, method: string, rawUrl: string): DemoReply {
+export function demoRoute(world: DemoWorld, method: string, rawUrl: string, body?: unknown): DemoReply {
   const url = new URL(rawUrl, 'http://demo.invalid');
   const path = url.pathname;
   const m = method.toUpperCase();
@@ -218,6 +223,11 @@ export function demoRoute(world: DemoWorld, method: string, rawUrl: string): Dem
     if (path === '/api/admin/payment-prompts') return ok({ ok: true, demo: true, outcome: 'paid', receipt_requested: false });
     if (path === '/api/admin/questionnaires/send') return ok({ ok: true, demo: true, urls: {}, emailed: true, email_error: null });
     if (path === '/api/admin/sessions') return ok({ ok: true, demo: true, calendarAdded: true });
+    if (path === '/api/admin/sessions/receipt-not-needed') {
+      let n = 1;
+      try { const ids = JSON.parse(String(body ?? '{}')).session_ids; if (Array.isArray(ids)) n = ids.length; } catch { /* one */ }
+      return ok({ ok: true, demo: true, success: true, changed: n });
+    }
     if (path.startsWith('/api/admin/calendar/followed')) return ok();
     return ok();
   }

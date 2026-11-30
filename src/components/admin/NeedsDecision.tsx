@@ -12,6 +12,8 @@
 import { useCallback, useMemo, useState } from 'react';
 import { CalendarDriftCard } from './CalendarDriftCard';
 import { PaymentPromptsPanel } from './PaymentPromptsPanel';
+import { ClearOlderReceipts, ReceiptNote, type ReceiptNoteState } from './ClearReceipts';
+import { setReceiptNotNeeded } from './receiptActions';
 import { attentionNotices, type AttentionKey } from './needsAttention';
 import type { DriftItem } from '@/lib/calendarDrift';
 import type { AdminSection, CalendarEvent, ClientRow, FormsTab, SessionFilter, TokenRow } from './types';
@@ -45,6 +47,7 @@ export function NeedsDecision({ clients, tokens, events, drift, onChanged, onOpe
   const [payCount, setPayCount] = useState(0);
   const [showAll, setShowAll] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [note, setNote] = useState<ReceiptNoteState | null>(null);
   const onCount = useCallback((n: number) => { setPayCount(n); setLoaded(true); }, []);
 
   const notices = useMemo(() => attentionNotices(clients, tokens, events, new Date()), [clients, tokens, events]);
@@ -54,8 +57,14 @@ export function NeedsDecision({ clients, tokens, events, drift, onChanged, onOpe
   const noticeLimit = showAll ? undefined : Math.max(0, NOTICES - payCount - drift.length);
   const shownNotices = noticeLimit === undefined ? notices : notices.slice(0, noticeLimit);
 
+  async function undoClear(ids: string[]) {
+    const r = await setReceiptNotNeeded(ids, true);
+    setNote(r.ok ? { ok: true, text: 'Put back. They need a receipt again.' } : { ok: false, text: r.error ?? 'That did not work.' });
+    onChanged();
+  }
+
   // On a phone an empty "Needs a decision" would only add noise to Today.
-  if (phone && loaded && decisions === 0) return null;
+  if (phone && loaded && decisions === 0 && !note) return null;
 
   return (
     <div className="dt-group" data-needs-decision>
@@ -79,6 +88,10 @@ export function NeedsDecision({ clients, tokens, events, drift, onChanged, onOpe
                     <p className="dt-notice-hint">{n.hint}</p>
                     <div className="dt-notice-actions">
                       <button type="button" className="dt-btn" onClick={() => onNavigate(GO[n.key].section, GO[n.key])}>{n.action}</button>
+                      {n.key === 'receipts' && n.olderIds && (
+                        <ClearOlderReceipts ids={n.olderIds} label="Clear older than 30 days"
+                          onDone={r => { setNote(r); onChanged(); }} />
+                      )}
                     </div>
                   </div>
                 </li>
@@ -86,12 +99,13 @@ export function NeedsDecision({ clients, tokens, events, drift, onChanged, onOpe
             </ul>
           </div>
         )}
+        {note && <ReceiptNote note={note} onUndo={ids => void undoClear(ids)} onDismiss={() => setNote(null)} />}
         {decisions > NOTICES && (
           <button type="button" className="dt-link" aria-expanded={showAll} onClick={() => setShowAll(s => !s)}>
             {showAll ? 'Show fewer' : `Show all (${decisions})`}
           </button>
         )}
-        {decisions === 0 && <p className="dt-hint">Nothing needs a decision right now.</p>}
+        {decisions === 0 && !note && <p className="dt-hint">Nothing needs a decision right now.</p>}
       </div>
     </div>
   );
