@@ -1,5 +1,6 @@
 'use client';
 
+import { resetQuestionnaireResponses } from './useQuestionnaireResponses';
 import { useEffect, useState } from 'react';
 import { login, logout, checkSession } from './api';
 import { PRACTICE } from '@/practice.config';
@@ -23,6 +24,7 @@ export function AuthGate({ children }: Props) {
     // Ask the server whether this browser already holds a valid session cookie.
     checkSession().then(ok => { if (!cancelled) setAuthed(ok); });
     function onUnauth() {
+      resetQuestionnaireResponses();
       void logout();
       setAuthed(false);
       setError('Session expired — please sign in again.');

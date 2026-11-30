@@ -26,6 +26,7 @@ import { PayHow } from './PayHow';
 import { DeleteSessionConfirm } from './DeleteSessionConfirm';
 import { defaultPayChoice, type PayChoice } from './paymentMethods';
 import { IconChart, IconClose, IconDone, IconForms, IconMail, IconMoney, IconMove, IconTrash } from './sage';
+import { BeforeSession } from './BeforeSession';
 import { DtDisclosure } from './DtDisclosure';
 import { RescheduleBody, SendFormsBody } from './SessionPanelExtras';
 import { useSessionPrompt } from './usePaymentPrompt';
@@ -48,6 +49,8 @@ interface Props {
   /** Edit: the session editor (SessionEditModal). The panel closes first. */
   onEdit: () => void;
   onOpenClient: () => void;
+  /** Open the client's page at their questionnaire results. */
+  onOpenResults: () => void;
   /** Refresh the dashboard data after a change. */
   onChanged: () => void;
 }
@@ -74,7 +77,7 @@ function Opt({ id, icon, title, sub, open, onToggle, children, optRef, danger }:
   );
 }
 
-export function SessionPanel({ session, client, clients, initialOption, onClose, onEdit, onOpenClient, onChanged }: Props) {
+export function SessionPanel({ session, client, clients, initialOption, onClose, onEdit, onOpenClient, onOpenResults, onChanged }: Props) {
   const titleId = useId();
   const panelRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -247,7 +250,7 @@ export function SessionPanel({ session, client, clients, initialOption, onClose,
         </div>
 
         <div className="dt-panel-body">
-          {/* BeforeSession goes here */}
+          <BeforeSession session={session} client={client} sessions={client.sessions} onOpenResults={onOpenResults} />
           {outcomeNote && <OutcomeNote note={outcomeNote} onDismiss={() => { setOutcomeNote(null); onChanged(); }} />}
           {msg && <p className={`dt-msg${msg.ok ? '' : ' is-error'}`} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p>}
 

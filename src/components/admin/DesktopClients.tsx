@@ -8,7 +8,7 @@
 // reminders opt-out, Completed, delete) is in "Details and records", which
 // opens the existing client record.
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { dedupeSessions, displayFee } from './api';
 import { ClientQuestionnaireResults } from './Analytics';
 import { owesFee } from '@/lib/cancellations';
@@ -31,6 +31,9 @@ interface Props {
   onOpenClient: (c: ClientRow) => void;
   /** Reload the dashboard after a change. */
   onChanged: () => void;
+  /** Select this client and scroll to their questionnaire results (from a session's "Before this session" card). */
+  focusClientId?: string | null;
+  onFocusHandled?: () => void;
 }
 
 // Sessions before this date predate proper payment tracking (as on Today and Money).
@@ -47,9 +50,18 @@ function lineOf(c: ClientRow): string {
   return sessions.length === 0 ? 'No sessions yet' : `${cadenceLabel(c)} · ${formatOf(c)}`;
 }
 
-export function DesktopClients({ clients, onNewClient, onOpenPanel, panelSessionId, onEditSession, onOpenClient, onChanged }: Props) {
+export function DesktopClients({ clients, onNewClient, onOpenPanel, panelSessionId, onEditSession, onOpenClient, onChanged, focusClientId, onFocusHandled }: Props) {
   const [q, setQ] = useState('');
-  const [selId, setSelId] = useState<string | null>(null);
+  const [selId, setSelId] = useState<string | null>(focusClientId ?? null);
+  useEffect(() => {
+    if (!focusClientId) return;
+    setSelId(focusClientId);
+    const t = window.setTimeout(() => {
+      document.getElementById('client-results')?.scrollIntoView({ block: 'start' });
+      onFocusHandled?.();
+    }, 150);
+    return () => window.clearTimeout(t);
+  }, [focusClientId, onFocusHandled]);
 
   const sorted = useMemo(
     () => clients.slice().sort((a, b) =>

@@ -74,6 +74,8 @@ export function AdminShell() {
   const [calStatus, setCalStatus] = useState<CalendarStatus | null>(null);
 
   const [openClient, setOpenClient] = useState<ClientRow | null>(null);
+  const [resultsFor, setResultsFor] = useState<string | null>(null);
+  const clearResultsFor = useCallback(() => setResultsFor(null), []);
   const [modalOpen, setModalOpen] = useState(false);
   const [, setLoadingAll] = useState(false);
   const [reminderHealth, setReminderHealth] = useState<ReminderHealth | null>(null);
@@ -392,6 +394,8 @@ export function AdminShell() {
                   onEditSession={(session, client) => setEditSession({ session, client })}
                   onOpenClient={setOpenClient}
                   onChanged={() => void reload()}
+                  focusClientId={resultsFor}
+                  onFocusHandled={clearResultsFor}
                 />
               )}
               {section === 'revenue' && (
@@ -494,6 +498,7 @@ export function AdminShell() {
           onChanged={reload}
           onEditSession={(session, client) => setEditSession({ session, client })}
           onOpenClient={setOpenClient}
+          onOpenResults={c => { sp.dismiss(); setResultsFor(c.id); setSection('clients'); }}
         />
       )}
     </div>

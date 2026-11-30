@@ -287,6 +287,7 @@ Numbers 1–20 match the "20 ways someone hacks your vibecoded app" list.
   nosniff`, `Referrer-Policy`, `Permissions-Policy` set in next.config.ts.
 - **CSRF**: state-changing admin routes accept only POST/PUT/DELETE with
   the SameSite admin cookie, and check `Origin` where practical.
+- **Client data in the browser**: module-level client caches of clinical data (e.g. `useQuestionnaireResponses`) are cleared on sign-out and on session expiry, and never written to browser storage. Client-typed free text is `.pii` in privacy mode.
 
 ## Keeping this list current
 

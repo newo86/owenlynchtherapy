@@ -8,6 +8,10 @@
 //  - Easter Monday; May and June bank holidays (first Monday); August bank
 //    holiday (first Monday); October bank holiday (last Monday).
 //
+//  - Substitute days: when 1 Jan, 17 Mar, 25 Dec or 26 Dec falls on a weekend, the
+//    next weekday that is not already a holiday is a holiday too (2026: Mon 28 Dec;
+//    2027: Mon 27 and Tue 28 Dec).
+//
 // Dates are Dublin calendar dates, "YYYY-MM-DD".
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -46,7 +50,7 @@ export function irishPublicHolidays(year: number): string[] {
   const [em, ed] = easter(year);
   const easterMonday = new Date(Date.UTC(year, em - 1, ed + 1));
   const brigid = weekday(year, 2, 1) === 5 ? 1 : firstMonday(year, 2);
-  return [
+  const days = [
     ymd(year, 1, 1),
     ymd(year, 2, brigid),
     ymd(year, 3, 17),
@@ -58,6 +62,20 @@ export function irishPublicHolidays(year: number): string[] {
     ymd(year, 12, 25),
     ymd(year, 12, 26),
   ];
+  const set = new Set(days);
+  for (const [m, d] of [[1, 1], [3, 17], [12, 25], [12, 26]] as const) {
+    const dow = weekday(year, m, d);
+    if (dow !== 0 && dow !== 6) continue;
+    let n = d + 1;
+    for (;;) {
+      const next = new Date(Date.UTC(year, m - 1, n));
+      const key = ymd(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate());
+      const w = next.getUTCDay();
+      if (w !== 0 && w !== 6 && !set.has(key)) { set.add(key); break; }
+      n++;
+    }
+  }
+  return [...set].sort();
 }
 
 const cache = new Map<number, Set<string>>();

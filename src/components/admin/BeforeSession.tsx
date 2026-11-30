@@ -140,14 +140,14 @@ export function BeforeSession({ session, client, sessions, phone = false, onOpen
               <div className="bs-sechead"><h4>What matters to them</h4><span>Values · {monthDay(values.date)}</span></div>
               <ol className="bs-chips" aria-label="Top values, most important first">
                 {topShown.map((v, i) => (
-                  <li key={i} className="bs-chip"><span className="bs-rank" aria-hidden>{i + 1}</span>{v}</li>
+                  <li key={i} className="bs-chip"><span className="bs-rank" aria-hidden>{i + 1}</span><span className="pii">{v}</span></li>
                 ))}
                 {moreCount > 0 && (
                   <li><button type="button" className="bs-chip bs-more" onClick={() => setMoreValues(true)}>+{moreCount} more</button></li>
                 )}
               </ol>
-              {values.neglected.length > 0 && <p className="bs-line">Feels neglected: {values.neglected.join(', ')}.</p>}
-              {values.step && <p className="bs-line"><b>Their small step:</b> {values.step}</p>}
+              {values.neglected.length > 0 && <p className="bs-line">Feels neglected: <span className="pii">{values.neglected.join(', ')}</span>.</p>}
+              {values.step && <p className="bs-line"><b>Their small step:</b> <span className="pii">{values.step}</span></p>}
             </div>
           )}
 

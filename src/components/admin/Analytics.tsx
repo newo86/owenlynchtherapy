@@ -619,7 +619,7 @@ function ValuesSection({ responses, nameOf, compact }: { responses: ResponseRow[
                 <li key={id} className={neg ? 'is-neglected' : ''}>
                   <span className="admin-qa-rank">{i + 1}</span>
                   <div>
-                    <b>{valueName(id, a.ownValues)}</b>
+                    <b className="pii">{valueName(id, a.ownValues)}</b>
                     {valueDesc(id) && <span>{valueDesc(id)}</span>}
                     {neg && <em>Feels neglected right now</em>}
                   </div>
@@ -653,7 +653,7 @@ function ValuesSection({ responses, nameOf, compact }: { responses: ResponseRow[
                       <div className="admin-qa-bar"><div className="admin-qa-bartrack"><i style={{ width: `${(x.importance ?? 0) * 10}%` }} /></div><span>{x.importance ?? '–'}</span></div>
                       <div className="admin-qa-bar is-gold"><div className="admin-qa-bartrack"><i style={{ width: `${(x.living ?? 0) * 10}%` }} /></div><span>{x.living ?? '–'}</span></div>
                     </div>
-                    {x.note && <p className="admin-qa-quote">“{x.note}”</p>}
+                    {x.note && <p className="admin-qa-quote pii">“{x.note}”</p>}
                   </li>
                 );
               })}
@@ -666,7 +666,7 @@ function ValuesSection({ responses, nameOf, compact }: { responses: ResponseRow[
             <h3 className="admin-h3">One small step this week</h3>
             <dl>
               {([['Will do', a.step.action], ['Towards', a.step.value], ['Might show up', a.step.obstacles], ['Worth it because', a.step.worth]] as const)
-                .filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+                .filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="pii">{v}</dd></div>)}
             </dl>
           </div>
         )}
@@ -677,7 +677,7 @@ function ValuesSection({ responses, nameOf, compact }: { responses: ResponseRow[
             {(['very', 'quite', 'not'] as const).map(r => (
               <div key={r}>
                 <b>{r === 'very' ? 'Very important' : r === 'quite' ? 'Quite important' : 'Not so important'}</b>
-                <p>{Object.entries(a.ratings).filter(([, v]) => v === r).map(([id]) => valueName(id, a.ownValues)).join(', ') || '–'}</p>
+                <p className="pii">{Object.entries(a.ratings).filter(([, v]) => v === r).map(([id]) => valueName(id, a.ownValues)).join(', ') || '–'}</p>
               </div>
             ))}
           </div>

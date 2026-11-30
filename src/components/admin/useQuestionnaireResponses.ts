@@ -43,6 +43,7 @@ async function fetchOnce(): Promise<void> {
     try {
       const res = await adminFetch('/api/admin/questionnaires');
       const json = await res.json().catch(() => ({}));
+      if (res.status === 401) { set(INITIAL); return; }
       if (!res.ok) { set({ ...state, status: json.migration_missing ? 'missing' : 'error' }); return; }
       set({ responses: json.responses ?? [], pending: json.pending ?? [], status: 'ok' });
     } catch {
@@ -63,7 +64,7 @@ export function ensureQuestionnaireResponses(): Promise<void> {
 export function refreshQuestionnaireResponses(): Promise<void> {
   return fetchOnce();
 }
-/** Forget everything (tests, and when the demo harness swaps its fake data in). */
+/** Forget everything (sign-out, session expiry, tests, and when the demo harness swaps its fake data in). */
 export function resetQuestionnaireResponses() {
   inflight = null;
   set(INITIAL);

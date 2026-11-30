@@ -295,6 +295,12 @@ export function PhoneApp(p: Props) {
             setSession(null);
             if (!(page?.kind === 'client' && page.clientId === cid)) setStack(st => [...st, { kind: 'client', clientId: cid, back: tab === 'clients' ? 'Clients' : 'Back' }]);
           }}
+          onOpenResults={() => {
+            const cid = found!.c.id;
+            setSession(null);
+            if (!(page?.kind === 'client' && page.clientId === cid)) setStack(st => [...st, { kind: 'client', clientId: cid, back: tab === 'clients' ? 'Clients' : 'Back' }]);
+            window.setTimeout(() => document.getElementById('client-results')?.scrollIntoView({ block: 'start' }), 250);
+          }}
           onEditSession={() => { const { s, c } = found!; setSession(null); p.onEditSession(s, c); }} />
       )}
 

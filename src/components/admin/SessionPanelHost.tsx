@@ -44,9 +44,11 @@ interface HostProps {
   onChanged: () => void;
   onEditSession: (s: SessionRow, c: ClientRow) => void;
   onOpenClient: (c: ClientRow) => void;
+  /** Open the client's page at their questionnaire results. */
+  onOpenResults: (c: ClientRow) => void;
 }
 
-export function SessionPanelHost({ panel, clients, onClose, onDismiss, onChanged, onEditSession, onOpenClient }: HostProps) {
+export function SessionPanelHost({ panel, clients, onClose, onDismiss, onChanged, onEditSession, onOpenClient, onOpenResults }: HostProps) {
   if (!panel) return null;
   let found: { s: SessionRow; c: ClientRow } | null = null;
   for (const c of clients) {
@@ -65,6 +67,7 @@ export function SessionPanelHost({ panel, clients, onClose, onDismiss, onChanged
       onClose={onClose}
       onChanged={onChanged}
       onOpenClient={() => { onDismiss(); onOpenClient(c); }}
+      onOpenResults={() => onOpenResults(c)}
       onEdit={() => { onDismiss(); onEditSession(s, c); }}
     />
   );

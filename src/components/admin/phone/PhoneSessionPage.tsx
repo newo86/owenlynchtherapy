@@ -25,6 +25,7 @@ import { OutcomeChooser } from '../OutcomeChooser';
 import { cancelKind, KIND_LABEL } from '@/lib/cancellations';
 import { setReceiptNotNeeded } from '../receiptActions';
 import { PhoneOpt } from './PhoneOpt';
+import { BeforeSession } from '../BeforeSession';
 import { DtDisclosure } from '../DtDisclosure';
 import { useSessionPrompt } from '../usePaymentPrompt';
 import { DeleteSessionConfirm } from '../DeleteSessionConfirm';
@@ -41,6 +42,8 @@ interface Props {
   onChanged: () => void;
   onToast: (text: string, undo?: () => void | Promise<void>, error?: boolean) => void;
   onOpenClientPage: () => void;
+  /** Open the client's page, scrolled to their questionnaire results. */
+  onOpenResults: () => void;
   /** The full session editor (SessionEditModal): other times and every detail. */
   onEditSession: () => void;
 }
@@ -48,7 +51,7 @@ interface Props {
 const PAY_LABEL: Record<PayChoice, string> = { revolut: 'Revolut', cash: 'Cash', card: 'Card' };
 const when = (iso: string) => `${new Date(iso).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Dublin' })}, ${formatClock24(iso)}`;
 
-export function PhoneSessionPage({ session, client, initialOption, free, onClose, onChanged, onToast, onOpenClientPage, onEditSession }: Props) {
+export function PhoneSessionPage({ session, client, initialOption, free, onClose, onChanged, onToast, onOpenClientPage, onOpenResults, onEditSession }: Props) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const heads = useRef(new Map<string, HTMLButtonElement>());
@@ -264,7 +267,7 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
         </div>
 
         <div className="ph-layer-body">
-          {/* BeforeSession goes here */}
+          <BeforeSession phone session={session} client={client} sessions={client.sessions} onOpenResults={onOpenResults} />
           {msg && <p className={`ph-msg${msg.ok ? '' : ' is-error'}`} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p>}
 
           <section className="ph-card" aria-label="Where this session stands">
