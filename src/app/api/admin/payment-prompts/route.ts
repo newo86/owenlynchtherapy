@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/adminAuth';
-import { promptableStatus } from '@/lib/cancellations';
+import { promptableStatus, receiptKind } from '@/lib/cancellations';
 import { fetchPromptSessions } from '@/lib/promptSessions';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { closeOutSession } from '@/lib/closeOutSession';
@@ -82,6 +82,7 @@ export async function GET(req: NextRequest) {
       receipt_sent_at: s.receipt_sent_at ?? null,
       snoozed: Boolean(until && new Date(until).getTime() > now.getTime()),
       receipt_failed: false,
+      missed_kind: receiptKind(s as unknown as { status: string }) ?? null,
     };
   });
   for (const f of failedReceipts) {
@@ -95,6 +96,7 @@ export async function GET(req: NextRequest) {
       receipt_sent_at: null,
       snoozed: false,
       receipt_failed: true,
+      missed_kind: null,
     });
   }
   out.sort((a, b) => new Date(a.session_date).getTime() - new Date(b.session_date).getTime());

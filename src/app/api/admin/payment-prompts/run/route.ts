@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { bearerMatches, requireAdmin } from '@/lib/adminAuth';
+import { receiptKind } from '@/lib/cancellations';
 import { fetchPromptSessions } from '@/lib/promptSessions';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { getResend } from '@/lib/resend';
@@ -178,6 +179,7 @@ async function run(): Promise<NextResponse> {
           when: formatShortWhen(s.session_date),
           canEmailReceipt: !s.receipt_sent_at && Boolean(s.clients?.email),
           receiptAlreadySent: Boolean(s.receipt_sent_at),
+          missedKind: receiptKind(s) ?? undefined,
         })),
       }),
     }, { idempotencyKey });

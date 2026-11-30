@@ -89,7 +89,7 @@ export function NeedsDecision({ clients, tokens, events, drift, onChanged, onOpe
                     <div className="dt-notice-actions">
                       <button type="button" className="dt-btn" onClick={() => onNavigate(GO[n.key].section, GO[n.key])}>{n.action}</button>
                       {n.key === 'receipts' && n.olderIds && (
-                        <ClearOlderReceipts ids={n.olderIds} label="Clear older than 30 days"
+                        <ClearOlderReceipts ids={n.olderIds} label="Clear all older than 30 days"
                           onDone={r => { setNote(r); onChanged(); }} />
                       )}
                     </div>

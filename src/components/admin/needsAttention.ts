@@ -64,14 +64,13 @@ export function attentionNotices(
 ): AttentionNotice[] {
   const all = clients.flatMap(c => dedupeSessions(c.sessions));
   const nowMs = now.getTime();
-  const past = all.filter(s => s.status !== 'cancelled' && new Date(s.session_date).getTime() <= nowMs && new Date(s.session_date) >= FLOOR);
 
   // Still owed: late cancellations and no-shows count; free cancellations and waived sessions do not.
   const unpaid = all.filter(s => owesFee(s, now) && new Date(s.session_date) >= FLOOR
     && new Date(s.session_date).getTime() < nowMs - PROMPT_WINDOW_DAYS * DAY);
   const unpaidCents = unpaid.reduce((n, s) => n + (s.fee ?? 0), 0);
 
-  const receipts = past.filter(needsReceipt);
+  const receipts = all.filter(s => new Date(s.session_date).getTime() <= nowMs && new Date(s.session_date) >= FLOOR && needsReceipt(s));
   const forms = tokens.filter(t => !t.is_used && new Date(t.expires_at) > now);
   const unlinked = unlinkedEvents(clients, events);
 
@@ -86,7 +85,7 @@ export function attentionNotices(
     key: 'receipts', count: receipts.length, action: 'Review',
     olderIds: receipts.filter(s => olderThan(s.session_date, now)).map(s => s.id),
     line: `${receipts.length} paid ${plural(receipts.length, 'session', 'sessions')} without a receipt sent.`,
-    hint: 'Nothing is emailed until you choose to',
+    hint: 'Nothing is emailed until you choose to.',
   });
   if (forms.length > 0) out.push({
     key: 'forms', count: forms.length, action: 'Open Forms',

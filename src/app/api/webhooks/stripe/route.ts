@@ -1,3 +1,4 @@
+import { receiptKind, missedReceiptSubject } from '@/lib/cancellations';
 import { NextRequest } from 'next/server';
 import Stripe from 'stripe';
 import { getStripe } from '@/lib/stripe';
@@ -344,7 +345,7 @@ async function alertShortPayment(session: SessionRecord, amountPaid: number): Pr
 
 async function sendReceipt(
   client: { full_name: string; email: string },
-  session: { session_date: string; fee: number; session_format: string },
+  session: { session_date: string; fee: number; session_format: string; status?: string; cancellation_notice?: string | null; cancelled_by?: string | null },
   amountTotal: number | null,
 ): Promise<boolean> {
   const firstName = client.full_name.split(' ')[0];
@@ -354,6 +355,8 @@ async function sendReceipt(
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Dublin',
   });
   const formattedTime = formatClientTime(sessionDate);
+  // A paid late-cancellation or no-show fee gets a receipt that says so.
+  const missedKind = receiptKind({ status: session.status ?? 'attended', cancellation_notice: session.cancellation_notice, cancelled_by: session.cancelled_by }) ?? undefined;
 
   // Kill switch: the disabled-send stub returns no error, which would look like
   // a successful send and leave receipt_sent_at stamped for an unsent receipt.
@@ -367,7 +370,9 @@ async function sendReceipt(
     emailResult = await getResend().emails.send({
     from: EMAIL_FROM,
     to: client.email,
-    subject: `Receipt — Psychotherapy Session with ${PRACTICE.practitionerName}`,
+    subject: missedKind
+      ? missedReceiptSubject(missedKind, PRACTICE.practitionerName)
+      : `Receipt — Psychotherapy Session with ${PRACTICE.practitionerName}`,
     html: buildReceiptHtml({
       firstName,
       fullName: client.full_name,
@@ -376,6 +381,7 @@ async function sendReceipt(
       feeEuros,
       sessionFormat: session.session_format,
       inPersonAddress: inPersonAddressFor(session.session_date),
+      ...(missedKind ? { missedKind } : {}),
     }),
   });
   } catch (err) {

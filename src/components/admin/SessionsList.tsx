@@ -88,6 +88,7 @@ export function SessionsList({ clients, events, weekOffset, onWeekOffsetChange, 
   const [filter, setFilter] = useState<SessionFilter>(initialFilter ?? 'all');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [receiptConfirmId, setReceiptConfirmId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ id: string; kind: 'ok' | 'error'; msg: string } | null>(null);
   const [receiptNote, setReceiptNote] = useState<ReceiptNoteState | null>(null);
   const [reminderData, setReminderData] = useState<{ session: SessionRow; client: ClientRow } | null>(null);
@@ -417,9 +418,11 @@ export function SessionsList({ clients, events, weekOffset, onWeekOffsetChange, 
                         Remind
                       </button>
                     )}
-                    <button onClick={() => sendReceipt(s.id)} disabled={busyId === s.id} className="admin-btn-secondary">
-                      Receipt
-                    </button>
+                    {s.payment_status === 'paid' && (
+                      <button onClick={() => setReceiptConfirmId(s.id)} disabled={busyId === s.id} className="admin-btn-secondary">
+                        Email receipt
+                      </button>
+                    )}
                     {filter === 'needs_receipt' && needsReceipt(s) && (
                       <button onClick={() => void noReceiptNeeded(s, c.full_name)} disabled={busyId === s.id}
                         className="admin-btn-secondary rcpt-row-btn">
@@ -427,6 +430,16 @@ export function SessionsList({ clients, events, weekOffset, onWeekOffsetChange, 
                       </button>
                     )}
                   </div>
+                  {receiptConfirmId === s.id && (
+                    <div className="rcpt-confirm" role="group" aria-label="Confirm emailing the receipt" style={{ marginTop: 8, textAlign: 'left' }}>
+                      <p>Email a receipt for {displayFee(s.fee)} to <span className="pii">{c.email}</span>?</p>
+                      <div className="rcpt-confirm-btns">
+                        <button type="button" className="dt-btn" disabled={busyId === s.id || !c.email}
+                          onClick={() => { setReceiptConfirmId(null); void sendReceipt(s.id); }}>Send receipt</button>
+                        <button type="button" className="dt-btn" onClick={() => setReceiptConfirmId(null)}>Not now</button>
+                      </div>
+                    </div>
+                  )}
                   {confirmId === s.id && (
                     <SessionDoneOptions
                       session={s}

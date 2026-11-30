@@ -1,6 +1,7 @@
 'use client';
 
 import { owesFee } from '@/lib/cancellations';
+import { OUTSTANDING_FLOOR } from './moneySummary';
 import { useEffect, useState } from 'react';
 import { X, Download, Trash2, Pencil, Check, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Avatar } from './Avatar';
@@ -52,7 +53,7 @@ interface NextAction {
 function nextAction(client: ClientRow): NextAction {
   const now = new Date();
   const active = dedupeSessions(client.sessions).filter(s => s.status !== 'cancelled');
-  const unpaidDue = dedupeSessions(client.sessions).filter(s => owesFee(s, now));
+  const unpaidDue = dedupeSessions(client.sessions).filter(s => owesFee(s, now) && new Date(s.session_date) >= OUTSTANDING_FLOOR);
   const needsReceipt = active.filter(s => s.status === 'attended' && !s.receipt_sent_at && !s.receipt_not_needed_at);
   const upcoming = active
     .filter(s => s.status === 'scheduled' && new Date(s.session_date) > now)
@@ -189,7 +190,7 @@ export function ClientDetail({ client, submissions, onClose, onReload, onEditSes
   const activeSessions = sessions.filter(s => s.status !== 'cancelled');
   const pastCount = activeSessions.filter(s => new Date(s.session_date).getTime() <= nowMs).length;
   const outstandingCents = sessions
-    .filter(s => owesFee(s, new Date(nowMs)))
+    .filter(s => owesFee(s, new Date(nowMs)) && new Date(s.session_date) >= OUTSTANDING_FLOOR)
     .reduce((sum, s) => sum + (s.fee ?? 0), 0);
   const nextSession = activeSessions
     .filter(s => s.status === 'scheduled' && new Date(s.session_date).getTime() > nowMs)

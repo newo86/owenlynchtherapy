@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { isFreeCancellation, receiptKind } from '@/lib/cancellations';
 import { requireAdmin } from '@/lib/adminAuth';
 import { supabaseAdmin } from '@/lib/supabase';
 import { generateReceiptPDF } from '@/lib/generateReceiptPDF';
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
 
   const { data: session, error } = await supabaseAdmin
     .from('sessions')
-    .select('session_date, session_format, fee, payment_status, paid_at, clients(full_name)')
+    .select('*, clients(full_name)')
     .eq('id', sessionId)
     .single();
 
@@ -30,6 +31,12 @@ export async function GET(req: NextRequest) {
   const c = (session as { clients: { full_name: string } | { full_name: string }[] | null }).clients;
   const clientName = (Array.isArray(c) ? c[0]?.full_name : c?.full_name) ?? 'Client';
 
+  if (isFreeCancellation(session as { status: string })) {
+    return new Response(JSON.stringify({ error: 'This session was cancelled with no charge, so there is no receipt.' }), {
+      status: 409, headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
   try {
     const pdf = await generateReceiptPDF({
       clientName,
@@ -39,6 +46,7 @@ export async function GET(req: NextRequest) {
         fee: session.fee as number,
         payment_status: session.payment_status as string,
         paid_at: (session.paid_at as string | null) ?? null,
+        missedKind: receiptKind(session as { status: string }) ?? undefined,
       },
     });
     const datePart = new Date(session.session_date as string).toISOString().split('T')[0];

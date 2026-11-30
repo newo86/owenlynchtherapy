@@ -36,4 +36,9 @@ describe('moneySummary: cancelled and missed', () => {
     ]);
     expect(m.missedYear).toMatchObject({ late: 1, free: 1, noShow: 2, notRecorded: 1 });
   });
+  it('a paid late cancellation counts as paid this month', () => {
+    const paid = moneySummary([client([sess('p', { session_date: d(5), status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'client', payment_status: 'paid' })])], new Date('2026-11-20T12:00:00Z'));
+    expect(paid.paidNow.map(r => r.s.id)).toEqual(['p']);
+    expect(paid.paidCents).toBe(8000);
+  });
 });

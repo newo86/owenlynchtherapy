@@ -6,7 +6,7 @@
 // no charge; within 48 hours or a no-show = the fee is due. Nothing is emailed.
 
 import { useId, useState } from 'react';
-import { OUTCOME_CHOICES, outcomeSummary, type OutcomeChoiceId } from '@/lib/cancellations';
+import { OUTCOME_CHOICES, OUTCOME_DONE, outcomeSummary, type OutcomeChoiceId } from '@/lib/cancellations';
 import { recordOutcome } from './outcomeActions';
 import type { SessionRow } from './types';
 
@@ -16,12 +16,16 @@ export interface OutcomeDone {
   undo?: () => Promise<void>;
 }
 
-export function OutcomeChooser({ session, who, onDone, onCancel }: {
+export function OutcomeChooser({ session, who, onDone, onCancel, main = false, hideHeading = false }: {
   session: SessionRow;
   /** First name for the confirmation, e.g. "Aoife". */
   who: string;
   onDone: (d: OutcomeDone) => void;
   onCancel: () => void;
+  /** Save is the one yellow button (only where nothing else on screen is yellow). */
+  main?: boolean;
+  /** Inside a panel or page whose option title already says it: the heading is for screen readers only. */
+  hideHeading?: boolean;
 }) {
   const name = useId();
   const [pick, setPick] = useState<OutcomeChoiceId | null>(null);
@@ -37,7 +41,7 @@ export function OutcomeChooser({ session, who, onDone, onCancel }: {
     if (!r.ok) { setErr(r.error ?? 'That did not work. Nothing was changed.'); return; }
     const gcalFailed = r.calendar === 'failed' || r.calendar === 'not_connected';
     onDone({
-      text: `${who}: ${outcomeSummary(choice.id, false).split('.')[0].replace(/^Marked/, 'marked')}.`
+      text: `${who}: ${OUTCOME_DONE[choice.id]}.`
         + (gcalFailed ? ' Google Calendar could not be updated, so remove it there too.' : ''),
       undo: choice.id === 'waive' ? async () => { await recordOutcome(session.id, { outcome: 'unwaive' }); } : undefined,
     });
@@ -45,7 +49,7 @@ export function OutcomeChooser({ session, who, onDone, onCancel }: {
 
   return (
     <fieldset className="oc" disabled={busy}>
-      <legend className="oc-legend">Cancelled or missed</legend>
+      <legend className={`oc-legend${hideHeading ? ' sr-only' : ''}`}>Cancelled or missed</legend>
       {OUTCOME_CHOICES.map(c => (
         <label key={c.id} className={`oc-opt${pick === c.id ? ' is-on' : ''}`}>
           <input type="radio" name={name} value={c.id} checked={pick === c.id} onChange={() => { setPick(c.id); setErr(null); }} />
@@ -55,7 +59,7 @@ export function OutcomeChooser({ session, who, onDone, onCancel }: {
       {choice && <p className="oc-sum" role="status">{outcomeSummary(choice.id, Boolean(session.gcal_event_id))}</p>}
       {err && <p className="oc-err" role="alert">{err}</p>}
       <div className="oc-btns">
-        <button type="button" className="dt-btn" disabled={!choice || busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button>
+        <button type="button" className={`dt-btn${main ? ' is-main' : ''}`} disabled={!choice || busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button>
         <button type="button" className="dt-btn" onClick={onCancel}>Not now</button>
       </div>
     </fieldset>

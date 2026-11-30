@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit';
+import { MISSED_STATEMENT_LABEL, missedReceiptLine } from '@/lib/cancellations';
 import { formatClientTime } from '@/lib/dateUtils';
 import fs from 'fs';
 import path from 'path';
@@ -38,6 +39,8 @@ export interface ReceiptSession {
   fee: number;            // cents
   payment_status: string;
   paid_at: string | null;
+  /** Missed-session fee: the receipt/statement says so. */
+  missedKind?: 'late_cancellation' | 'no_show';
 }
 
 export interface ReceiptData {
@@ -149,8 +152,12 @@ export async function generateReceiptPDF(data: ReceiptData): Promise<Buffer> {
     };
 
     row('Date', dateOnly ? dublinDate(session.session_date) : `${dublinDate(session.session_date)} at ${dublinTime(session.session_date)}`);
-    row('Service', `Psychotherapy Session (${PRACTICE.sessionMinutes} minutes)`);
-    row('Format', isOnline ? 'Online' : `In Person — ${inPersonAddressFor(session.session_date)}`);
+    if (session.missedKind) {
+      row('Service', missedReceiptLine(session.missedKind, dublinDate(session.session_date), dublinTime(session.session_date)));
+    } else {
+      row('Service', `Psychotherapy Session (${PRACTICE.sessionMinutes} minutes)`);
+      row('Format', isOnline ? 'Online' : `In Person — ${inPersonAddressFor(session.session_date)}`);
+    }
     row('Amount', euros(session.fee), true);
     const paid = session.payment_status === 'paid';
     const yStatus = doc.y;
@@ -221,7 +228,7 @@ export async function generateStatementPDF(data: StatementData): Promise<Buffer>
       const paid = s.payment_status === 'paid';
       doc.font('Helvetica').fontSize(9.5).fillColor(DARK);
       doc.text(dublinDateShort(s.session_date), cDate, y, { width: cFormat - cDate - 6 });
-      doc.text(FORMAT_LABELS[s.session_format] ?? s.session_format, cFormat, y, { width: cFee - cFormat - 6 });
+      doc.text(s.missedKind ? MISSED_STATEMENT_LABEL[s.missedKind] : (FORMAT_LABELS[s.session_format] ?? s.session_format), cFormat, y, { width: cFee - cFormat - 6 });
       doc.text(euros(s.fee), cFee, y, { width: cStatus - cFee - 6 });
       doc.fillColor(paid ? SAGE : '#A04714').text(paid ? 'Paid' : (s.payment_status === 'refunded' ? 'Refunded' : 'Unpaid'), cStatus, y, { width: cPaid - cStatus - 6 });
       doc.fillColor(DARK).text(s.paid_at ? dublinDateShort(s.paid_at) : '—', cPaid, y, { width: L + W - cPaid });

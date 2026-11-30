@@ -84,14 +84,14 @@ export function DesktopMoney({ clients, onOpenPanel, onChanged, fullMoney }: Pro
                     Mark paid
                   </button>
                   {chooseId !== s.id && (
-                    <button type="button" className="dt-btn" aria-label={`Cancelled or missed: ${c.full_name}, ${shortDay(dublinYmd(s.session_date))}`}
+                    <button type="button" className="dt-link" aria-label={`Cancelled or missed: ${c.full_name}, ${shortDay(dublinYmd(s.session_date))}`}
                       onClick={() => setChooseId(s.id)}>
                       Cancelled or missed
                     </button>
                   )}
                   {chooseId === s.id && (
                     <div className="oc-wrap">
-                      <OutcomeChooser session={s} who={c.full_name.split(' ')[0]} onCancel={() => setChooseId(null)}
+                      <OutcomeChooser main session={s} who={c.full_name.split(' ')[0]} onCancel={() => setChooseId(null)}
                         onDone={d => { setChooseId(null); setNote(d); onChanged(); }} />
                     </div>
                   )}

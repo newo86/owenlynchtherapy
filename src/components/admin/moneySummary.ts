@@ -25,11 +25,10 @@ export interface MoneySummary {
 
 export function moneySummary(clients: ClientRow[], now: Date): MoneySummary {
   const thisMonth = dublinYmd(now.toISOString()).slice(0, 7);
-  const all: Array<{ s: SessionRow; c: ClientRow }> = [];
   const every: Array<{ s: SessionRow; c: ClientRow }> = [];
-  for (const c of clients) for (const s of dedupeSessions(c.sessions)) { if (s.status !== 'cancelled') all.push({ s, c }); every.push({ s, c }); }
+  for (const c of clients) for (const s of dedupeSessions(c.sessions)) every.push({ s, c });
 
-  const paidNow = all.filter(({ s }) => s.payment_status === 'paid' && dublinYmd(s.session_date).slice(0, 7) === thisMonth);
+  const paidNow = every.filter(({ s }) => s.payment_status === 'paid' && dublinYmd(s.session_date).slice(0, 7) === thisMonth);
   const unpaid = every
     .filter(({ s }) => owesFee(s, now) && new Date(s.session_date) >= OUTSTANDING_FLOOR)
     .sort((a, b) => new Date(b.s.session_date).getTime() - new Date(a.s.session_date).getTime());

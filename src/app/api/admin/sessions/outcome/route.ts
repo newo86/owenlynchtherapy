@@ -72,10 +72,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'That session changed while you were looking. Nothing was changed.' }, { status: 409, headers: noCache });
   }
 
+  // A duplicate row at the same slot (recurring-sync artefact) would otherwise stay
+  // scheduled, get a reminder and show as owed. Cancel unpaid scheduled twins.
+  let twins = 0;
+  if ((outcome === 'cancelled' || outcome === 'no_show') && session.client_id && session.session_date) {
+    const { data: twinRows, error: twinErr } = await supabaseAdmin
+      .from('sessions').update({ status: 'cancelled' })
+      .eq('client_id', session.client_id).eq('session_date', session.session_date)
+      .neq('id', sessionId).neq('payment_status', 'paid').eq('status', 'scheduled').select('id');
+    if (twinErr) console.error('[sessions/outcome] twin update failed:', dbError(twinErr));
+    twins = twinRows?.length ?? 0;
+  }
+
   let calendar: 'ok' | 'failed' | 'not_connected' | 'none' = 'none';
   if (outcome === 'cancelled' && session.status !== 'cancelled' && session.gcal_event_id) {
     const r = await removeSessionEvent({ gcal_event_id: session.gcal_event_id, session_date: session.session_date });
     calendar = r.ok ? 'ok' : r.reason === 'not_connected' ? 'not_connected' : 'failed';
   }
-  return NextResponse.json({ success: true, outcome, calendar }, { headers: noCache });
+  return NextResponse.json({ success: true, outcome, calendar, twins }, { headers: noCache });
 }

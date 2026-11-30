@@ -223,7 +223,7 @@
 .admin-root .dt-more[open] .dt-more-chev { transform: rotate(180deg); }
 .admin-root .dt-more-body { padding: 8px 16px 20px; }
 /* The old calendar's own yellow "schedule" button: the band already has the one primary. */
-.admin-root .dt-more-body .admin-cal-actions { display: none; }
+.admin-root .dt-more-body .admin-cal-actions { display: none !important; }
 .admin-root .dt-qa { display: flex; flex-direction: column; gap: 14px; }
 .admin-root .dt-qa .admin-qa-clientpick { display: none; }
 /* Client page: section titles at the prototype's heading size, dates as quiet pill chips. */
@@ -286,6 +286,7 @@
 .admin-root .oc-err { margin: 0; font-size: 14px; color: var(--sd-danger); }
 .admin-root .oc-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .admin-root .oc-btns .dt-btn { background: var(--sd-page); }
+.admin-root .oc-btns .dt-btn.is-main { background: var(--sd-action); color: var(--sd-on-action); }
 .admin-root .oc-wrap { flex: 1 1 100%; }
 .admin-root .dt-lrow-wrap { flex-wrap: wrap; }
 .admin-root .dt-tagsm { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 8px; background: var(--sd-pill); font-size: 13px; font-weight: 600; color: var(--sd-ink); }

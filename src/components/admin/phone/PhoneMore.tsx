@@ -102,7 +102,7 @@ export function PhoneMoney({ clients, onOpenSession, onChanged, fullMoney }: Mon
             )}
             {chooseId === s.id && (
               <div className="oc-wrap">
-                <OutcomeChooser session={s} who={c.full_name.split(' ')[0]} onCancel={() => setChooseId(null)}
+                <OutcomeChooser main session={s} who={c.full_name.split(' ')[0]} onCancel={() => setChooseId(null)}
                   onDone={d => { setChooseId(null); setNote(d); onChanged(); }} />
               </div>
             )}

@@ -128,10 +128,57 @@ export function outcomeSummary(id: OutcomeChoiceId, hasGoogleEvent: boolean): st
   const g = hasGoogleEvent ? ' It is removed from Google Calendar.' : '';
   const end = ' Nothing is emailed.';
   switch (id) {
-    case 'early': return `Marked cancelled, no charge.${g}${end}`;
-    case 'late': return `Marked as a late cancellation. The fee stays due.${g}${end}`;
-    case 'by_you': return `Marked cancelled by you, no charge.${g}${end}`;
-    case 'no_show': return `Marked as a no-show. The fee stays due.${end}`;
-    case 'waive': return `The fee is not charged and it leaves Not paid yet. You can undo this.${end}`;
+    case 'early': return `Saving marks it cancelled, no charge.${g}${end}`;
+    case 'late': return `Saving marks it a late cancellation. The fee stays due.${g}${end}`;
+    case 'by_you': return `Saving marks it cancelled by you, no charge.${g}${end}`;
+    case 'no_show': return `Saving marks it a no-show. The fee stays due.${end}`;
+    case 'waive': return `Saving removes the fee and takes it off Not paid yet. You can undo this.${end}`;
   }
+}
+
+/** What was recorded, for the line after Save ("Aoife: late cancellation, fee due."). */
+export const OUTCOME_DONE: Record<OutcomeChoiceId, string> = {
+  early: 'cancelled, no charge',
+  late: 'late cancellation, fee due',
+  by_you: 'cancelled by you, no charge',
+  no_show: 'no-show, fee due',
+  waive: 'not charged',
+};
+
+/** A late cancellation or no-show whose fee is due (not waived, not cancelled by Owen). Counts as billed work on the "attended" basis. */
+export function feeDueMissed(s: CancelFields): boolean {
+  if (s.fee_waived_at) return false;
+  const k = cancelKind(s);
+  return k === 'late' || k === 'no_show';
+}
+
+/** Whether a session is income on Revenue / the accountant CSV. A paid late-cancellation or no-show fee is income;
+ *  an unpaid cancellation never is; refunds never are. "attended" basis also counts fees that are due. */
+export function incomeCounts(s: CancelFields, basis: 'paid' | 'attended'): boolean {
+  if (s.payment_status === 'refunded') return false;
+  if (s.status === 'cancelled' && s.payment_status !== 'paid') return basis === 'attended' && feeDueMissed(s);
+  return basis === 'paid' ? s.payment_status === 'paid' : (s.status === 'attended' || feeDueMissed(s));
+}
+
+// ── Receipts for missed sessions ────────────────────────────────────────────
+// A paid late-cancellation or no-show fee may get a receipt (clients can claim
+// it), but it must say what it is. Free cancellations never get one.
+export type ReceiptKind = 'late_cancellation' | 'no_show';
+export function receiptKind(s: { status: string; cancellation_notice?: string | null; cancelled_by?: string | null }): ReceiptKind | null {
+  if (s.status === 'no_show') return 'no_show';
+  if (s.status === 'cancelled' && s.cancellation_notice === 'late' && s.cancelled_by !== 'therapist') return 'late_cancellation';
+  return null;
+}
+/** "Late cancellation fee: session booked for Friday, 20 November 2026, 5:00 pm" */
+export function missedReceiptLine(kind: ReceiptKind, date: string, time: string): string {
+  return `${kind === 'late_cancellation' ? 'Late cancellation fee' : 'Missed session fee'}: session booked for ${date}, ${time}`;
+}
+export function missedReceiptSubject(kind: ReceiptKind, practitioner: string): string {
+  return `Receipt: ${kind === 'late_cancellation' ? 'late cancellation fee' : 'missed session fee'} with ${practitioner}`;
+}
+/** Short label for the statement. */
+export const MISSED_STATEMENT_LABEL: Record<ReceiptKind, string> = { late_cancellation: 'Late cancellation', no_show: 'Missed session' };
+/** A cancelled session that is not a late cancellation was free: no receipt, nothing on a statement. */
+export function isFreeCancellation(s: { status: string; cancellation_notice?: string | null; cancelled_by?: string | null }): boolean {
+  return s.status === 'cancelled' && receiptKind(s) === null;
 }

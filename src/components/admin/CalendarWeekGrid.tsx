@@ -1,5 +1,6 @@
 'use client';
 
+import { owesFee } from '@/lib/cancellations';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Pencil, Trash2, Mail, CircleCheck } from 'lucide-react';
 import { useClock24 } from './clock24';
@@ -24,7 +25,7 @@ const TYPE_LABEL: Record<string, string> = { 'e-sage': 'In person', 'e-online': 
 /** Unpaid only once the session has started: future sessions are always
  *  "unpaid" in the data and that isn't money owed yet. */
 function isOwed(s: SessionRow): boolean {
-  return s.payment_status !== 'paid' && s.payment_status !== 'refunded' && new Date(s.session_date) <= new Date();
+  return owesFee(s, new Date());
 }
 
 export function CalendarLegend() {

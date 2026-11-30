@@ -4,6 +4,8 @@
 // cleared. receipt_not_needed_at is missing on rows until the migration
 // (sessions_receipt_not_needed.sql) is applied; missing counts as null.
 
+import { receiptKind } from '@/lib/cancellations';
+
 export const CLEAR_OLDER_DAYS = 30;
 
 interface ReceiptFields {
@@ -11,10 +13,14 @@ interface ReceiptFields {
   payment_status: string;
   receipt_sent_at: string | null;
   receipt_not_needed_at?: string | null;
+  cancellation_notice?: string | null;
+  cancelled_by?: string | null;
 }
 
 export function needsReceipt(s: ReceiptFields): boolean {
-  return s.payment_status === 'paid' && s.status !== 'cancelled'
+  // Paid late cancellations and no-shows still count (the receipt says what they are); free cancellations never do.
+  const missed = s.status === 'cancelled' && receiptKind({ status: s.status, cancellation_notice: s.cancellation_notice, cancelled_by: s.cancelled_by }) === null;
+  return s.payment_status === 'paid' && !missed
     && !s.receipt_sent_at && !s.receipt_not_needed_at;
 }
 
@@ -30,9 +36,11 @@ export function clearOlderConfirm(count: number, now: Date, days = CLEAR_OLDER_D
   return `Clear ${count} ${count === 1 ? 'receipt' : 'receipts'} from before ${cutoff}? They stay paid; nothing is emailed.`;
 }
 
-/** Database error meaning the receipt_not_needed_at column is not there yet. */
+/** Database error meaning one of the optional new columns (receipt_not_needed_at, or the cancellation ones) is not there yet. */
+const NEW_COLUMNS = ['receipt_not_needed_at', 'cancelled_at', 'cancelled_by', 'cancellation_notice', 'fee_waived_at'];
 export function isMissingColumn(err: { code?: string; message?: string } | null | undefined): boolean {
   if (!err) return false;
   const msg = (err.message ?? '').toLowerCase();
-  return err.code === '42703' || err.code === 'PGRST204' || msg.includes('does not exist') || msg.includes('could not find');
+  const missing = err.code === '42703' || err.code === 'PGRST204' || msg.includes('does not exist') || msg.includes('could not find');
+  return missing && NEW_COLUMNS.some(c => msg.includes(c));
 }

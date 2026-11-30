@@ -28,8 +28,10 @@ describe('older than 30 days', () => {
 
 describe('isMissingColumn', () => {
   it('recognises both Postgres and PostgREST', () => {
-    expect(isMissingColumn({ code: '42703' })).toBe(true);
-    expect(isMissingColumn({ code: 'PGRST204' })).toBe(true);
+    expect(isMissingColumn({ code: '42703', message: 'column "receipt_not_needed_at" of relation "sessions" does not exist' })).toBe(true);
+    expect(isMissingColumn({ code: 'PGRST204', message: "Could not find the 'fee_waived_at' column of 'sessions' in the schema cache" })).toBe(true);
+    // some other missing column is not ours
+    expect(isMissingColumn({ code: '42703', message: 'column "foo" does not exist' })).toBe(false);
     expect(isMissingColumn({ code: '23505', message: 'duplicate' })).toBe(false);
     expect(isMissingColumn(null)).toBe(false);
   });

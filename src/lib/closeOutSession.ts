@@ -116,6 +116,9 @@ export async function closeOutSession(sessionId: string, opts: CloseOutOptions):
         fee: session.fee as number,
         session_date: session.session_date as string,
         session_format: session.session_format as string,
+        status: session.status as string,
+        cancellation_notice: (session.cancellation_notice as string | null) ?? null,
+        cancelled_by: (session.cancelled_by as string | null) ?? null,
       },
       client,
     );

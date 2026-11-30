@@ -32,6 +32,8 @@ export interface PaymentPromptItem {
   snoozed: boolean;
   /** Already marked paid and a receipt was asked for, but it didn't go out. */
   receipt_failed?: boolean;
+  /** A late cancellation or no-show: the receipt says it is a fee for that. */
+  missed_kind?: 'late_cancellation' | 'no_show' | null;
 }
 
 export interface PendingChoice { sessionId: string; choice: PaymentChoice }
@@ -152,7 +154,7 @@ function PromptActions({ p, open, isBusy, onOpen, onBack, onConfirm }: ActionsPr
   return (
     <div className="pp-confirm" role="group" aria-labelledby={textId}>
       <p className="pp-confirm-text" id={textId}>
-        {open === 'paid_receipt' && <>Email a receipt for {amount} ({day}) to <span className="pii">{p.client_name}</span> at <span className="pii">{p.client_email}</span>?</>}
+        {open === 'paid_receipt' && <>Email a receipt for {amount} ({day}) to <span className="pii">{p.client_name}</span> at <span className="pii">{p.client_email}</span>?{p.missed_kind && <> The receipt says it is a {p.missed_kind === 'late_cancellation' ? 'late cancellation fee' : 'missed session fee'}.</>}</>}
         {open === 'paid_no_receipt' && (
           <>
             Mark {amount} ({day}) as paid by <span className="pii">{p.client_name}</span>? No receipt will be sent.

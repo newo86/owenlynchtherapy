@@ -280,7 +280,7 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
             <Opt id="missed" icon={<IconMove />} title={kind === 'not_recorded' ? 'Add cancellation details' : 'Cancelled or missed'}
               sub="Cancelled, didn’t come, or not charging"
               open={openOpt === 'missed'} onToggle={() => toggle('missed')} optRef={reg('missed')}>
-              <OutcomeChooser session={session} who={first} onCancel={() => setOpenOpt(null)}
+              <OutcomeChooser session={session} who={first} main hideHeading onCancel={() => setOpenOpt(null)}
                 onDone={d => { setOpenOpt(null); setOutcomeNote(d); onChanged(); }} />
             </Opt>
           )}

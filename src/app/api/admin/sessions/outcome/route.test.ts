@@ -6,6 +6,8 @@ const state = vi.hoisted(() => ({
   updateResult: { data: [{ id: 'x' }] as unknown, error: null as null | { code?: string; message?: string } },
   patch: null as Record<string, unknown> | null,
   conds: [] as Array<[string, unknown[]]>,
+  eqs: [] as unknown[][],
+  twinPatch: null as Record<string, unknown> | null,
 }));
 const remove = vi.hoisted(() => vi.fn());
 const from = vi.hoisted(() => vi.fn());
@@ -19,20 +21,20 @@ const ID = '3f1c2a10-1111-4222-8333-444455556666';
 const call = (body: unknown) => POST(new NextRequest('http://localhost/api/admin/sessions/outcome', { method: 'POST', body: JSON.stringify(body) }));
 
 beforeEach(() => {
-  state.session = { id: ID, status: 'scheduled', payment_status: 'unpaid', gcal_event_id: 'g1', session_date: '2026-11-10T16:00:00Z', cancelled_at: null };
+  state.session = { id: ID, client_id: 'c1', status: 'scheduled', payment_status: 'unpaid', gcal_event_id: 'g1', session_date: '2026-11-10T16:00:00Z', cancelled_at: null };
   state.updateResult = { data: [{ id: ID }], error: null };
-  state.patch = null; state.conds = [];
+  state.patch = null; state.conds = []; state.eqs = []; state.twinPatch = null;
   remove.mockReset(); remove.mockResolvedValue({ ok: true });
   from.mockReset();
   from.mockImplementation(() => {
     const b: Record<string, unknown> = {};
     b.select = (...a: unknown[]) => {
-      if (state.patch) { state.conds.push(['select', a]); return Promise.resolve(state.updateResult); }
+      if (state.patch) { state.conds.push(['select', a]); return Promise.resolve(state.twinPatch ? { data: [{ id: 'twin' }], error: null } : state.updateResult); }
       return b;
     };
-    b.eq = () => b;
+    b.eq = (...a: unknown[]) => { state.eqs.push(a); return b; };
     b.maybeSingle = () => Promise.resolve({ data: state.session, error: null });
-    b.update = (p: Record<string, unknown>) => { state.patch = p; return b; };
+    b.update = (p: Record<string, unknown>) => { if (!state.patch) state.patch = p; else state.twinPatch = p; return b; };
     b.neq = (...a: unknown[]) => { state.conds.push(['neq', a]); return b; };
     return b;
   });
@@ -74,6 +76,17 @@ describe('outcome rules', () => {
     await call({ session_id: ID, outcome: 'cancelled', cancelled_by: 'client', notice: 'late' });
     expect(state.patch!.cancelled_at).toBe('2026-11-01T10:00:00Z');
     expect(remove).not.toHaveBeenCalled();
+  });
+  it('cancels unpaid scheduled twins at the same slot', async () => {
+    const res = await call({ session_id: ID, outcome: 'cancelled', cancelled_by: 'therapist' });
+    expect(state.twinPatch).toEqual({ status: 'cancelled' });
+    expect(state.eqs).toContainEqual(['client_id', 'c1']);
+    expect(state.eqs).toContainEqual(['status', 'scheduled']);
+    expect((await res.json()).twins).toBe(1);
+  });
+  it('waive does not touch twins', async () => {
+    await call({ session_id: ID, outcome: 'waive' });
+    expect(state.twinPatch).toBeNull();
   });
   it('no-show: status only, fee due, Google untouched', async () => {
     await call({ session_id: ID, outcome: 'no_show' });
