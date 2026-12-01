@@ -2712,7 +2712,7 @@ details.admin-qa-block summary { cursor: pointer; font-size: 14px; color: var(--
 .sf-options .admin-segmented-btn:not(.is-active) { color: var(--forest-deep); }
 .admin-card .sf-box button:focus-visible, .admin-root .sf-box button:focus-visible { outline: 2px solid var(--sage); outline-offset: 3px; }
 .sf-confirm { margin-top: 12px; background: var(--cream); border-radius: 12px; padding: 12px 14px; }
-.sf-confirm:focus, .sf-msg:focus { outline: 2px solid var(--sage); outline-offset: 3px; }
+.sf-confirm:focus, .sf-msg:focus-visible { outline: 2px solid var(--sage); outline-offset: 3px; }
 .sf-confirm-text { margin: 0 0 12px; font-size: 14px; line-height: 1.55; color: var(--forest-deep); }
 .sf-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .sf-actions > button { min-height: 44px; justify-content: center; }

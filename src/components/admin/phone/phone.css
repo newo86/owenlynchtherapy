@@ -278,3 +278,5 @@
 .admin-root .ph-sheet-head .ph-quiet { text-decoration: none; font-weight: 600; color: var(--sd-ink); padding: 0 8px; }
 .admin-root .ph-rowwrap .ph-row { z-index: 1; }
 .admin-root .ph-rowactions { z-index: 0; }
+
+.admin-root .ph-feebox { padding: 12px 16px; overflow: visible; }

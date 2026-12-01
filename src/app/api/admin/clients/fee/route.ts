@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/adminAuth';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
-import { parseEuroAmount, startOfDublinToday, summariseReprice } from '@/lib/sessionFee';
+import { WHOLE_EURO_MESSAGE, parseEuroAmount, startOfDublinToday, summariseReprice } from '@/lib/sessionFee';
 
 // Change a client's fee (client record -> "Fee"). Whole euros, 1–500.
 //
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
   if (!clientId) return NextResponse.json({ error: 'client_id is required' }, { status: 400 });
   const cents = parseEuroAmount(body.fee_eur);
   if (cents === null) {
-    return NextResponse.json({ error: 'Whole euros only, e.g. 80 (from €1 to €500).' }, { status: 400 });
+    return NextResponse.json({ error: WHOLE_EURO_MESSAGE }, { status: 400 });
   }
 
   const { data: client, error: clientErr } = await supabaseAdmin.from('clients').select('id').eq('id', clientId).maybeSingle();

@@ -174,14 +174,13 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
       onToast(`Marked paid (${PAY_LABEL[payVia]}): ${first}. No receipt emailed.`, async () => {
         await post('/api/admin/mark-paid', { session_id: session.id, action: 'unmark' });
         onChanged();
-        if (amountCents !== null && amountCents !== client.session_fee) onToast(stayNote(amountCents));
+        if (amountCents !== null && amountCents !== client.session_fee) {
+          onToast(`Marked as not paid again. It still shows ${displayFee(amountCents)}, the amount you recorded. Use “Other time, or edit details” to change it.`);
+        }
       });
       onClose();
     } catch { offline(); } finally { setBusy(false); }
   }
-
-  // Undoing a different amount leaves it on the session; say so plainly.
-  const stayNote = (cents: number) => `Back to not paid. The amount stays ${displayFee(cents)}; change it with Edit if that was a typo.`;
 
   async function markUnpaid() {
     setBusy(true); setMsg(null);
@@ -189,7 +188,7 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
       const { res, json } = await post('/api/admin/mark-paid', { session_id: session.id, action: 'unmark' });
       if (!res.ok) { fail(json); return; }
       onChanged();
-      onToast(session.fee !== client.session_fee ? stayNote(session.fee) : `Marked not paid: ${first}`);
+      onToast(`Marked not paid: ${first}`);
       onClose();
     } catch { offline(); } finally { setBusy(false); }
   }
@@ -331,8 +330,8 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
           ) : !cancelled && (
             <PhoneOpt icon={<IconMoney />} title="Mark as paid" sub={`${fee} · no receipt is emailed`} open={openOpt === 'paid'} onToggle={() => toggle('paid')} headRef={reg('paid')}>
               <PayHow value={payVia} onChange={setPayVia} disabled={busy} />
-              <PaidAmount phone open={amountOpen} text={amountText} onOpen={setAmountOpen} onText={setAmountText} disabled={busy} />
-              <button type="button" className="ph-do" disabled={busy || (amountOpen && amountCents === null)} onClick={() => void markPaid()}>{busy ? 'Saving…' : `Mark ${amountCents !== null ? displayFee(amountCents) : fee} as paid`}</button>
+              <PaidAmount phone open={amountOpen} text={amountText} onOpen={setAmountOpen} onText={setAmountText} usualCents={session.fee} disabled={busy} />
+              <button type="button" className="ph-do" disabled={busy || (amountOpen && amountCents === null)} onClick={() => void markPaid()}>{busy ? 'Saving…' : amountOpen && amountCents === null ? 'Mark as paid' : `Mark ${amountCents !== null ? displayFee(amountCents) : fee} as paid`}</button>
               <p className="ph-note">No email goes to <span className="pii">{first}</span>.</p>
             </PhoneOpt>
           )}

@@ -7,13 +7,16 @@
 // sends `amount_eur` to mark-paid only when the box is open and valid.
 
 import { useId, useRef } from 'react';
-import { parseEuroAmount } from '@/lib/sessionFee';
+import { displayFee } from './api';
+import { WHOLE_EURO_MESSAGE, parseEuroAmount } from '@/lib/sessionFee';
 
 interface Props {
   open: boolean;
   text: string;
   onOpen: (open: boolean) => void;
   onText: (t: string) => void;
+  /** The session's usual fee in cents, for "Use €50" and the recorded-as line. */
+  usualCents: number;
   disabled?: boolean;
   phone?: boolean;
 }
@@ -23,10 +26,12 @@ export function paidAmountCents(open: boolean, text: string): number | null {
   return open ? parseEuroAmount(text) : null;
 }
 
-export function PaidAmount({ open, text, onOpen, onText, disabled, phone = false }: Props) {
+export function PaidAmount({ open, text, onOpen, onText, usualCents, disabled, phone = false }: Props) {
   const id = useId();
+  const errId = useId();
   const linkRef = useRef<HTMLButtonElement>(null);
-  const invalid = open && text !== '' && parseEuroAmount(text) === null;
+  const cents = parseEuroAmount(text);
+  const invalid = open && text.trim() !== '' && cents === null;
   const link = phone ? 'ph-linkbtn' : 'dt-link';
   if (!open) {
     return (
@@ -39,12 +44,13 @@ export function PaidAmount({ open, text, onOpen, onText, disabled, phone = false
   return (
     <div className={phone ? 'ph-field' : 'dt-field'} style={phone ? undefined : { display: 'flex', flexDirection: 'column', gap: 6 }}>
       <label htmlFor={id} className={phone ? 'ph-hint' : 'dt-hint'}>Amount they paid (euros)</label>
-      <input id={id} className={phone ? 'ph-input' : 'admin-input'} style={{ minHeight: 44 }} type="number" step={1} min={1} max={500} inputMode="numeric" autoComplete="off"
-        value={text} disabled={disabled} aria-invalid={invalid} onChange={e => onText(e.target.value)} />
-      {invalid && <p className={phone ? 'ph-note' : 'dt-hint'} role="alert">Whole euros only, e.g. 80</p>}
+      <input id={id} className={phone ? 'ph-input' : 'admin-input'} style={{ minHeight: 44 }} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off"
+        value={text} disabled={disabled} aria-invalid={invalid} aria-describedby={invalid ? errId : undefined} onChange={e => onText(e.target.value)} />
+      {invalid && <p id={errId} className={phone ? 'ph-warn' : 'sf-msg is-alert'} role="alert">{WHOLE_EURO_MESSAGE}</p>}
+      {cents !== null && <p className={phone ? 'ph-note' : 'dt-hint'}>This session will be recorded as {displayFee(cents)}, so nothing more is owed for it.</p>}
       <button type="button" className={link} disabled={disabled}
         onClick={() => { onOpen(false); onText(''); window.setTimeout(() => linkRef.current?.focus(), 0); }}>
-        Use the usual amount
+        Use {displayFee(usualCents)}
       </button>
     </div>
   );

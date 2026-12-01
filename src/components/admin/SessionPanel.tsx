@@ -275,10 +275,10 @@ export function SessionPanel({ session, client, initialOption, onClose, onEdit, 
             <Opt id="paid" icon={<IconMoney />} title="Mark as paid" sub={`${displayFee(session.fee)} · no receipt is emailed`}
               open={openOpt === 'paid'} onToggle={() => toggle('paid')} optRef={reg('paid')}>
               <PayHow value={payVia} onChange={setPayVia} disabled={busy} />
-              <PaidAmount open={amountOpen} text={amountText} onOpen={setAmountOpen} onText={setAmountText} disabled={busy} />
+              <PaidAmount open={amountOpen} text={amountText} onOpen={setAmountOpen} onText={setAmountText} usualCents={session.fee} disabled={busy} />
               <p className="dt-hint">Records that this session was paid. No email goes to <span className="pii">{first}</span>.</p>
               <button type="button" className="dt-btn is-main" disabled={busy || amountBad} onClick={() => void markPaid()}>
-                {busy ? 'Saving…' : `Mark ${displayFee(amountCents ?? session.fee)} as paid`}
+                {busy ? 'Saving…' : amountBad ? 'Mark as paid' : `Mark ${displayFee(amountCents ?? session.fee)} as paid`}
               </button>
             </Opt>
           )}

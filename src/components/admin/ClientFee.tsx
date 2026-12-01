@@ -10,21 +10,25 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { adminFetch, displayFee } from './api';
 import { dublinYmd, firstName, shortDay } from './desktopToday';
-import { parseEuroAmount } from '@/lib/sessionFee';
+import { WHOLE_EURO_MESSAGE, parseEuroAmount } from '@/lib/sessionFee';
 import type { ClientRow } from './types';
 
 interface Preview { cents: number; count: number; last: string | null }
 
-export function feeConfirmText(first: string, cents: number, count: number, last: string | null): string {
-  const lead = `Change ${first}’s fee to ${displayFee(cents)}?`;
-  const keep = 'Paid and cancelled sessions and receipts already sent stay as they are.';
-  if (count === 0 || !last) return `${lead} They have no unpaid booked sessions from today on, so only future bookings are affected. ${keep}`;
-  return `${lead} This also updates ${count === 1 ? 'their 1 unpaid session' : `their ${count} unpaid sessions`} from today on (to ${shortDay(dublinYmd(last))}). ${keep}`;
+const noComma = (iso: string) => shortDay(dublinYmd(iso)).replace(',', '');
+
+export function feeConfirmText(first: string, fromCents: number, cents: number, count: number, last: string | null): string {
+  const to = displayFee(cents);
+  const lead = `Change ${first}’s fee from ${displayFee(fromCents)} to ${to}?`;
+  const stay = 'Earlier sessions, paid, refunded or cancelled ones and receipts already sent stay as they are. Nothing is emailed.';
+  if (count === 0 || !last) return `${lead} They have no unpaid sessions booked from today, so only new bookings will be ${to}. ${stay}`;
+  return `${lead} Their ${count === 1 ? '1 unpaid session' : `${count} unpaid sessions`} booked from today to ${noComma(last)} will be ${to}. ${stay}`;
 }
 
 export function ClientFee({ client, onChanged, phone = false }: { client: ClientRow; onChanged: () => void; phone?: boolean }) {
   const first = firstName(client.full_name);
   const inputId = useId();
+  const errId = useId();
   const [mode, setMode] = useState<'view' | 'edit' | 'confirm'>('view');
   const [text, setText] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -39,6 +43,7 @@ export function ClientFee({ client, onChanged, phone = false }: { client: Client
   useEffect(() => { if (message) msgRef.current?.focus(); }, [message]);
 
   const cents = parseEuroAmount(text);
+  const bad = text.trim() !== '' && cents === null;
   const c = phone
     ? { box: 'ph-card ph-feebox', input: 'ph-input', main: 'ph-do', quiet: 'ph-quiet', confirm: 'ph-confirm', note: 'ph-note', label: 'ph-hint' }
     : { box: 'sf-box', input: 'admin-input', main: 'admin-btn-primary', quiet: 'admin-btn-secondary', confirm: 'sf-confirm', note: 'sf-msg', label: 'sf-label' };
@@ -52,10 +57,17 @@ export function ClientFee({ client, onChanged, phone = false }: { client: Client
       const res = await adminFetch('/api/admin/clients/fee', {
         method: 'POST', body: JSON.stringify({ client_id: client.id, fee_eur: cents / 100, ...(dry ? { dry_run: true } : {}) }),
       });
-      const json = await res.json().catch(() => ({})) as { error?: string; count?: number; last?: string | null };
+      const json = await res.json().catch(() => ({})) as { error?: string; count?: number; last?: string | null; client_updated?: boolean };
       if (dry) {
         if (res.ok) { setPreview({ cents, count: json.count ?? 0, last: json.last ?? null }); setMode('confirm'); }
         else setMessage({ ok: false, text: json.error ?? 'Couldn’t work out the change. Nothing was changed.' });
+        return;
+      }
+      if (!res.ok && json.client_updated) {
+        // The fee itself was saved: show it, and say the booked sessions still need doing.
+        setMessage({ ok: false, text: `${first}’s fee is now ${displayFee(cents)}, but their booked sessions didn’t update. Please try again.` });
+        setMode('view');
+        onChanged();
         return;
       }
       if (!res.ok) { setMessage({ ok: false, text: json.error ?? 'That did not work. Nothing was changed.' }); return; }
@@ -90,9 +102,9 @@ export function ClientFee({ client, onChanged, phone = false }: { client: Client
       {mode === 'edit' && (
         <form className={c.confirm} style={{ marginTop: 12 }} onSubmit={e => { e.preventDefault(); void send(true); }}>
           <label htmlFor={inputId} className={c.label}>New fee per session (euros)</label>
-          <input id={inputId} ref={inputRef} className={c.input} style={{ minHeight: 44 }} type="number" step={1} min={1} max={500} inputMode="numeric" autoComplete="off"
-            value={text} onChange={e => setText(e.target.value)} aria-invalid={text !== '' && cents === null} />
-          {text !== '' && cents === null && <p className={c.note} role="alert">Whole euros only, e.g. 80</p>}
+          <input id={inputId} ref={inputRef} className={c.input} style={{ minHeight: 44 }} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off"
+            value={text} onChange={e => setText(e.target.value)} aria-invalid={bad} aria-describedby={bad ? errId : undefined} />
+          {bad && <p id={errId} className={phone ? 'ph-warn' : 'sf-msg is-alert'} role="alert">{WHOLE_EURO_MESSAGE}</p>}
           <div className="sf-actions">
             <button type="submit" className={c.main} disabled={busy || cents === null}>{busy ? 'Checking…' : 'Review the change'}</button>
             <button type="button" className={c.quiet} disabled={busy} onClick={back}>Keep {displayFee(client.session_fee)}</button>
@@ -102,7 +114,7 @@ export function ClientFee({ client, onChanged, phone = false }: { client: Client
 
       {mode === 'confirm' && preview && (
         <div ref={confirmRef} tabIndex={-1} className={c.confirm} style={{ marginTop: 12 }} role="group" aria-label={`Change fee to ${displayFee(preview.cents)}`}>
-          <p className="sf-confirm-text pii">{feeConfirmText(first, preview.cents, preview.count, preview.last)}</p>
+          <p className="sf-confirm-text pii">{feeConfirmText(first, client.session_fee, preview.cents, preview.count, preview.last)}</p>
           <div className="sf-actions">
             <button type="button" className={c.main} disabled={busy} onClick={() => void send(false)}>
               {busy ? 'Changing…' : `Change fee to ${displayFee(preview.cents)}`}

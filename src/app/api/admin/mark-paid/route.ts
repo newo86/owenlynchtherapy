@@ -3,7 +3,7 @@ import { requireAdmin } from '@/lib/adminAuth';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { sessionKind } from '@/lib/emailTemplates';
 import { insertPaymentRow, parsePaidVia } from '@/lib/paidVia';
-import { parseEuroAmount } from '@/lib/sessionFee';
+import { WHOLE_EURO_MESSAGE, parseEuroAmount } from '@/lib/sessionFee';
 
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
 
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
   if (body.amount_eur !== undefined && body.amount_eur !== null) {
     amountCents = parseEuroAmount(body.amount_eur);
     if (amountCents === null) {
-      return NextResponse.json({ error: 'Whole euros only, e.g. 80 (from 1 to 500)' }, { status: 400 });
+      return NextResponse.json({ error: WHOLE_EURO_MESSAGE }, { status: 400 });
     }
   }
 

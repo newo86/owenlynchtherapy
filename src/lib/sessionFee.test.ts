@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseEuroAmount, shouldReprice, summariseReprice, startOfDublinToday } from './sessionFee';
+import { feeForNewSession, parseEuroAmount, shouldReprice, summariseReprice, startOfDublinToday } from './sessionFee';
 
 describe('parseEuroAmount', () => {
   it('accepts whole euros, as numbers or typed text', () => {
@@ -42,5 +42,14 @@ describe('which sessions get the new fee', () => {
     expect(startOfDublinToday(new Date('2026-07-01T10:00:00Z'))).toBe('2026-06-30T23:00:00.000Z');
     // 23:30 UTC in summer is already tomorrow in Dublin
     expect(startOfDublinToday(new Date('2026-07-01T23:30:00Z'))).toBe('2026-07-01T23:00:00.000Z');
+  });
+});
+
+describe('feeForNewSession (series job)', () => {
+  it('uses the client\'s current fee, not the old session\'s', () => expect(feeForNewSession(9000, 8000)).toBe(9000));
+  it('falls back to the template when the client has none', () => {
+    expect(feeForNewSession(null, 8000)).toBe(8000);
+    expect(feeForNewSession(undefined, 8000)).toBe(8000);
+    expect(feeForNewSession(0, 8000)).toBe(8000);
   });
 });

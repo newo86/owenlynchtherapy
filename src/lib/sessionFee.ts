@@ -7,7 +7,7 @@ import { localDublinToUtcIso, utcToDublinLocal } from './dateUtils';
 export const MIN_FEE_EUR = 1;
 export const MAX_FEE_EUR = 500;
 
-export const WHOLE_EURO_MESSAGE = 'Whole euros only, e.g. 80';
+export const WHOLE_EURO_MESSAGE = 'Whole euros from €1 to €500, e.g. 80';
 
 /** Euros typed or sent by the dashboard -> whole cents. Null when it isn't a
  *  WHOLE number of euros from €1 to €500 (receipts print whole euros, so
@@ -47,4 +47,11 @@ export function shouldReprice(s: RepriceCandidate, fromIso: string): boolean {
 export function summariseReprice(sessions: RepriceCandidate[], fromIso: string): { count: number; last: string | null } {
   const hit = sessions.filter(s => shouldReprice(s, fromIso)).map(s => s.session_date).sort();
   return { count: hit.length, last: hit.length ? hit[hit.length - 1] : null };
+}
+
+/** The fee a NEW ongoing-series session gets: the client's current fee, so an
+ *  old price on a prepaid future session isn't copied forward. Falls back to
+ *  the latest live session's fee only when the client has none (missing/0). */
+export function feeForNewSession(clientFeeCents: number | null | undefined, templateFeeCents: number): number {
+  return clientFeeCents && clientFeeCents > 0 ? clientFeeCents : templateFeeCents;
 }
