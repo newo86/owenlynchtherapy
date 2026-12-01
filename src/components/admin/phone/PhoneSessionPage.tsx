@@ -175,7 +175,7 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
         await post('/api/admin/mark-paid', { session_id: session.id, action: 'unmark' });
         onChanged();
         if (amountCents !== null && amountCents !== client.session_fee) {
-          onToast(`Marked as not paid again. It still shows ${displayFee(amountCents)}, the amount you recorded. Use “Other time, or edit details” to change it.`);
+          onToast(`Marked as not paid again. It still shows ${displayFee(amountCents)}, the amount you recorded. To change it, open Reschedule, then “Other time, or edit details”.`);
         }
       });
       onClose();
