@@ -10,6 +10,12 @@
   --ink: #1F2B24; --ink-soft: #4B5A51; --pill: #DCE8E0; --line: #E1E9E3;
   --action: #F6CB52; --on-action: #1F2B24; --danger: #B3261E; --danger-soft: #F8E3E1; --paid: #CFE3D6;
   --art-blue: #AFC3DE; --art-yellow: #FBB807; --art-cream: #FAF6EC; --art-dot: #A8C8B5;
+  --art-inner: #F2C4C6;      /* soft af Klint pink, the circle's light half */
+  --soft-btn: #F4CFD1;       /* soft pink, like the line: secondary buttons and chips */
+  --on-soft-btn: #1F2B24;
+  --client: #9E4767;         /* client names: the soft pink, deepened so it reads on light cards */
+  --yellow-soft: #FBE7A8;    /* secondary buttons */
+  --blue-soft: #DCE6F2;      /* the 10% blue: labels and selected states */
   --scrim: rgba(20, 32, 26, .28);
   --font: "Inter", -apple-system, "SF Pro Text", system-ui, sans-serif;
   color-scheme: light;
@@ -18,14 +24,14 @@
   :root:not([data-theme="light"]) {
     --page: #121A16; --card: #1A2620; --header: #2F5A44; --rail: #16241C; --on-header: #FFFFFF;
     --ink: #EAF1EC; --ink-soft: #A9BBB0; --pill: #26382E; --line: #24332B;
-    --danger: #F2B8B5; --danger-soft: #3A2120; --paid: #2C4A3A; --art-cream: #EDE7D8; --art-dot: #7FB096;
+    --danger: #F2B8B5; --danger-soft: #3A2120; --paid: #2C4A3A; --art-cream: #EDE7D8; --art-inner: #D9A9AB; --soft-btn: #E7B9BC; --client: #F2C4C6; --yellow-soft: #4A3F1A; --blue-soft: #263447; --art-dot: #7FB096;
     --scrim: rgba(0,0,0,.5); color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --page: #121A16; --card: #1A2620; --header: #2F5A44; --rail: #16241C; --on-header: #FFFFFF;
   --ink: #EAF1EC; --ink-soft: #A9BBB0; --pill: #26382E; --line: #24332B;
-  --danger: #F2B8B5; --danger-soft: #3A2120; --paid: #2C4A3A; --art-cream: #EDE7D8; --art-dot: #7FB096;
+  --danger: #F2B8B5; --danger-soft: #3A2120; --paid: #2C4A3A; --art-cream: #EDE7D8; --art-inner: #D9A9AB; --soft-btn: #E7B9BC; --client: #F2C4C6; --yellow-soft: #4A3F1A; --blue-soft: #263447; --art-dot: #7FB096;
   --scrim: rgba(0,0,0,.5); color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -48,10 +54,11 @@ main { min-width: 0; }
 .band { position: relative; height: 210px; overflow: hidden; }
 .band svg.wave { position: absolute; inset: 0; width: 100%; height: 100%; }
 .band .circle { position: absolute; right: 56px; top: 22px; width: 150px; height: 150px; }
-.band-inner { position: relative; height: 100%; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 44px 240px 0 48px; }
+.band-inner { position: relative; height: 100%; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 44px 400px 0 48px; }
+.band .cta { position: absolute; right: 238px; top: 96px; margin: 0; } /* always just left of the circle (circle: right 56 + 150 wide) */
 .band h1 { margin: 0; font-size: 40px; font-weight: 700; color: var(--on-header); letter-spacing: -.01em; }
 .band .sub { margin-top: 4px; font-size: 19px; font-weight: 600; color: var(--on-header); }
-.cta { min-height: 52px; padding: 0 26px; border: 0; border-radius: 16px; background: var(--action); color: var(--on-action); font-size: 17px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.cta { min-height: 56px; padding: 0 36px; border: 0; border-radius: 16px; background: var(--action); color: var(--on-action); font-size: 17px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .cta:active { transform: scale(.98); }
 
 .wrap { padding: 8px 48px 56px; max-width: 1240px; }
@@ -74,18 +81,18 @@ main { min-width: 0; }
 .srow .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .srow .name { font-weight: 600; }
 .srow .meta { font-size: 14px; color: var(--ink-soft); }
-.tag { font-size: 13px; padding: 3px 9px; border-radius: 999px; background: var(--pill); white-space: nowrap; }
+.tag { font-size: 13px; padding: 3px 9px; border-radius: 999px; background: var(--blue-soft); white-space: nowrap; }
 .tag.paid { background: var(--paid); }
 .quick { display: flex; gap: 4px; opacity: 0; transition: opacity 150ms; }
 .srow:hover .quick, .srow:focus-within .quick, .srow.is-sel .quick { opacity: 1; }
-.qbtn { width: 40px; height: 40px; border: 0; border-radius: 10px; background: var(--card); cursor: pointer; display: grid; place-items: center; }
+.qbtn { width: 40px; height: 40px; border: 0; border-radius: 10px; background: var(--soft-btn); color: var(--on-soft-btn); cursor: pointer; display: grid; place-items: center; }
 .qbtn svg { width: 18px; height: 18px; }
 .qbtn.del { color: var(--danger); }
 .qbtn:hover { background: var(--action); color: var(--on-action); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { border: 1.5px solid transparent; background: var(--card); border-radius: 999px; padding: 9px 14px; min-height: 44px; font-size: 15px; font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums; }
-.chip[aria-pressed="true"] { background: var(--pill); border-color: var(--ink); }
+.chip { border: 1.5px solid transparent; background: var(--soft-btn); color: var(--on-soft-btn); border-radius: 999px; padding: 9px 14px; min-height: 44px; font-size: 15px; font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums; }
+.chip[aria-pressed="true"] { background: var(--blue-soft); border-color: var(--ink); }
 
 /* Week strip on the right */
 .week { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
@@ -116,7 +123,7 @@ main { min-width: 0; }
 .lrow .soft { color: var(--ink-soft); font-size: 14px; }
 .lrow.click { cursor: pointer; } .lrow.click:hover, .lrow.is-sel { background: color-mix(in srgb, var(--action) 20%, var(--card)); }
 .amt { font-variant-numeric: tabular-nums; font-weight: 600; }
-.btn { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--pill); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.btn { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--soft-btn); color: var(--on-soft-btn); font-weight: 600; cursor: pointer; white-space: nowrap; }
 .btn.yellow { background: var(--action); color: var(--on-action); }
 .btn.danger { background: var(--danger); color: #FFF; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
@@ -137,23 +144,25 @@ main { min-width: 0; }
 .panel-head p { margin: 4px 0 0; font-weight: 600; }
 .close { width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255,255,255,.18); color: var(--on-header); cursor: pointer; display: grid; place-items: center; flex: none; }
 .close svg { width: 22px; height: 22px; }
+.panel-body > * { flex-shrink: 0; }
+.panel-body .hint { margin: 2px 2px -6px; }
 .panel-body { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
 .opt { background: var(--card); border-radius: 16px; overflow: hidden; flex-shrink: 0; }
 .opt-head { width: 100%; border: 0; background: transparent; display: flex; align-items: center; gap: 14px; padding: 14px 16px; min-height: 60px; cursor: pointer; text-align: left; }
-.opt-head .ic { width: 38px; height: 38px; border-radius: 11px; background: var(--pill); display: grid; place-items: center; flex: none; }
+.opt-head .ic { width: 38px; height: 38px; border-radius: 11px; background: var(--blue-soft); display: grid; place-items: center; flex: none; }
 .opt-head .ic svg { width: 19px; height: 19px; }
 .opt-head .txt { flex: 1; display: flex; flex-direction: column; }
 .opt-head .txt span { font-size: 14px; color: var(--ink-soft); }
 .opt-head:hover { background: color-mix(in srgb, var(--action) 22%, var(--card)); }
 .opt-head:hover .ic { background: var(--action); color: var(--on-action); }
-.btn:hover { background: color-mix(in srgb, var(--action) 45%, var(--pill)); }
+.btn:hover { background: var(--action); color: var(--on-action); }
 .opt.is-danger .opt-head:hover { background: var(--danger-soft); } .opt.is-danger .opt-head:hover .ic { background: var(--danger); color: #FFF; }
 .opt.is-danger .ic { background: var(--danger-soft); color: var(--danger); } .opt.is-danger b { color: var(--danger); }
 .opt-panel { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 12px; }
 .opt-panel[hidden] { display: none !important; }
 .seg { display: flex; background: var(--page); border-radius: 12px; padding: 3px; }
 .seg button { flex: 1; min-height: 42px; border: 0; border-radius: 10px; background: transparent; cursor: pointer; }
-.seg button[aria-pressed="true"] { background: var(--pill); font-weight: 700; }
+.seg button[aria-pressed="true"] { background: var(--blue-soft); font-weight: 700; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
 .check input { width: 20px; height: 20px; accent-color: var(--header); }
 
@@ -173,23 +182,42 @@ main { min-width: 0; }
   .month { gap: 3px; } .mday { min-height: 60px; } .mev span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0ms !important; } }
+
+/* Client names in the pink family */
+.row .name, .srow .name, [data-client] b, [data-cl] b, .money-row .grow > b, .lrow .grow > b:not(.plain), .list-row b { color: var(--client); }
+[hidden] { display: none !important; }
+
+/* Free slots say how often they are free; suggested change card; soft pink buttons */
+#free-chips { display: grid; grid-template-columns: 1fr 1fr; }
+.free-chip { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0; border-radius: 16px; padding: 8px 14px; line-height: 1.25; }
+.free-chip { background: #FBE7A8; color: #1F2B24; }
+.free-chip b { font-size: 15px; }
+.free-chip span { font-size: 13px; font-weight: 500; }
+.sugg { background: var(--card); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: inset 4px 0 0 var(--art-inner); }
+.sugg b { font-size: 17px; }
+.sugg p { margin: 0; }
+.cname { color: var(--client); font-weight: 600; }
+.soft-btn { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--soft-btn); color: var(--on-soft-btn); font-weight: 600; cursor: pointer; }
+.soft-btn:hover { background: var(--action); color: var(--on-action); }
+.quiet-btn { min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: var(--ink-soft); cursor: pointer; font: inherit; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
 </style>
 
 <div class="app">
   <nav class="rail" aria-label="Main" id="rail">
-    <svg class="logo" viewBox="0 0 132 132" aria-hidden="true"><g transform="translate(66 66)"><circle r="62" fill="var(--art-blue)"/><path d="M0-62A62 62 0 0 1 0 62Z" fill="var(--art-yellow)"/><circle r="36" fill="var(--art-cream)"/><path d="M0-36A36 36 0 0 1 0 36Z" fill="#1F2B24"/><circle r="11" fill="var(--art-dot)"/></g></svg>
+    <svg class="logo" viewBox="0 0 132 132" aria-hidden="true"><g transform="translate(66 66)"><circle r="62" fill="var(--art-blue)"/><path d="M0-62A62 62 0 0 1 0 62Z" fill="var(--art-yellow)"/><circle r="36" fill="var(--art-inner)"/><path d="M0-36A36 36 0 0 1 0 36Z" fill="#1F2B24"/><circle r="11" fill="var(--art-dot)"/></g></svg>
   </nav>
   <main>
     <header class="band" id="band">
       <svg class="wave" viewBox="0 0 1200 210" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 0H1200V170C1000 205 800 160 600 178C400 196 200 196 0 174Z" fill="var(--header)"/>
-        <path d="M-20 80C200 40 380 120 620 76S1000 30 1220 60" fill="none" stroke="var(--art-cream)" stroke-width="1.6" stroke-opacity=".6"/>
+        <path d="M-20 152C90 162 220 160 330 136S500 62 610 82S770 140 870 110S1040 44 1220 72" fill="none" stroke="var(--art-inner)" stroke-width="2.2" stroke-linecap="round"/>
       </svg>
-      <svg class="circle" viewBox="0 0 132 132" aria-hidden="true"><g transform="translate(66 66)"><circle r="62" fill="var(--art-blue)"/><path d="M0-62A62 62 0 0 1 0 62Z" fill="var(--art-yellow)"/><circle r="36" fill="var(--art-cream)"/><path d="M0-36A36 36 0 0 1 0 36Z" fill="#1F2B24"/><circle r="11" fill="var(--art-dot)"/></g></svg>
+      <svg class="circle" viewBox="0 0 132 132" aria-hidden="true"><g transform="translate(66 66)"><circle r="62" fill="var(--art-blue)"/><path d="M0-62A62 62 0 0 1 0 62Z" fill="var(--art-yellow)"/><circle r="36" fill="var(--art-inner)"/><path d="M0-36A36 36 0 0 1 0 36Z" fill="#1F2B24"/><circle r="11" fill="var(--art-dot)"/></g></svg>
       <span class="example">Example data</span>
       <div class="band-inner">
         <div><h1 id="b-title">Today</h1><div class="sub" id="b-sub"></div></div>
-        <button class="cta" type="button" id="cta">Book next session</button>
+        <button class="cta" type="button" id="cta">Book session</button>
       </div>
     </header>
     <div class="wrap" id="view"></div>
@@ -210,10 +238,10 @@ main { min-width: 0; }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const CLIENTS = [
     { id: 'a', name: 'Aoife Example', dot: 'var(--art-blue)', how: 'In person', rep: 'Every 2 wks', fee: 80 },
-    { id: 'b', name: 'Seán Sample', dot: 'var(--art-yellow)', how: 'In person', rep: 'Every 2 wks', fee: 60 },
-    { id: 'c', name: 'Niamh Placeholder', dot: 'var(--art-dot)', how: 'Online', rep: 'Weekly', fee: 80 },
-    { id: 'd', name: 'Darragh Invented', dot: 'var(--art-blue)', how: 'In person', rep: 'Every 2 wks', fee: 60 },
-    { id: 'e', name: 'Ciara Testcase', dot: 'var(--art-yellow)', how: 'Online', rep: 'Weekly', fee: 80 },
+    { id: 'b', name: 'Seán Example', dot: 'var(--art-yellow)', how: 'In person', rep: 'Every 2 wks', fee: 60 },
+    { id: 'c', name: 'Niamh Invented', dot: 'var(--art-dot)', how: 'Online', rep: 'Weekly', fee: 80 },
+    { id: 'd', name: 'Darragh Demo', dot: 'var(--art-blue)', how: 'In person', rep: 'Every 2 wks', fee: 60 },
+    { id: 'e', name: 'Ciara Sample', dot: 'var(--art-yellow)', how: 'Online', rep: 'Weekly', fee: 80 },
     { id: 'f', name: 'Fionn Fictional', dot: 'var(--art-dot)', how: 'In person', rep: 'Weekly', fee: 80 },
   ];
   const byId = id => CLIENTS.find(c => c.id === id);
@@ -221,24 +249,27 @@ main { min-width: 0; }
   let uid = 0;
   const S = (cid, date, time, x = {}) => ({ id: 's' + (++uid), cid, date, time, paid: false, ...x });
   let sessions = [
-    S('a', TODAY, '15:00'), S('b', TODAY, '16:00', { paid: true, method: 'Cash' }), S('c', TODAY, '18:00'),
     S('d', '2026-12-01', '16:00', { paid: true, method: 'Revolut' }), S('e', '2026-12-01', '17:00', { paid: true, method: 'Card' }), S('f', '2026-12-01', '19:00'),
-    S('d', '2026-12-08', '16:00'), S('e', '2026-12-08', '17:00'), S('f', '2026-12-08', '19:00'),
-    S('b', '2026-12-11', '15:00'), S('a', '2026-12-11', '16:00'), S('c', '2026-12-11', '18:00'),
+    S('a', TODAY, '15:00'), S('c', TODAY, '18:00'),
+    S('e', '2026-12-08', '17:00'), S('f', '2026-12-08', '19:00'),
+    S('b', '2026-12-11', '16:00'), S('c', '2026-12-11', '18:00'),
     S('d', '2026-12-15', '16:00'), S('e', '2026-12-15', '17:00'), S('f', '2026-12-15', '19:00'),
-    S('a', '2026-12-18', '15:00'), S('b', '2026-12-18', '16:00'), S('c', '2026-12-18', '18:00'),
+    S('a', '2026-12-18', '15:00'), S('c', '2026-12-18', '18:00'),
     S('e', '2026-12-22', '17:00'), S('f', '2026-12-22', '19:00'),
+    S('b', '2026-12-25', '16:00'), S('c', '2026-12-25', '18:00'),
+    S('b', '2026-11-27', '16:00', { paid: true, method: 'Cash' }),
     S('a', '2026-11-20', '15:00', { paid: true, method: 'Revolut' }), S('c', '2026-11-20', '18:00'), S('f', '2026-11-24', '19:00'),
     S('c', '2026-11-27', '18:00', { paid: true, method: 'Revolut' }), S('a', '2026-11-06', '15:00', { paid: true, method: 'Revolut' }),
   ];
-  const FREE = [['2026-12-04', '17:00'], ['2026-12-08', '18:00'], ['2026-12-11', '17:00'], ['2026-12-11', '19:00']];
+  let FREE = [];
   const SCORES = { a: [24, 22, 21, 18, 16, 15], b: [19, 18, 18, 17], c: [28, 27, 25, 24, 21, 20, 18], d: [15, 16, 14], e: [22, 20, 19, 17, 17], f: [26, 25, 23] };
   const FORMS = [
     ['Intake form', 'Contact details, GP, what brings them'], ['Therapeutic agreement', 'Fees, cancellations, confidentiality'],
     ['Values questionnaire', 'What matters to them, at the start'], ['Progress check-in', 'Ten short questions, every few sessions'], ['Ending feedback', 'For the last session'],
   ];
-  const WAIT = [['Róisín Notreal', 'Joined 3 Nov', 'Online, evenings'], ['Conor Madeup', 'Joined 19 Nov', 'In person, Fridays']];
+  const WAIT = [['Róisín Placeholder', 'Joined 3 Nov', 'Online, evenings'], ['Conor Pretend', 'Joined 19 Nov', 'In person, Fridays']];
   const d = iso => new Date(iso + 'T12:00:00');
+  const headDay = iso => d(iso).toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'short' }).replace(',', '');
   const longDay = iso => d(iso).toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' });
   const shortDay = iso => d(iso).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short' });
   const I = {
@@ -257,9 +288,10 @@ main { min-width: 0; }
   $('#rail').insertAdjacentHTML('beforeend', NAV.map(([k, l, ic], i) => `${i === 6 ? '<div class="spacer"></div>' : ''}<button type="button" data-nav="${k}">${ic}${l}</button>`).join(''));
   $('#rail').querySelectorAll('[data-nav]').forEach(b => b.addEventListener('click', () => go(b.dataset.nav)));
 
+  let LAST_SG = null;
   let view = 'today', selCal = TODAY, selClient = 'a';
   function band(title, sub, cta) { $('#b-title').textContent = title; $('#b-sub').textContent = sub; $('#cta').hidden = !cta; if (cta) $('#cta').textContent = cta; }
-  $('#cta').addEventListener('click', () => toast('Booking opens the same quick sheet as on the phone.'));
+  $('#cta').addEventListener('click', () => { if (view === 'clients') openBook({ who: 'New client' }); else openBook({}); });
 
   function srow(s, opts = {}) {
     const c = byId(s.cid);
@@ -282,28 +314,96 @@ main { min-width: 0; }
     });
   }
 
+  // ── Free slots and suggested changes ───────────────────
+  // Clinic hours (from Settings): Tue 4–8pm, Fri 3–7pm, 50-minute sessions on the hour.
+  const HOURS = { 2: ['16:00', '17:00', '18:00', '19:00'], 5: ['15:00', '16:00', '17:00', '18:00'] };
+  const MONDAYS = ['2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21'];   // the next four weeks
+  const DOW_NAME = { 2: 'Tue', 5: 'Fri' };
+  const isoPlus = (iso, n) => { const x = new Date(iso + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+  const dateFor = (monday, dow) => isoPlus(monday, dow - 1);
+  const busy = (date, time) => sessions.some(s => s.date === date && s.time === time);
+
+  /** Each free clinic hour and how often it is free: every week, every 2 weeks, or once. */
+  function freeSlots() {
+    const out = [];
+    for (const [dow, hours] of Object.entries(HOURS)) for (const time of hours) {
+      const dates = MONDAYS.map(m => dateFor(m, +dow));
+      const free = dates.map(d => !busy(d, time));
+      const next = dates.find((d, i) => free[i] && d >= TODAY);
+      if (!next) continue;
+      let cadence = 'This week only';
+      if (free.every(Boolean)) cadence = 'Every week';
+      else if (free[0] === free[2] && free[1] === free[3] && free[0] !== free[1]) cadence = 'Every 2 weeks';
+      out.push({ date: next, time, dow: +dow, cadence, label: `${DOW_NAME[dow]} ${time}` });
+    }
+    const rank = { 'Every week': 0, 'Every 2 weeks': 1, 'This week only': 2 };
+    return out.sort((a, b) => rank[a.cadence] - rank[b.cadence] || a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+  }
+
+  /**
+   * A change that frees a whole hour every week: two fortnightly clients on the
+   * same day, at different hours, on opposite weeks. Moving one into the
+   * other's hour leaves their old hour empty every week.
+   */
+  function suggestion() {
+    const fortnightly = CLIENTS.filter(c => c.rep === 'Every 2 wks').map(c => c.id);
+    for (const [dow, hours] of Object.entries(HOURS)) {
+      const weeksAt = (cid, time) => MONDAYS.map((m, i) => busy(dateFor(m, +dow), time) && sessions.some(s => s.cid === cid && s.date === dateFor(m, +dow) && s.time === time) ? i : -1).filter(i => i >= 0);
+      for (const keepT of hours) for (const moveT of hours) {
+        if (keepT === moveT) continue;
+        for (const keep of fortnightly) for (const move of fortnightly) {
+          if (keep === move) continue;
+          const kw = weeksAt(keep, keepT), mw = weeksAt(move, moveT);
+          if (kw.length !== 2 || mw.length !== 2 || kw.some(i => mw.includes(i))) continue;
+          // the hour being emptied must have nobody else in it
+          const others = MONDAYS.some((m, i) => !mw.includes(i) && busy(dateFor(m, +dow), moveT));
+          if (others) continue;
+          return { keep, move, from: moveT, to: keepT, dow: +dow };
+        }
+      }
+    }
+    return null;
+  }
+  function applySuggestion(sg) {
+    sessions.forEach(s => { if (s.cid === sg.move && s.time === sg.from && s.date >= TODAY && d(s.date).getDay() === sg.dow) s.time = sg.to; });
+  }
+  function suggestionHTML(sg) {
+    const m = byId(sg.move), k = byId(sg.keep), day = DOW_NAME[sg.dow];
+    return `<div class="sugg"><b>Free up ${day} ${sg.from} every week</b>
+      <p>Move <span class="cname">${esc(m.name)}</span> from ${sg.from} to ${sg.to} on ${day === 'Tue' ? 'Tuesdays' : 'Fridays'}. They come every 2 weeks on the weeks <span class="cname">${esc(k.name.split(' ')[0])}</span> isn&rsquo;t there, so they never meet.</p>
+      <p class="hint" style="margin:0">Ask ${esc(m.name.split(' ')[0])} first. Nothing changes or is sent until you tap Apply.</p>
+      <div class="btns"><button type="button" class="soft-btn" data-sugg-apply>Apply change</button><button type="button" class="quiet-btn" data-sugg-skip>Not now</button></div></div>`;
+  }
+  let suggestionSkipped = false;
+  const dateOfShort = iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-IE', { day: 'numeric', month: 'short' });
+  function freeChipsHTML(list) {
+    return list.map(f => `<button type="button" class="chip free-chip" data-d="${f.date}" data-t="${f.time}"><b>${f.label}</b><span>${f.cadence === 'Every 2 weeks' ? 'Every 2 wks' : f.cadence}${f.cadence === 'This week only' ? '' : ` from ${dateOfShort(f.date)}`}</span></button>`).join('');
+  }
+
   // ── Views ──────────────────────────────────────────────
   const V = {
     today() {
-      band('Today', longDay(TODAY), 'Book next session');
+      band('Today', headDay(TODAY), 'Book session');
+      const slots = freeSlots(); FREE = slots.map(f => [f.date, f.time]); const sg = suggestionSkipped ? null : suggestion(); LAST_SG = sg;
       const list = sessions.filter(s => s.date === TODAY).sort((a, b) => a.time.localeCompare(b.time));
       const days = ['2026-12-01', '2026-12-04', '2026-12-08', '2026-12-11', '2026-12-15'];
       return `<div class="cols">
         <div class="stack">
           <div class="group"><h2 class="h">Today's clients <small>Hover a client for quick actions, or click to open</small></h2>
             <div class="card">${list.map(s => srow(s)).join('') || '<p class="hint" style="padding:16px">No clients today.</p>'}</div></div>
-          <div class="group"><h2 class="h">Free this week</h2><div class="chips">${FREE.map(([dd, t]) => `<button type="button" class="chip">${shortDay(dd)}, ${t}</button>`).join('')}</div></div>
+          <div class="group"><h2 class="h">Free times <small>Tue and Fri clinic hours</small></h2><div class="chips">${freeChipsHTML(slots)}</div></div>
+          ${sg ? `<div class="group"><h2 class="h">Suggested change</h2>${suggestionHTML(sg)}</div>` : ''}
         </div>
         <div class="stack">
           <div class="group"><h2 class="h">Needs a decision <small>1</small></h2>
-            <div class="card pad"><div class="notice"><span class="ndot"></span><div><b>Niamh Placeholder</b> hasn't paid for 20 Nov.<div class="hint" style="margin:2px 0 0">€80 · reminders don't chase payment</div></div></div><div><button type="button" class="btn" data-open-unpaid>Open session</button></div></div></div>
+            <div class="card pad"><div class="notice"><span class="ndot"></span><div><b>Niamh Invented</b> hasn't paid for 20 Nov.<div class="hint" style="margin:2px 0 0">€80 · reminders don't chase payment</div></div></div><div><button type="button" class="btn" data-open-unpaid>Open session</button></div></div></div>
           <div class="group"><h2 class="h">Clinic days <small>Tue and Fri</small></h2>
             <div class="week">${days.map(dd => `<div class="wday${dd === TODAY ? ' today' : ''}"><b>${shortDay(dd)}</b>${sessions.filter(s => s.date === dd).sort((a, b) => a.time.localeCompare(b.time)).map(s => `<span class="wslot">${s.time} ${esc(byId(s.cid).name.split(' ')[0])}</span>`).join('')}${FREE.filter(f => f[0] === dd).map(f => `<span class="wslot free">${f[1]} free</span>`).join('')}</div>`).join('')}</div></div>
         </div>
       </div>`;
     },
     calendar() {
-      band('Calendar', 'December 2026', 'Book a session');
+      band('Calendar', 'Dec 2026', 'Book session');
       const lead = (new Date(2026, 11, 1).getDay() + 6) % 7; let cells = '';
       for (let i = 0; i < 35; i++) {
         const x = new Date(2026, 11, 1 - lead + i); const iso = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
@@ -352,7 +452,7 @@ main { min-width: 0; }
     },
     forms() {
       band('Forms', 'Send to a client, or download a PDF', null);
-      return `<div class="card">${FORMS.map(([n, w], i) => `<div class="lrow"><div class="grow"><b>${n}</b><div class="soft">${w}</div></div><button type="button" class="btn" data-send="${i}">Send to a client</button><button type="button" class="btn" data-note>Download PDF</button></div>`).join('')}</div>`;
+      return `<div class="card">${FORMS.map(([n, w], i) => `<div class="lrow"><div class="grow"><b class="plain">${n}</b><div class="soft">${w}</div></div><button type="button" class="btn" data-send="${i}">Send to a client</button><button type="button" class="btn" data-note>Download PDF</button></div>`).join('')}</div>`;
     },
     waitlist() {
       band('Waitlist', `${WAIT.length} people waiting`, null);
@@ -379,8 +479,10 @@ main { min-width: 0; }
     root.querySelectorAll('[data-note]').forEach(b => b.addEventListener('click', () => toast('In the real app this downloads the PDF.')));
     root.querySelectorAll('[data-send]').forEach(b => b.addEventListener('click', () => toast(`Pick a client, then it emails the ${FORMS[b.dataset.send][0].toLowerCase()}.`)));
     root.querySelectorAll('[data-offer]').forEach(b => b.addEventListener('click', () => toast(`Free times emailed to ${b.dataset.offer.split(' ')[0]}`)));
+    const ap = root.querySelector('[data-sugg-apply]'); if (ap) ap.addEventListener('click', () => { const sg = LAST_SG; const before = JSON.parse(JSON.stringify(sessions)); applySuggestion(sg); go(view); toast(`Moved ${byId(sg.move).name.split(' ')[0]} to ${sg.to}. ${DOW_NAME[sg.dow]} ${sg.from} is free every week`, () => { sessions = before; }); });
+    const sk = root.querySelector('[data-sugg-skip]'); if (sk) sk.addEventListener('click', () => { suggestionSkipped = true; go(view); });
     const u = root.querySelector('[data-open-unpaid]'); if (u) u.addEventListener('click', () => openPanel(sessions.find(s => s.cid === 'c' && s.date === '2026-11-20').id, 'paid'));
-    root.querySelectorAll('.chips .chip').forEach(c => c.addEventListener('click', () => toast('Booking opens the same quick sheet as on the phone.')));
+    root.querySelectorAll('.chips .chip[data-d]').forEach(c => c.addEventListener('click', () => openBook({ slot: [c.dataset.d, c.dataset.t] })));
   }
 
   // ── Session panel ──────────────────────────────────────
@@ -415,6 +517,59 @@ main { min-width: 0; }
   function closePanel() { $('#panel').classList.remove('open'); $('#panel').setAttribute('aria-hidden', 'true'); $('#scrim').classList.remove('open'); document.querySelectorAll('.srow.is-sel').forEach(r => r.classList.remove('is-sel')); }
   $('#p-close').addEventListener('click', closePanel); $('#scrim').addEventListener('click', closePanel);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closePanel(); });
+
+
+  // ── Book session (existing or new client) ──────────────
+  function openBook({ who = 'Existing client', slot, cid = 'a' }) {
+    if (!FREE.length) FREE = freeSlots().map(f => [f.date, f.time]);
+    slot = slot || FREE[0];
+    let W = who, how = byId(cid).how, rep = byId(cid).rep, sl = slot;
+    pSid = null;
+    $('#p-name').textContent = 'Book session'; $('#p-when').textContent = 'For an existing client or someone new';
+    const seg = (id, opts, val) => `<div class="seg" data-seg="${id}">${opts.map(o => `<button type="button" aria-pressed="${o === val}">${o}</button>`).join('')}</div>`;
+    $('#p-body').innerHTML = `
+      ${seg('who', ['Existing client', 'New client'], W)}
+      <label class="pad card" id="bk-existing"><span class="hint" style="margin:0">Client</span><select class="search" id="bk-client" style="background:var(--page)">${CLIENTS.map(c => `<option value="${c.id}"${c.id === cid ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+      <div class="card pad" id="bk-new">
+        <label style="display:flex;flex-direction:column;gap:6px"><span class="hint" style="margin:0">Name</span><input class="search" id="bk-name" style="background:var(--page)" placeholder="First and last name" autocomplete="off"></label>
+        <label style="display:flex;flex-direction:column;gap:6px"><span class="hint" style="margin:0">Email (for the welcome email and forms)</span><input class="search" id="bk-email" type="email" style="background:var(--page)" placeholder="name@example.com" autocomplete="off"></label>
+      </div>
+      <p class="hint">How</p>${seg('how', ['In person', 'Online'], how)}
+      <p class="hint">Repeats</p>${seg('rep', ['Once', 'Weekly', 'Every 2 wks'], rep)}
+      <p class="hint">Time</p><div class="chips">${FREE.map(([dd, t]) => `<button type="button" class="chip" data-slot="${dd}|${t}" aria-pressed="${dd === sl[0] && t === sl[1]}">${shortDay(dd)}, ${t}</button>`).join('')}</div>
+      <button type="button" class="cta" id="bk-go" style="width:100%">Book</button>`;
+    const b = $('#p-body');
+    const label = () => {
+      const n = rep === 'Once' ? 1 : rep === 'Weekly' ? 12 : 6;
+      const what = n === 1 ? `${shortDay(sl[0])}, ${sl[1]}` : `${n} sessions from ${shortDay(sl[0])}`;
+      const g = b.querySelector('#bk-go');
+      if (W === 'New client') { const ok = b.querySelector('#bk-name').value.trim().length > 1; g.disabled = !ok; g.style.opacity = ok ? 1 : .55; g.textContent = ok ? 'Book and send welcome email' : 'Add their name to book'; }
+      else { g.disabled = false; g.style.opacity = 1; g.textContent = `Book ${what}`; }
+    };
+    const showWho = () => { b.querySelector('#bk-existing').hidden = W !== 'Existing client'; b.querySelector('#bk-new').hidden = W === 'Existing client'; label(); };
+    b.querySelectorAll('[data-seg]').forEach(sg => sg.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+      sg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === btn)));
+      const v = btn.textContent, k = sg.dataset.seg;
+      if (k === 'who') { W = v; if (v === 'New client') setTimeout(() => b.querySelector('#bk-name').focus(), 30); showWho(); }
+      if (k === 'how') how = v; if (k === 'rep') rep = v; label();
+    })));
+    b.querySelector('#bk-client').addEventListener('change', e => { const c = byId(e.target.value); how = c.how; rep = c.rep; b.querySelectorAll('[data-seg="how"] button').forEach(x => x.setAttribute('aria-pressed', String(x.textContent === how))); b.querySelectorAll('[data-seg="rep"] button').forEach(x => x.setAttribute('aria-pressed', String(x.textContent === rep))); label(); });
+    b.querySelector('#bk-name').addEventListener('input', label);
+    b.querySelectorAll('[data-slot]').forEach(ch => ch.addEventListener('click', () => { sl = ch.dataset.slot.split('|'); b.querySelectorAll('[data-slot]').forEach(x => x.setAttribute('aria-pressed', String(x === ch))); label(); }));
+    b.querySelector('#bk-go').addEventListener('click', () => {
+      const before = JSON.parse(JSON.stringify(sessions)), nC = CLIENTS.length;
+      let id = b.querySelector('#bk-client').value;
+      if (W === 'New client') { const name = b.querySelector('#bk-name').value.trim(); if (name.length < 2) return; id = 'n' + Date.now(); CLIENTS.push({ id, name, dot: 'var(--art-blue)', how, rep: rep === 'Once' ? 'Once' : rep, fee: 80 }); SCORES[id] = [20]; }
+      const step = rep === 'Once' ? 0 : rep === 'Weekly' ? 7 : 14, n = step ? (step === 7 ? 12 : 6) : 1;
+      for (let i = 0; i < n; i++) { const x = d(sl[0]); x.setDate(x.getDate() + step * i); sessions.push(S(id, x.toISOString().slice(0, 10), sl[1])); }
+      const c = byId(id), email = b.querySelector('#bk-email').value;
+      closePanel(); go(view);
+      toast(W === 'New client' ? `Booked ${c.name.split(' ')[0]}. Welcome email and forms sent${email ? ' to ' + email : ''}` : `Booked: ${c.name.split(' ')[0]} from ${shortDay(sl[0])}`, () => { sessions = before; CLIENTS.length = nC; });
+    });
+    showWho();
+    $('#panel').classList.add('open'); $('#panel').setAttribute('aria-hidden', 'false'); $('#scrim').classList.add('open');
+    setTimeout(() => $('#p-close').focus(), 50);
+  }
 
   let undoFn = null, tt = null;
   function toast(m, undo) { undoFn = undo || null; $('#t-text').textContent = m; $('#t-undo').hidden = !undo; $('#toast').classList.add('show'); clearTimeout(tt); tt = setTimeout(() => $('#toast').classList.remove('show'), 5000); }

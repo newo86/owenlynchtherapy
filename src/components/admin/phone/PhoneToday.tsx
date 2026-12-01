@@ -10,7 +10,9 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { dedupeSessions } from '../api';
-import { dublinYmd, longDay, shortDay, slotsNextWeek } from '../desktopToday';
+import { dublinYmd, freeChipHow, longDay, shortDay, slotsNextWeek } from '../desktopToday';
+import { suggestChange } from '../suggestChange';
+import { SuggestedChange } from '../SuggestedChange';
 import { reminderStripState } from '../Dashboard';
 import { NeedsDecision, type Navigate } from '../NeedsDecision';
 import { FollowedQuiet } from '../FollowedQuiet';
@@ -58,6 +60,7 @@ export function PhoneToday({
     return out.sort((a, b) => new Date(a.s.session_date).getTime() - new Date(b.s.session_date).getTime());
   }, [clients, todayYmd]);
   const weekSlots = useMemo(() => slotsNextWeek(free.slots, todayYmd).slice(0, 6), [free.slots, todayYmd]);
+  const suggestion = useMemo(() => suggestChange(clients, free.hours, free.checkInput), [clients, free.hours, free.checkInput]);
   const strip = reminderStripState(reminderHealth);
 
   // A one-time peek so the swipe is discoverable (skipped with reduced motion).
@@ -118,12 +121,13 @@ export function PhoneToday({
           ) : weekSlots.length === 0 ? (
             <p className="ph-hint">Nothing free for the rest of this week.</p>
           ) : (
-            <div className="ph-chips">
+            <div className="ph-chips ph-free-grid">
               {weekSlots.map(f => (
-                <button key={f.local} type="button" className="ph-chip"
-                  aria-label={`Book ${shortDay(f.local)}, ${f.local.slice(11, 16)}`}
+                <button key={f.local} type="button" className="ph-chip ph-free"
+                  aria-label={`Book ${shortDay(f.local)}, ${f.local.slice(11, 16)}. ${freeChipHow(f, true)}`}
                   onClick={() => onBook(f.local)}>
-                  {shortDay(f.local)}, {f.local.slice(11, 16)}
+                  <b>{shortDay(f.local).replace(',', '')} · {f.local.slice(11, 16)}</b>
+                  <span>{freeChipHow(f)}</span>
                 </button>
               ))}
             </div>
@@ -132,6 +136,7 @@ export function PhoneToday({
 
         <NeedsDecision phone clients={clients} tokens={tokens} events={events} drift={drift}
           onChanged={onReload} onOpenSession={id => onOpenSession(id, 'paid')} onNavigate={onNavigate} />
+        <SuggestedChange phone suggestion={suggestion} />
         <FollowedQuiet onChanged={onReload} />
       </div>
     </>

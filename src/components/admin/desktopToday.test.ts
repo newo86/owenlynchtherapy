@@ -56,3 +56,12 @@ describe('cadence', () => {
     expect(cadenceLabel(client([sess('a', '2026-12-01T16:00:00Z')]))).toBe('One-off');
   });
 });
+
+describe('free chip label', () => {
+  it('says how often a time is free, from when', async () => {
+    const { freeChipHow } = await import('./desktopToday');
+    expect(freeChipHow({ local: '2026-12-04T17:00', startMs: 0, cadence: 'weekly' })).toBe('Every week from 4 Dec');
+    expect(freeChipHow({ local: '2026-12-11T15:00', startMs: 0, cadence: 'fortnightly' })).toBe('Every 2 wks from 11 Dec');
+    expect(freeChipHow({ local: '2026-12-11T15:00', startMs: 0, cadence: 'once' })).toBe('This week only');
+  });
+});

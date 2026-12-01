@@ -71,6 +71,15 @@
 }
 .admin-root .dt-chip:hover { background: var(--sd-action-soft); }
 .admin-root .dt-chip:focus-visible { outline: 2px solid var(--sd-ink); outline-offset: 2px; }
+/* Free times: what's free and how often, in light yellow, two lines. */
+.admin-root .dt-free-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.admin-root .dt-chip.dt-free {
+  background: var(--sd-free); color: var(--sd-ink); border-radius: 16px; padding: 8px 14px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1.25; text-align: left;
+}
+.admin-root .dt-chip.dt-free b { font-size: 15px; }
+.admin-root .dt-chip.dt-free span { font-size: 13px; font-weight: 500; }
+.admin-root .dt-chip.dt-free:hover { background: var(--sd-action); }
 
 /* ── Needs a decision (the three existing cards, framed as one) ───────── */
 .admin-root .dt-nd { gap: 0; }
