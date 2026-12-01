@@ -47,6 +47,12 @@ describe('which sessions get the new fee', () => {
 
 describe('feeForNewSession (series job)', () => {
   it('uses the client\'s current fee, not the old session\'s', () => expect(feeForNewSession(9000, 8000)).toBe(9000));
+  it('ignores an odd client fee and keeps the last session\'s', () => {
+    expect(feeForNewSession(8050, 8000)).toBe(8000);
+    expect(feeForNewSession(800000, 8000)).toBe(8000);
+    expect(feeForNewSession(0, 8000)).toBe(8000);
+    expect(feeForNewSession(null, 8000)).toBe(8000);
+  });
   it('falls back to the template when the client has none', () => {
     expect(feeForNewSession(null, 8000)).toBe(8000);
     expect(feeForNewSession(undefined, 8000)).toBe(8000);

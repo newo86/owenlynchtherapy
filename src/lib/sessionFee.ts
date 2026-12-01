@@ -53,5 +53,9 @@ export function summariseReprice(sessions: RepriceCandidate[], fromIso: string):
  *  old price on a prepaid future session isn't copied forward. Falls back to
  *  the latest live session's fee only when the client has none (missing/0). */
 export function feeForNewSession(clientFeeCents: number | null | undefined, templateFeeCents: number): number {
-  return clientFeeCents && clientFeeCents > 0 ? clientFeeCents : templateFeeCents;
+  // Only a whole-euro fee from €1 to €500 is trusted; an odd value (e.g. typed on an
+  // older screen) falls back to the last session's fee rather than spreading 16 weeks ahead.
+  const ok = typeof clientFeeCents === 'number' && Number.isInteger(clientFeeCents)
+    && clientFeeCents % 100 === 0 && clientFeeCents >= 100 && clientFeeCents <= 50_000;
+  return ok ? clientFeeCents : templateFeeCents;
 }
