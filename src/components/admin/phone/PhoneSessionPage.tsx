@@ -174,10 +174,14 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
       onToast(`Marked paid (${PAY_LABEL[payVia]}): ${first}. No receipt emailed.`, async () => {
         await post('/api/admin/mark-paid', { session_id: session.id, action: 'unmark' });
         onChanged();
+        if (amountCents !== null && amountCents !== client.session_fee) onToast(stayNote(amountCents));
       });
       onClose();
     } catch { offline(); } finally { setBusy(false); }
   }
+
+  // Undoing a different amount leaves it on the session; say so plainly.
+  const stayNote = (cents: number) => `Back to not paid. The amount stays ${displayFee(cents)}; change it with Edit if that was a typo.`;
 
   async function markUnpaid() {
     setBusy(true); setMsg(null);
@@ -185,7 +189,7 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
       const { res, json } = await post('/api/admin/mark-paid', { session_id: session.id, action: 'unmark' });
       if (!res.ok) { fail(json); return; }
       onChanged();
-      onToast(`Marked not paid: ${first}`);
+      onToast(session.fee !== client.session_fee ? stayNote(session.fee) : `Marked not paid: ${first}`);
       onClose();
     } catch { offline(); } finally { setBusy(false); }
   }

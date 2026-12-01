@@ -107,10 +107,10 @@ export async function POST(req: NextRequest) {
   // whose update actually flipped unpaid -> paid writes the ledger row.
   const { data: flipped, error: updateErr } = await supabaseAdmin
     .from('sessions')
-    .update({ payment_status: 'paid', paid_at: paidAt, ...(amountCents !== null && amountCents !== session.fee ? { fee: amountCents } : {}) })
+    .update({ payment_status: 'paid', paid_at: paidAt, ...(amountCents !== null ? { fee: amountCents } : {}) })
     .eq('id', session_id)
     .eq('payment_status', 'unpaid')
-    .select('id');
+    .select('id, fee');
 
   if (updateErr) {
     console.error('[mark-paid] update error:', dbError(updateErr));
@@ -134,7 +134,8 @@ export async function POST(req: NextRequest) {
     const ledgerErr = await insertPaymentRow({
       session_id,
       client_id: session.client_id,
-      amount_cents: amountCents ?? session.fee ?? 0,
+      // From the row the conditional update returned, not the earlier read.
+      amount_cents: (flipped[0] as { fee?: number | null }).fee ?? 0,
       currency: 'eur',
       session_type: kind,
       method,
