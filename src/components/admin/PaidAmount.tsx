@@ -39,9 +39,9 @@ export function PaidAmount({ open, text, onOpen, onText, disabled, phone = false
   return (
     <div className={phone ? 'ph-field' : 'dt-field'} style={phone ? undefined : { display: 'flex', flexDirection: 'column', gap: 6 }}>
       <label htmlFor={id} className={phone ? 'ph-hint' : 'dt-hint'}>Amount they paid (euros)</label>
-      <input id={id} className={phone ? 'ph-input' : 'admin-input'} style={{ minHeight: 44 }} inputMode="decimal" autoComplete="off"
+      <input id={id} className={phone ? 'ph-input' : 'admin-input'} style={{ minHeight: 44 }} type="number" step={1} min={1} max={500} inputMode="numeric" autoComplete="off"
         value={text} disabled={disabled} aria-invalid={invalid} onChange={e => onText(e.target.value)} />
-      {invalid && <p className={phone ? 'ph-note' : 'dt-hint'} role="alert">Enter an amount from €1 to €500, like 80 or 72.50.</p>}
+      {invalid && <p className={phone ? 'ph-note' : 'dt-hint'} role="alert">Whole euros only, e.g. 80</p>}
       <button type="button" className={link} disabled={disabled}
         onClick={() => { onOpen(false); onText(''); window.setTimeout(() => linkRef.current?.focus(), 0); }}>
         Use the usual amount

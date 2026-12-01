@@ -2,16 +2,15 @@ import { describe, it, expect } from 'vitest';
 import { parseEuroAmount, shouldReprice, summariseReprice, startOfDublinToday } from './sessionFee';
 
 describe('parseEuroAmount', () => {
-  it('accepts whole and half euros, as numbers or typed text', () => {
+  it('accepts whole euros, as numbers or typed text', () => {
     expect(parseEuroAmount(80)).toBe(8000);
-    expect(parseEuroAmount(72.5)).toBe(7250);
-    expect(parseEuroAmount('72,50')).toBe(7250);
+    expect(parseEuroAmount('75')).toBe(7500);
     expect(parseEuroAmount(' 80 ')).toBe(8000);
     expect(parseEuroAmount(1)).toBe(100);
     expect(parseEuroAmount(500)).toBe(50000);
   });
-  it('refuses out of range, odd precision and non-numbers', () => {
-    for (const bad of [0, 0.99, 500.01, 501, -1, 80.123, NaN, Infinity, '', 'abc', '8 0', '1e2', null, undefined, true, {}]) {
+  it('refuses decimals, out of range and non-numbers', () => {
+    for (const bad of [0, 0.99, 72.5, '72.50', '72,50', 500.01, 501, -1, 80.123, NaN, Infinity, '', 'abc', '8 0', '1e2', null, undefined, true, {}]) {
       expect(parseEuroAmount(bad)).toBeNull();
     }
   });

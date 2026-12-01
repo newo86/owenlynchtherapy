@@ -17,6 +17,7 @@ describe('clients/fee validation', () => {
     ['bad client_id', { client_id: 'nope', fee_eur: 80 }],
     ['fee 0', { client_id: ID, fee_eur: 0 }],
     ['fee 501', { client_id: ID, fee_eur: 501 }],
+    ['fee with cents', { client_id: ID, fee_eur: 72.5 }],
     ['fee text', { client_id: ID, fee_eur: 'lots' }],
     ['fee missing', { client_id: ID }],
   ] as const) {

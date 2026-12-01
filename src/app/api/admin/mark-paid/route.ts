@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
   if (body.amount_eur !== undefined && body.amount_eur !== null) {
     amountCents = parseEuroAmount(body.amount_eur);
     if (amountCents === null) {
-      return NextResponse.json({ error: 'amount_eur must be a number between 1 and 500' }, { status: 400 });
+      return NextResponse.json({ error: 'Whole euros only, e.g. 80 (from 1 to 500)' }, { status: 400 });
     }
   }
 

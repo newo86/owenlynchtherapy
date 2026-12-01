@@ -7,17 +7,18 @@ import { localDublinToUtcIso, utcToDublinLocal } from './dateUtils';
 export const MIN_FEE_EUR = 1;
 export const MAX_FEE_EUR = 500;
 
+export const WHOLE_EURO_MESSAGE = 'Whole euros only, e.g. 80';
+
 /** Euros typed or sent by the dashboard -> whole cents. Null when it isn't a
- *  number from €1 to €500 with at most two decimals (so 80, 72.5, "72,50"). */
+ *  WHOLE number of euros from €1 to €500 (receipts print whole euros, so
+ *  decimals are refused: 80 or "80", not 72.50). */
 export function parseEuroAmount(value: unknown): number | null {
   let n: number;
   if (typeof value === 'number') n = value;
-  else if (typeof value === 'string' && /^\s*\d+([.,]\d{1,2})?\s*$/.test(value)) n = Number(value.trim().replace(',', '.'));
+  else if (typeof value === 'string' && /^\s*\d+\s*$/.test(value)) n = Number(value.trim());
   else return null;
-  if (!Number.isFinite(n) || n < MIN_FEE_EUR || n > MAX_FEE_EUR) return null;
-  const cents = Math.round(n * 100);
-  if (Math.abs(n * 100 - cents) > 1e-6) return null;
-  return cents;
+  if (!Number.isInteger(n) || n < MIN_FEE_EUR || n > MAX_FEE_EUR) return null;
+  return n * 100;
 }
 
 /** Start of today in Europe/Dublin, as a UTC ISO string. */

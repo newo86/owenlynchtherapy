@@ -3,7 +3,7 @@ import { requireAdmin } from '@/lib/adminAuth';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { parseEuroAmount, startOfDublinToday, summariseReprice } from '@/lib/sessionFee';
 
-// Change a client's fee (client record -> "Fee").
+// Change a client's fee (client record -> "Fee"). Whole euros, 1–500.
 //
 //   POST { client_id, fee_eur, dry_run: true } -> { count, last }: how many
 //        booked sessions would change and the date of the last one. Nothing saved.
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
   if (!clientId) return NextResponse.json({ error: 'client_id is required' }, { status: 400 });
   const cents = parseEuroAmount(body.fee_eur);
   if (cents === null) {
-    return NextResponse.json({ error: 'The fee must be between €1 and €500.' }, { status: 400 });
+    return NextResponse.json({ error: 'Whole euros only, e.g. 80 (from €1 to €500).' }, { status: 400 });
   }
 
   const { data: client, error: clientErr } = await supabaseAdmin.from('clients').select('id').eq('id', clientId).maybeSingle();

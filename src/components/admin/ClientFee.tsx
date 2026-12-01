@@ -90,9 +90,9 @@ export function ClientFee({ client, onChanged, phone = false }: { client: Client
       {mode === 'edit' && (
         <form className={c.confirm} style={{ marginTop: 12 }} onSubmit={e => { e.preventDefault(); void send(true); }}>
           <label htmlFor={inputId} className={c.label}>New fee per session (euros)</label>
-          <input id={inputId} ref={inputRef} className={c.input} style={{ minHeight: 44 }} inputMode="decimal" autoComplete="off"
+          <input id={inputId} ref={inputRef} className={c.input} style={{ minHeight: 44 }} type="number" step={1} min={1} max={500} inputMode="numeric" autoComplete="off"
             value={text} onChange={e => setText(e.target.value)} aria-invalid={text !== '' && cents === null} />
-          {text !== '' && cents === null && <p className={c.note} role="alert">Enter an amount from €1 to €500, like 80 or 72.50.</p>}
+          {text !== '' && cents === null && <p className={c.note} role="alert">Whole euros only, e.g. 80</p>}
           <div className="sf-actions">
             <button type="submit" className={c.main} disabled={busy || cents === null}>{busy ? 'Checking…' : 'Review the change'}</button>
             <button type="button" className={c.quiet} disabled={busy} onClick={back}>Keep {displayFee(client.session_fee)}</button>

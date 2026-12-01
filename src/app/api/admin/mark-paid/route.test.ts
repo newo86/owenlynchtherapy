@@ -23,7 +23,7 @@ describe('mark-paid: paid_via validation', () => {
 });
 
 describe('mark-paid: amount_eur validation', () => {
-  for (const bad of [0, 0.5, 501, -5, 'abc', 80.123, true, {}]) {
+  for (const bad of [0, 0.5, 72.5, 501, -5, 'abc', 80.123, true, {}]) {
     it(`400 for ${JSON.stringify(bad)} and nothing is read or written`, async () => {
       from.mockClear();
       const res = await call({ session_id: 's1', amount_eur: bad });
