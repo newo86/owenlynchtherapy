@@ -3,6 +3,7 @@ import { requireAdmin } from '@/lib/adminAuth';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { sessionKind } from '@/lib/emailTemplates';
 import { insertPaymentRow, parsePaidVia } from '@/lib/paidVia';
+import { parseEuroAmount } from '@/lib/sessionFee';
 
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
 
@@ -23,7 +24,7 @@ export async function POST(req: NextRequest) {
   const denied = await requireAdmin(req);
   if (denied) return denied;
 
-  let body: { session_id: string; action?: 'mark' | 'unmark'; paid_via?: unknown };
+  let body: { session_id: string; action?: 'mark' | 'unmark'; paid_via?: unknown; amount_eur?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -37,6 +38,16 @@ export async function POST(req: NextRequest) {
   const via = parsePaidVia(body.paid_via);
   if (!via.ok) {
     return NextResponse.json({ error: 'paid_via must be one of revolut, cash, card, other' }, { status: 400 });
+  }
+
+  // amount_eur (optional): "Paid a different amount?". The euros Owen actually
+  // received, 1–500. Absent/null = the session's own fee, unchanged behaviour.
+  let amountCents: number | null = null;
+  if (body.amount_eur !== undefined && body.amount_eur !== null) {
+    amountCents = parseEuroAmount(body.amount_eur);
+    if (amountCents === null) {
+      return NextResponse.json({ error: 'amount_eur must be a number between 1 and 500' }, { status: 400 });
+    }
   }
 
   const { data: session, error: fetchErr } = await supabaseAdmin
@@ -96,7 +107,7 @@ export async function POST(req: NextRequest) {
   // whose update actually flipped unpaid -> paid writes the ledger row.
   const { data: flipped, error: updateErr } = await supabaseAdmin
     .from('sessions')
-    .update({ payment_status: 'paid', paid_at: paidAt })
+    .update({ payment_status: 'paid', paid_at: paidAt, ...(amountCents !== null && amountCents !== session.fee ? { fee: amountCents } : {}) })
     .eq('id', session_id)
     .eq('payment_status', 'unpaid')
     .select('id');
@@ -123,7 +134,7 @@ export async function POST(req: NextRequest) {
     const ledgerErr = await insertPaymentRow({
       session_id,
       client_id: session.client_id,
-      amount_cents: session.fee ?? 0,
+      amount_cents: amountCents ?? session.fee ?? 0,
       currency: 'eur',
       session_type: kind,
       method,

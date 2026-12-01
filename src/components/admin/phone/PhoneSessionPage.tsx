@@ -16,6 +16,7 @@ import { adminFetch, displayFee } from '../api';
 import { SessionDoneOptions, type SessionDoneChoice } from '../SessionDoneOptions';
 import { SendReminderModal } from '../SendReminderModal';
 import { PayHow } from '../PayHow';
+import { PaidAmount, paidAmountCents } from '../PaidAmount';
 import { defaultPayChoice, type PayChoice } from '../paymentMethods';
 import { clockTime, dublinYmd, firstName, longDay, shortDay } from '../desktopToday';
 import { IconChart, IconClose, IconDone, IconForms, IconMail, IconMoney, IconMove, IconTrash } from '../sage';
@@ -73,6 +74,10 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
   const upcoming = scheduled && new Date(session.session_date) > new Date(Date.now() - 60 * 60_000);
   const optedOut = Boolean(client.reminders_opted_out);
   const fee = displayFee(session.fee);
+  // "Paid a different amount?": sent as amount_eur only when open and valid.
+  const [amountOpen, setAmountOpen] = useState(false);
+  const [amountText, setAmountText] = useState('');
+  const amountCents = paidAmountCents(amountOpen, amountText);
 
   // Free times to move to: from now on, soonest first, not the session's own time.
   const ownLocal = `${ymd}T${clockTime(session.session_date)}`;
@@ -163,7 +168,7 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
   async function markPaid() {
     setBusy(true); setMsg(null);
     try {
-      const { res, json } = await post('/api/admin/mark-paid', { session_id: session.id, paid_via: payVia });
+      const { res, json } = await post('/api/admin/mark-paid', { session_id: session.id, paid_via: payVia, ...(amountCents !== null ? { amount_eur: amountCents / 100 } : {}) });
       if (!res.ok) { fail(json); return; }
       onChanged();
       onToast(`Marked paid (${PAY_LABEL[payVia]}): ${first}. No receipt emailed.`, async () => {
@@ -322,7 +327,8 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
           ) : !cancelled && (
             <PhoneOpt icon={<IconMoney />} title="Mark as paid" sub={`${fee} · no receipt is emailed`} open={openOpt === 'paid'} onToggle={() => toggle('paid')} headRef={reg('paid')}>
               <PayHow value={payVia} onChange={setPayVia} disabled={busy} />
-              <button type="button" className="ph-do" disabled={busy} onClick={() => void markPaid()}>{busy ? 'Saving…' : `Mark ${fee} as paid`}</button>
+              <PaidAmount phone open={amountOpen} text={amountText} onOpen={setAmountOpen} onText={setAmountText} disabled={busy} />
+              <button type="button" className="ph-do" disabled={busy || (amountOpen && amountCents === null)} onClick={() => void markPaid()}>{busy ? 'Saving…' : `Mark ${amountCents !== null ? displayFee(amountCents) : fee} as paid`}</button>
               <p className="ph-note">No email goes to <span className="pii">{first}</span>.</p>
             </PhoneOpt>
           )}

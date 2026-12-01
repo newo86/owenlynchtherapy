@@ -1,0 +1,51 @@
+'use client';
+
+// "Paid a different amount?" under "Mark €70 as paid" (desktop session panel and
+// phone session page). A quiet link opens a euro box; the button above then
+// reads "Mark €80 as paid". This is Owen recording money he already received;
+// nothing is charged and nothing is emailed. The parent owns the state and
+// sends `amount_eur` to mark-paid only when the box is open and valid.
+
+import { useId, useRef } from 'react';
+import { parseEuroAmount } from '@/lib/sessionFee';
+
+interface Props {
+  open: boolean;
+  text: string;
+  onOpen: (open: boolean) => void;
+  onText: (t: string) => void;
+  disabled?: boolean;
+  phone?: boolean;
+}
+
+/** The amount to send in cents, or null when the box is closed (use the session's own fee). */
+export function paidAmountCents(open: boolean, text: string): number | null {
+  return open ? parseEuroAmount(text) : null;
+}
+
+export function PaidAmount({ open, text, onOpen, onText, disabled, phone = false }: Props) {
+  const id = useId();
+  const linkRef = useRef<HTMLButtonElement>(null);
+  const invalid = open && text !== '' && parseEuroAmount(text) === null;
+  const link = phone ? 'ph-linkbtn' : 'dt-link';
+  if (!open) {
+    return (
+      <button type="button" ref={linkRef} className={link} disabled={disabled}
+        onClick={() => { onOpen(true); window.setTimeout(() => document.getElementById(id)?.focus(), 0); }}>
+        Paid a different amount?
+      </button>
+    );
+  }
+  return (
+    <div className={phone ? 'ph-field' : 'dt-field'} style={phone ? undefined : { display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <label htmlFor={id} className={phone ? 'ph-hint' : 'dt-hint'}>Amount they paid (euros)</label>
+      <input id={id} className={phone ? 'ph-input' : 'admin-input'} style={{ minHeight: 44 }} inputMode="decimal" autoComplete="off"
+        value={text} disabled={disabled} aria-invalid={invalid} onChange={e => onText(e.target.value)} />
+      {invalid && <p className={phone ? 'ph-note' : 'dt-hint'} role="alert">Enter an amount from €1 to €500, like 80 or 72.50.</p>}
+      <button type="button" className={link} disabled={disabled}
+        onClick={() => { onOpen(false); onText(''); window.setTimeout(() => linkRef.current?.focus(), 0); }}>
+        Use the usual amount
+      </button>
+    </div>
+  );
+}

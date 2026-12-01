@@ -251,6 +251,10 @@ Numbers 1–20 match the "20 ways someone hacks your vibecoded app" list.
 4. **Price from the browser**: Stripe amounts come from the server
    (practice settings / session record), never from the request body.
    The Stripe webhook verifies the signature with the raw body.
+   (Not the same thing: the admin-only `amount_eur` on `mark-paid` and the
+   `clients/fee` route are Owen typing in money he already received or a new
+   price; nothing is charged from them, both sit behind `requireAdmin`, and
+   they are range-checked 1–500.)
 8. **SMS / email pumping**: every endpoint that sends a message is
    rate-limited, captcha-protected (Turnstile) if public, and capped. The
    email kill switch (`EMAILS_ENABLED`) stays.

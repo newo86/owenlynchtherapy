@@ -108,7 +108,8 @@ export async function adminFetch(input: string, init: RequestInit = {}): Promise
 }
 
 export function displayFee(cents: number): string {
-  return `€${Math.round(cents / 100)}`;
+  // Whole euros, but a €72.50 fee shows as €72.50 (not €73).
+  return cents % 100 === 0 || !Number.isFinite(cents) ? `€${Math.round(cents / 100)}` : `€${(cents / 100).toFixed(2)}`;
 }
 
 /** Fetch an admin PDF (via the auth cookie) and trigger a browser download. */

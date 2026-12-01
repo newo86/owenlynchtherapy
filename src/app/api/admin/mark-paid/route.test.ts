@@ -21,3 +21,14 @@ describe('mark-paid: paid_via validation', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('mark-paid: amount_eur validation', () => {
+  for (const bad of [0, 0.5, 501, -5, 'abc', 80.123, true, {}]) {
+    it(`400 for ${JSON.stringify(bad)} and nothing is read or written`, async () => {
+      from.mockClear();
+      const res = await call({ session_id: 's1', amount_eur: bad });
+      expect(res.status).toBe(400);
+      expect(from).not.toHaveBeenCalled();
+    });
+  }
+});
