@@ -65,7 +65,7 @@ export async function generateValuesBlankPDF(): Promise<Buffer> {
 
       <H1>1. Rate each value</H1>
       <P>Go with what feels true for you. Mark each one as very, quite or not so important.</P>
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 4 }} fixed>
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 4 }}>
         {VALUE_RATINGS.map(r => <Text key={r} style={{ width: 70, fontSize: 8, textAlign: 'center', color: colors.mutedText }}>{RATING_LABELS[r]}</Text>)}
       </View>
       {VALUES.map(v => (
@@ -182,11 +182,11 @@ export async function generateCnipBlankPDF(): Promise<Buffer> {
 export async function generateOcirBlankPDF(): Promise<Buffer> {
   return render('OCI-R', (
     <>
-      <Text style={pdfStyles.title}>OCI-R</Text>
+      <Text style={[pdfStyles.title, { marginBottom: 12 }]}>OCI-R</Text>
       <NameDate compact />
       <Text style={[pdfStyles.intro, { fontSize: 9.5, lineHeight: 1.4, marginBottom: 6 }]}>{OCIR_INSTRUCTION_PRINT}</Text>
 
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', paddingBottom: 4 }} fixed>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', paddingBottom: 4 }}>
         <View style={{ flex: 1 }} />
         {OCIR_RESPONSES.map(r => (
           <View key={r.value} style={{ width: 46, alignItems: 'center' }}>
@@ -196,10 +196,10 @@ export async function generateOcirBlankPDF(): Promise<Buffer> {
         ))}
       </View>
       {OCIR_ITEMS.map((text, i) => (
-        <View key={i} wrap={false} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5, borderBottomWidth: 0.4, borderBottomColor: '#ddd6c8' }}>
+        <View key={i} wrap={false} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4, borderBottomWidth: 0.4, borderBottomColor: '#ddd6c8' }}>
           <Text style={{ width: 20, fontSize: 9, lineHeight: 1.25, color: colors.mutedText }}>{i + 1}.</Text>
           <Text style={{ flex: 1, fontSize: 9, lineHeight: 1.25, paddingRight: 8 }}>{text}</Text>
-          {OCIR_RESPONSES.map(r => <Box key={r.value} width={46} size={13} />)}
+          {OCIR_RESPONSES.map(r => <Text key={r.value} style={{ width: 46, textAlign: 'center', fontSize: 10, fontFamily: fonts.heading, color: colors.deepForest }}>{r.value}</Text>)}
         </View>
       ))}
 

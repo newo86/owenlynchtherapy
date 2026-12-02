@@ -25,7 +25,7 @@ const keepText = (s: string) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u00
  *
  * Validates the answers strictly, scores them on the server, claims the link
  * atomically (one completion per link) and stores the result. For the C–NIP–2
- * the C–NIP–2 and the OCI-R the response carries no scores: the client doesn't
+ * and the OCI-R the response carries no scores: the client doesn't
  * see them by design.
  */
 export async function POST(req: NextRequest) {
@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
       subject: `${tok.isTest ? '[Test] ' : ''}A questionnaire was completed`,
       html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#333;line-height:1.7;max-width:560px;">
         <p><strong>${name}</strong> has completed a questionnaire.</p>
-        <p>See the results in the <a href="${SITE_URL}/admin/intake" style="color:#c85a1a">dashboard</a> → Analytics.</p>
+        <p>See the results in the <a href="${SITE_URL}/admin/intake" style="color:#c85a1a">dashboard</a> → Forms.</p>
         <p style="font-size:12px;color:#888">For privacy, the answers are not included in this email.</p>
       </div>`,
     });

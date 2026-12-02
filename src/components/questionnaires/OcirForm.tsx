@@ -100,8 +100,8 @@ export default function OcirForm({ token, firstName }: { token: string; firstNam
             {OCIR_ITEMS.map((text, i) => (
               <li key={i}>
                 <fieldset className="bg-white rounded-lg border border-[#E9E2D6] px-4 py-5 md:px-6 flex flex-col gap-4 min-w-0">
-                  <legend className="text-base font-medium text-forest [text-wrap:pretty]"><span className="tabular-nums text-ink-soft">{i + 1}.</span> {text}</legend>
-                  <div className="grid grid-cols-1 sm:grid-cols-5 gap-1.5 md:gap-2">
+                  <legend className="float-left w-full text-base font-medium text-forest [text-wrap:pretty]"><span className="tabular-nums text-ink-soft">{i + 1}.</span> {text}</legend>
+                  <div className="clear-both grid grid-cols-1 sm:grid-cols-5 gap-1.5 md:gap-2">
                     {OCIR_RESPONSES.map(r => {
                       const on = answers[i] === r.value;
                       return (

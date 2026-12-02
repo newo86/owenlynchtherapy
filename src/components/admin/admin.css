@@ -2140,10 +2140,12 @@ details[open] > summary .admin-qa-chev { transform: rotate(180deg); }
   .admin-qa-tabs { align-self: stretch; gap: 2px; }
   .admin-qa-tab { flex: 1 1 0; min-width: 0; justify-content: center; padding: 0 8px; gap: 6px; font-size: 14px; }
   .admin-qa-field .admin-qa-seg { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; border-radius: 22px; }
+  .admin-qa-field .admin-qa-seg button { white-space: normal; line-height: 1.2; padding-top: 6px; padding-bottom: 6px; }
   .admin-qa-seg button { padding: 0 10px; }
 }
 @media (max-width: 400px) {
   .admin-qa-tab .admin-qa-count { display: none; }
+  .admin-qa-tab { flex: 1 1 auto; padding: 0 6px; }
   .admin-qa-items td { padding: 6px 4px; }
 }
 

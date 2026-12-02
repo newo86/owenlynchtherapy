@@ -12,7 +12,7 @@
  * For Owen only: the instrument is never shown back to the client.
  */
 
-export const OCIR_COPYRIGHT = 'Copyright Edna B. Foa 2002';
+export const OCIR_COPYRIGHT = 'Copyright by Edna B. Foa 2002';
 
 export const OCIR_INSTRUCTION_PRINT =
   'The following statements refer to experiences that many people have in their everyday lives. Circle the number that best describes how much that experience has distressed or bothered you during the past month.';
