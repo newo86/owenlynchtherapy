@@ -82,7 +82,7 @@ interface Props {
   privacy: boolean;
   onTogglePrivacy: () => void;
   onOpenMfa: () => void;
-  onSignOut: () => Promise<string | null>;
+  onSignOut: (opts?: { removePasskeys?: boolean }) => Promise<string | null>;
   /** The existing calendar (SessionsList) and income report + statement import. */
   fullCalendar: ReactNode;
   fullMoney: ReactNode;
@@ -212,7 +212,7 @@ export function PhoneApp(p: Props) {
               <SettingsOverview phone clients={clients} calendar={p.calendar} onGo={t => push({ kind: t, back: 'Settings' })} />
               <div className="ph-card">
                 <button type="button" className="ph-navrow" onClick={() => push({ kind: 'account', back: 'Settings' })}>
-                  <span className="ph-txt"><b>Account and privacy</b><span>Google Calendar, privacy mode, two-factor, password, sign out</span></span>
+                  <span className="ph-txt"><b>Account and privacy</b><span>Google Calendar, privacy mode, two-factor, Face ID, password, sign out</span></span>
                   <span className="ph-chev" aria-hidden><IconChevronRight /></span>
                 </button>
               </div>

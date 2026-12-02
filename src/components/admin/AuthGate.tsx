@@ -1,9 +1,9 @@
 'use client';
 
 import { resetQuestionnaireResponses } from './useQuestionnaireResponses';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { login, logout, checkSession } from './api';
-import { passkeysUsable, platformKind, PLATFORM_WORDS, signInWithPasskey, type PlatformKind } from './passkeyClient';
+import { fetchLoginOptions, passkeyIsHere, passkeysUsable, platformKind, PLATFORM_WORDS, signInWithPasskey, type LoginOptions, type PlatformKind } from './passkeyClient';
 
 interface Props {
   children: React.ReactNode;
@@ -22,7 +22,18 @@ export function AuthGate({ children }: Props) {
   // the database and this browser all support it. Never prompts on its own.
   const [passkey, setPasskey] = useState<'checking' | 'yes' | 'no'>('checking');
   const [kind, setKind] = useState<PlatformKind>('device');
-  const [usePassword, setUsePassword] = useState(false);
+  const [usePassword, setUsePassword] = useState(true);
+  const [here, setHere] = useState(false);
+  const [softError, setSoftError] = useState(false); // a cancelled prompt is not an error: neutral colour
+  // Sign-in options fetched BEFORE the tap, so the Face ID prompt starts straight
+  // from the tap (iOS Safari refuses it otherwise). Refreshed before they expire.
+  const optsRef = useRef<{ options: LoginOptions; at: number } | null>(null);
+  const [optsReady, setOptsReady] = useState(false);
+  const prefetch = useCallback(async () => {
+    const r = await fetchLoginOptions();
+    if ('options' in r) { optsRef.current = { options: r.options, at: Date.now() }; setOptsReady(true); }
+    else { optsRef.current = null; setOptsReady(false); }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -31,6 +42,10 @@ export function AuthGate({ children }: Props) {
     passkeysUsable().then(ok => {
       if (cancelled) return;
       setKind(platformKind(navigator.userAgent, navigator.maxTouchPoints ?? 0));
+      const hereFlag = passkeyIsHere();
+      setHere(hereFlag);
+      // Open on the passkey view only on a device that has used one before.
+      setUsePassword(!(ok && hereFlag));
       setPasskey(ok ? 'yes' : 'no');
     });
     function onUnauth() {
@@ -42,6 +57,14 @@ export function AuthGate({ children }: Props) {
     window.addEventListener('admin-unauthorized', onUnauth);
     return () => { cancelled = true; window.removeEventListener('admin-unauthorized', onUnauth); };
   }, []);
+
+  const showingPasskey = authed === false && passkey === 'yes' && !usePassword;
+  useEffect(() => {
+    if (!showingPasskey) return;
+    const first = window.setTimeout(() => { void prefetch(); }, 0);
+    const t = window.setInterval(() => { void prefetch(); }, 4 * 60 * 1000);
+    return () => { window.clearTimeout(first); window.clearInterval(t); };
+  }, [showingPasskey, prefetch]);
 
   if (authed === null) {
     return <div className="admin-root" />;
@@ -68,28 +91,35 @@ export function AuthGate({ children }: Props) {
           borderRadius: 22,
         }}>
           <h1 className="admin-h1" style={{ fontSize: 28, margin: '6px 0 4px' }}>{mfaStep ? 'Verify it’s you' : 'Sign in'}</h1>
-          {passkey === 'checking' ? <div style={{ minHeight: 120 }} aria-busy="true" /> : passkeyView ? (
+          {passkey === 'checking' ? <p className="admin-subline" role="status" style={{ minHeight: 120 }}>Checking…</p> : passkeyView ? (
             <div>
-              <p className="admin-subline">Use {words} on this device to continue.</p>
+              <p className="admin-subline">{kind === 'device' ? 'Use this device to continue.' : `Use ${words} to continue.`}</p>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || !optsReady}
                 className="admin-btn-primary"
                 style={{ marginTop: 22, width: '100%', justifyContent: 'center', minHeight: 44 }}
                 onClick={async () => {
                   if (busy) return;
-                  setBusy(true); setError('');
-                  const res = await signInWithPasskey();
+                  const cur = optsRef.current;
+                  if (!cur) return;
+                  // Stale (older than ~4 minutes): get fresh options and ask for another tap.
+                  if (Date.now() - cur.at > 4 * 60 * 1000) { setOptsReady(false); void prefetch(); return; }
+                  // Straight into the prompt: nothing is awaited before it.
+                  const attempt = signInWithPasskey(cur.options, words);
+                  setBusy(true); setError(''); setSoftError(false);
+                  const res = await attempt;
                   setBusy(false);
-                  if (res.ok) { setAuthed(true); } else { setError(res.error); }
+                  if (res.ok) { setAuthed(true); }
+                  else { setError(res.error); setSoftError(Boolean(res.cancelled)); setOptsReady(false); void prefetch(); }
                 }}
               >
-                {busy ? 'Waiting for ' + words + '…' : kind === 'device' ? 'Sign in with this device' : `Sign in with ${words}`}
+                {busy ? `Waiting for ${words}…` : !optsReady ? 'Getting ready…' : kind === 'device' ? 'Sign in with this device' : `Sign in with ${words}`}
               </button>
-              {error && <p role="alert" style={{ margin: '10px 0 0', fontSize: 14, color: 'var(--sd-danger)' }}>{error}</p>}
+              {error && <p role="alert" style={{ margin: '10px 0 0', fontSize: 14, color: softError ? 'var(--sd-ink)' : 'var(--sd-danger)' }}>{error}</p>}
               <button
                 type="button"
-                onClick={() => { setUsePassword(true); setError(''); }}
+                onClick={() => { setUsePassword(true); setError(''); setSoftError(false); }}
                 style={{ marginTop: 14, width: '100%', minHeight: 44, background: 'none', border: 'none', color: 'var(--sd-ink)', fontSize: 14, textDecoration: 'underline', cursor: 'pointer' }}
               >
                 Use password instead
@@ -176,6 +206,15 @@ export function AuthGate({ children }: Props) {
                 style={{ marginTop: 14, width: '100%', minHeight: 44, background: 'none', border: 'none', color: 'var(--sd-ink)', fontSize: 14, textDecoration: 'underline', cursor: 'pointer' }}
               >
                 {forgotBusy ? 'Sending link…' : 'Forgot password?'}
+              </button>
+            )}
+            {!mfaStep && passkey === 'yes' && (
+              <button
+                type="button"
+                onClick={() => { setUsePassword(false); setError(''); setSoftError(false); }}
+                style={{ marginTop: 2, width: '100%', minHeight: 44, background: 'none', border: 'none', color: 'var(--sd-ink)', fontSize: 14, textDecoration: 'underline', cursor: 'pointer' }}
+              >
+                {here ? `Use ${words === 'this device' ? 'this device' : words} instead` : 'Sign in with Face ID / Touch ID'}
               </button>
             )}
             <p role="status" style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--sd-ink-soft)' }}>{mfaStep ? '' : forgotNote}</p>

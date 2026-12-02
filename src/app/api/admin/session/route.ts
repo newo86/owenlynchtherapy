@@ -7,6 +7,7 @@ import {
   sessionCookieOptions,
 } from '@/lib/adminAuth';
 import { issueAdminSession } from '@/lib/adminSession';
+import { revokeAllPasskeys } from '@/lib/adminPasskeys';
 import { rateLimit } from '@/lib/rateLimit';
 import { rateLimitDurable } from '@/lib/rateLimitDurable';
 import { isMfaEnabled, verifyStored } from '@/lib/adminMfa';
@@ -115,6 +116,12 @@ export async function DELETE(req: NextRequest) {
   // revocation can't be recorded we say so (and keep the cookie, so the
   // button can be tried again) rather than claim a sign-out that didn't happen.
   if ((await requireAdmin(req)) === null) {
+    // Optional body {removePasskeys: true}: also remove every Face ID / Touch ID device.
+    let removePasskeys = false;
+    try { removePasskeys = (await req.json())?.removePasskeys === true; } catch { /* no body */ }
+    if (removePasskeys && !(await revokeAllPasskeys())) {
+      return NextResponse.json({ error: 'Could not remove the sign-in devices. Nothing was changed; try again.' }, { status: 503, headers: noCache });
+    }
     if (!(await revokeAllAdminSessions())) {
       return NextResponse.json({ error: 'Could not sign out on all devices. Nothing was changed; try again.' }, { status: 503, headers: noCache });
     }

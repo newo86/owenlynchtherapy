@@ -22,6 +22,7 @@ create table if not exists public.admin_passkeys (
   counter       bigint not null default 0,
   transports    text[],
   device_label  text not null,
+  backed_up     boolean not null default false,   -- synced (e.g. iCloud Keychain) to other devices
   created_at    timestamptz not null default now(),
   last_used_at  timestamptz,
   revoked_at    timestamptz
@@ -33,10 +34,14 @@ create table if not exists public.admin_passkey_challenges (
   purpose    text not null check (purpose in ('register', 'login')),
   created_at timestamptz not null default now(),
   expires_at timestamptz not null default (now() + interval '5 minutes'),
-  used_at    timestamptz
+  used_at    timestamptz,
+  binding_hash text                              -- SHA-256 of a per-browser nonce cookie (register only)
 );
 
-create index if not exists admin_passkey_challenges_challenge_idx
+alter table public.admin_passkeys add column if not exists backed_up boolean not null default false;
+alter table public.admin_passkey_challenges add column if not exists binding_hash text;
+
+create unique index if not exists admin_passkey_challenges_challenge_key
   on public.admin_passkey_challenges (challenge);
 
 alter table public.admin_passkeys enable row level security;

@@ -12,10 +12,10 @@ const h = vi.hoisted(() => ({
   genAuth: [] as Array<Record<string, unknown>>,
   verifyReg: [] as Array<Record<string, unknown>>,
   verifyAuth: [] as Array<Record<string, unknown>>,
-  regResult: { verified: true, registrationInfo: { credential: { id: 'cred-new', publicKey: new Uint8Array([1, 2, 3]), counter: 0 } } } as unknown,
-  authResult: { verified: true, authenticationInfo: { newCounter: 0 } } as unknown,
+  regResult: { verified: true, registrationInfo: { credentialBackedUp: false, credential: { id: 'cred-new', publicKey: new Uint8Array([1, 2, 3]), counter: 0 } } } as unknown,
+  authResult: { verified: true, authenticationInfo: { newCounter: 0, credentialBackedUp: false } } as unknown,
   authThrows: false,
-  n: 0,
+  n: 0, deny: [] as string[], alertSeen: false,
 }));
 
 vi.mock('@/lib/supabase', () => ({ supabaseAdmin: { from: (n: string) => h.db.client.from(n), rpc: async () => ({ data: true, error: null }) } }));
@@ -27,7 +27,11 @@ vi.mock('@/lib/adminAuth', () => ({
 }));
 vi.mock('@/lib/adminPassword', () => ({ verifyAdminPassword: async (p: string) => p === 'right-password' }));
 vi.mock('@/lib/adminMfa', () => ({ isMfaEnabled: async () => h.mfa, verifyStored: async (c: string) => c === '123456' }));
-vi.mock('@/lib/rateLimit', () => ({ rateLimit: (b: string) => { h.limitBuckets.push(b); return h.allow; } }));
+vi.mock('@/lib/rateLimit', () => ({ rateLimit: (b: string) => {
+  h.limitBuckets.push(b);
+  if (b === 'passkey-paused-alert') { const first = !h.alertSeen; h.alertSeen = true; return first; }
+  return h.allow && !h.deny.includes(b);
+} }));
 vi.mock('@/lib/rateLimitDurable', () => ({ rateLimitDurable: async () => true }));
 vi.mock('@/lib/resend', () => ({ getResend: () => ({ emails: { send: async (m: { to?: unknown; subject?: string; text?: string; html?: string }) => { h.sent.push(m); return { data: { id: 'e1' }, error: null }; } } }) }));
 vi.mock('@/lib/adminSession', async orig => {
@@ -56,8 +60,16 @@ const ID2 = '22222222-2222-4222-8222-222222222222';
 const url = (p: string) => `http://localhost/api/admin/passkey/${p}`;
 const post = (p: string, body?: unknown, headers: Record<string, string> = {}) => new NextRequest(url(p), { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body), headers });
 const clientData = (challenge: string) => Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge })).toString('base64url');
-const authBody = (challenge: string, id = 'cred-1') => ({ response: { id, rawId: id, type: 'public-key', response: { clientDataJSON: clientData(challenge) } } });
-const regBody = (challenge: string, label = 'iPhone') => ({ label, response: { id: 'cred-new', response: { clientDataJSON: clientData(challenge), transports: ['internal'] } } });
+const authBody = (challenge: string, id = 'cred-1', attachment: string | undefined = 'platform') => ({ response: { id, rawId: id, type: 'public-key', authenticatorAttachment: attachment, response: { clientDataJSON: clientData(challenge) } } });
+const regBody = (challenge: string, label = 'iPhone', attachment?: string) => ({ label, response: { id: 'cred-new', authenticatorAttachment: attachment, response: { clientDataJSON: clientData(challenge), transports: ['internal', 'evil'] } } });
+// Run register/options and keep the nonce cookie the browser would send back.
+async function startReg(label = 'iPhone') {
+  const res = await regOptions(post('register/options', { password: 'right-password', code: '123456', label }));
+  const { options } = await res.json();
+  const setCookie = res.headers.get('set-cookie') ?? '';
+  const nonce = /ol_pk_reg=([^;]+)/.exec(setCookie)?.[1] ?? '';
+  return { res, options, setCookie, cookie: { cookie: `ol_pk_reg=${nonce}` } };
+}
 const row = (o: Record<string, unknown> = {}) => ({ id: ID1, credential_id: 'cred-1', public_key: Buffer.from([9, 9]).toString('base64url'), counter: 0, transports: ['internal'], device_label: 'Test iPhone', created_at: '2026-12-01T10:00:00Z', last_used_at: null, revoked_at: null, ...o });
 const challengeRow = (o: Record<string, unknown> = {}) => ({ challenge: 'c1', purpose: 'login', expires_at: new Date(Date.now() + 60_000).toISOString(), used_at: null, ...o });
 
@@ -65,9 +77,9 @@ beforeEach(() => {
   h.missing = [];
   h.db = memorySupabase({ admin_passkeys: [row()], admin_passkey_challenges: [], rate_limits: [] });
   h.loggedIn = true; h.mfa = true; h.allow = true; h.limitBuckets = []; h.sent = []; h.issued = [];
-  h.genReg = []; h.genAuth = []; h.verifyReg = []; h.verifyAuth = []; h.authThrows = false; h.n = 0;
-  h.regResult = { verified: true, registrationInfo: { credential: { id: 'cred-new', publicKey: new Uint8Array([1, 2, 3]), counter: 0 } } };
-  h.authResult = { verified: true, authenticationInfo: { newCounter: 0 } };
+  h.genReg = []; h.genAuth = []; h.verifyReg = []; h.verifyAuth = []; h.authThrows = false; h.n = 0; h.deny = []; h.alertSeen = false;
+  h.regResult = { verified: true, registrationInfo: { credentialBackedUp: false, credential: { id: 'cred-new', publicKey: new Uint8Array([1, 2, 3]), counter: 0 } } };
+  h.authResult = { verified: true, authenticationInfo: { newCounter: 0, credentialBackedUp: false } };
   process.env.INTAKE_ADMIN_SECRET = 'env-secret-for-tests';
   process.env.VERCEL_ENV = 'production';
   resetPasskeyLockForTests();
@@ -91,7 +103,7 @@ describe('where passkeys are valid', () => {
   });
   it('requires user verification, discoverable credentials, no attestation, ES256/RS256 only', async () => {
     await regOptions(post('register/options', { password: 'right-password', code: '123456', label: 'iPhone' }));
-    expect(h.genReg[0].authenticatorSelection).toEqual({ residentKey: 'required', userVerification: 'required' });
+    expect(h.genReg[0].authenticatorSelection).toEqual({ authenticatorAttachment: 'platform', residentKey: 'required', userVerification: 'required' });
     expect(h.genReg[0].attestationType).toBe('none');
     expect(h.genReg[0].supportedAlgorithmIDs).toEqual([-7, -257]);
     await loginOptions(post('login/options'));
@@ -141,20 +153,45 @@ describe('admin session and re-auth', () => {
     expect(h.verifyReg).toHaveLength(0);
   });
   it('adds a device after a full flow, stores only the public key, and emails the practice', async () => {
-    const o = await regOptions(post('register/options', { password: 'right-password', code: '123456', label: 'MacBook' }));
-    const { options } = await o.json();
+    const { options, setCookie, cookie } = await startReg('MacBook');
+    expect(options.hints).toEqual(['client-device']);
+    expect(setCookie).toMatch(/HttpOnly/i);
+    expect(setCookie).toMatch(/SameSite=strict/i);
+    expect(setCookie).toMatch(/Path=\/api\/admin\/passkey\/register/);
+    expect(setCookie).toMatch(/Max-Age=300/);
     expect(h.db.tables.admin_passkey_challenges[0]).toMatchObject({ purpose: 'register' });
-    const res = await regVerify(post('register/verify', regBody(options.challenge, 'MacBook')));
+    const res = await regVerify(post('register/verify', regBody(options.challenge, 'MacBook', 'platform'), cookie));
     expect(res.status).toBe(200);
+    expect(res.headers.get('set-cookie')).toMatch(/ol_pk_reg=;/);
     expect(h.verifyReg[0]).toMatchObject({ requireUserVerification: true, supportedAlgorithmIDs: [-7, -257], expectedOrigin: new URL(PRACTICE.siteUrl).origin });
     const saved = h.db.tables.admin_passkeys.find(r => r.credential_id === 'cred-new')!;
-    expect(saved).toMatchObject({ device_label: 'MacBook', counter: 0, public_key: Buffer.from([1, 2, 3]).toString('base64url') });
+    expect(saved).toMatchObject({ device_label: 'MacBook', counter: 0, public_key: Buffer.from([1, 2, 3]).toString('base64url'), backed_up: false });
+    expect(saved.transports).toEqual(['internal']); // unknown transport dropped
     expect(h.sent).toHaveLength(1);
     expect(h.sent[0].to).toBe(PRACTICE.email);
     expect(h.sent[0].text).toContain('A new device was added for signing in: MacBook');
     expect(h.sent[0].text).toContain('remove it in Settings > Account and change your password');
+    expect(h.sent[0].text).toContain("remove any sign-in device you don't recognise");
     // the same challenge can't add a second device
-    expect((await regVerify(post('register/verify', regBody(options.challenge, 'MacBook')))).status).toBe(400);
+    expect((await regVerify(post('register/verify', regBody(options.challenge, 'MacBook'), cookie))).status).toBe(400);
+  });
+  it('the register challenge is tied to the browser that asked (nonce cookie)', async () => {
+    const { options, cookie } = await startReg();
+    expect((await regVerify(post('register/verify', regBody(options.challenge)))).status).toBe(400); // no cookie
+    expect((await regVerify(post('register/verify', regBody(options.challenge), { cookie: 'ol_pk_reg=someone-elses-nonce' }))).status).toBe(400);
+    expect(h.verifyReg).toHaveLength(0);
+    expect((await regVerify(post('register/verify', regBody(options.challenge), cookie))).status).toBe(200); // still usable by the right browser
+  });
+  it('a synced (backed-up) passkey is recorded as synced', async () => {
+    h.regResult = { verified: true, registrationInfo: { credentialBackedUp: true, credential: { id: 'cred-new', publicKey: new Uint8Array([1]), counter: 0 } } };
+    const { options, cookie } = await startReg();
+    await regVerify(post('register/verify', regBody(options.challenge), cookie));
+    expect(h.db.tables.admin_passkeys.find(r => r.credential_id === 'cred-new')!.backed_up).toBe(true);
+  });
+  it('rejects a cross-platform authenticator when registering', async () => {
+    const { options, cookie } = await startReg();
+    expect((await regVerify(post('register/verify', regBody(options.challenge, 'iPhone', 'cross-platform'), cookie))).status).toBe(400);
+    expect(h.db.tables.admin_passkeys).toHaveLength(1);
   });
   it('excludes already-registered credentials', async () => {
     await regOptions(post('register/options', { password: 'right-password', code: '123456' }));
@@ -162,13 +199,13 @@ describe('admin session and re-auth', () => {
   });
   it('a login challenge cannot be used to register', async () => {
     h.db.tables.admin_passkey_challenges.push(challengeRow({ challenge: 'login-one' }));
-    expect((await regVerify(post('register/verify', regBody('login-one')))).status).toBe(400);
+    expect((await regVerify(post('register/verify', regBody('login-one'), { cookie: 'ol_pk_reg=x' }))).status).toBe(400);
     expect(h.verifyReg).toHaveLength(0);
   });
   it('a failed library check adds nothing', async () => {
     h.regResult = { verified: false };
-    const { options } = await (await regOptions(post('register/options', { password: 'right-password', code: '123456' }))).json();
-    expect((await regVerify(post('register/verify', regBody(options.challenge)))).status).toBe(400);
+    const { options, cookie } = await startReg();
+    expect((await regVerify(post('register/verify', regBody(options.challenge), cookie))).status).toBe(400);
     expect(h.db.tables.admin_passkeys).toHaveLength(1);
     expect(h.sent).toHaveLength(0);
   });
@@ -207,6 +244,7 @@ describe('sign in', () => {
     const res = await loginVerify(post('login/verify', authBody(options.challenge)));
     expect(res.status).toBe(200);
     expect(h.issued).toEqual([{ passkeyLabel: 'Test iPhone' }]);
+    expect(options.hints).toEqual(['client-device']);
     expect(res.headers.get('set-cookie')).toContain('ol_admin_session=session-token');
     expect(h.sent[0].subject).toBe('New sign-in to your dashboard');
     expect(h.sent[0].text).toContain('with Face ID / Touch ID on Test iPhone');
@@ -247,18 +285,39 @@ describe('sign in', () => {
     h.db.tables.admin_passkey_challenges.push(challengeRow({ challenge: 'a' }), challengeRow({ challenge: 'b' }));
     expect((await loginVerify(post('login/verify', authBody('a')))).status).toBe(200);
     h.db.tables.admin_passkeys[0].counter = 5;
-    h.authResult = { verified: true, authenticationInfo: { newCounter: 6 } };
+    h.authResult = { verified: true, authenticationInfo: { newCounter: 6, credentialBackedUp: false } };
     expect((await loginVerify(post('login/verify', authBody('b')))).status).toBe(200);
     expect(h.db.tables.admin_passkeys[0].counter).toBe(6);
   });
   it('rejects a counter that goes backwards or repeats once nonzero', async () => {
     h.db.tables.admin_passkeys[0].counter = 10;
     h.db.tables.admin_passkey_challenges.push(challengeRow({ challenge: 'a' }), challengeRow({ challenge: 'b' }));
-    h.authResult = { verified: true, authenticationInfo: { newCounter: 4 } };
+    h.authResult = { verified: true, authenticationInfo: { newCounter: 4, credentialBackedUp: false } };
     expect((await loginVerify(post('login/verify', authBody('a')))).status).toBe(401);
-    h.authResult = { verified: true, authenticationInfo: { newCounter: 10 } };
+    h.authResult = { verified: true, authenticationInfo: { newCounter: 10, credentialBackedUp: false } };
     expect((await loginVerify(post('login/verify', authBody('b')))).status).toBe(401);
     expect(h.db.tables.admin_passkeys[0].counter).toBe(10);
+    expect(h.issued).toHaveLength(0);
+  });
+  it('a synced passkey signs in without the device name in the notice', async () => {
+    h.authResult = { verified: true, authenticationInfo: { newCounter: 0, credentialBackedUp: true } };
+    h.db.tables.admin_passkey_challenges.push(challengeRow());
+    expect((await loginVerify(post('login/verify', authBody('c1')))).status).toBe(200);
+    expect(h.issued).toEqual([{ passkeyLabel: null }]);
+    expect(h.sent[0].text).toContain('with Face ID or Touch ID at');
+    expect(h.sent[0].text).not.toContain('Test iPhone');
+    expect(h.db.tables.admin_passkeys[0].backed_up).toBe(true);
+  });
+  it('refuses anything that is not a platform authenticator, with the same generic reply', async () => {
+    h.db.tables.admin_passkey_challenges.push(challengeRow({ challenge: 'a' }), challengeRow({ challenge: 'b' }), challengeRow({ challenge: 'c' }));
+    const replies = [];
+    for (const [c, att] of [['a', 'cross-platform'], ['b', 'none']] as const) {
+      const r = await loginVerify(post('login/verify', authBody(c, 'cred-1', att)));
+      expect(r.status).toBe(401); replies.push(await r.text());
+    }
+    expect((await loginVerify(post('login/verify', authBody('c', 'nobody')))).status).toBe(401);
+    expect(new Set(replies).size).toBe(1);
+    expect(h.verifyAuth).toHaveLength(0);
     expect(h.issued).toHaveLength(0);
   });
   it('works while the wrong-password lock is tripped', async () => {
@@ -277,13 +336,32 @@ describe('sign in', () => {
     expect((await loginVerify(post('login/verify', authBody('c1')))).status).toBe(429);
     expect(h.issued).toHaveLength(0);
   });
-  it('counts failures but not successes toward the account-wide cap', async () => {
-    h.db.tables.admin_passkey_challenges.push(challengeRow({ challenge: 'a' }), challengeRow({ challenge: 'b' }));
-    await loginVerify(post('login/verify', authBody('a')));
+  it('counts only failed signature checks on an active key toward the account-wide cap', async () => {
+    h.db.tables.admin_passkey_challenges.push(challengeRow({ challenge: 'a' }), challengeRow({ challenge: 'b' }), challengeRow({ challenge: 'c' }), challengeRow({ challenge: 'd' }));
+    await loginVerify(post('login/verify', authBody('a'))); // success
+    await loginVerify(post('login/verify', authBody('a'))); // used challenge
+    await loginVerify(post('login/verify', authBody('b', 'nobody'))); // unknown credential
+    await loginVerify(post('login/verify', { response: 'junk' })); // bad JSON shape
+    await loginVerify(post('login/verify', authBody('d', 'cred-1', 'cross-platform'))); // refused attachment
     expect(h.limitBuckets).not.toContain('passkey-login-fail');
     h.authThrows = true;
-    await loginVerify(post('login/verify', authBody('b')));
+    await loginVerify(post('login/verify', authBody('c')));
     expect(h.limitBuckets).toContain('passkey-login-fail');
+  });
+  it('when the failure cap trips, the practice is told once', async () => {
+    const { recordPasskeyFailure } = await import('@/lib/adminPasskeys');
+    h.deny = ['passkey-login-fail'];
+    expect(await recordPasskeyFailure(1_000_000)).toBe(true);
+    expect(await recordPasskeyFailure(1_000_001)).toBe(true);
+    expect(h.sent.filter(m => m.subject === 'Face ID / Touch ID sign-in paused')).toHaveLength(1);
+    expect(h.sent[0].text).toMatch(/password and code still work/i);
+  });
+  it('caps challenges made account-wide', async () => {
+    const orig = h.allow;
+    h.allow = true;
+    await loginOptions(post('login/options'));
+    expect(h.limitBuckets).toContain('passkey-login-options-all');
+    h.allow = orig;
   });
   it('never puts keys or challenges in logs', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -300,7 +378,7 @@ describe('list and remove', () => {
   it('lists names and dates only, never keys', async () => {
     h.db.tables.admin_passkeys.push(row({ id: ID2, credential_id: 'gone', revoked_at: '2026-12-01T00:00:00Z' }));
     const json = await (await list(new NextRequest(url('list')))).json();
-    expect(json.devices).toEqual([{ id: ID1, label: 'Test iPhone', created_at: '2026-12-01T10:00:00Z', last_used_at: null }]);
+    expect(json.devices).toEqual([{ id: ID1, label: 'Test iPhone', created_at: '2026-12-01T10:00:00Z', last_used_at: null, synced: false }]);
     expect(JSON.stringify(json)).not.toMatch(/public_key|credential_id|cred-1/);
   });
   it('removes once, emails the practice, and the device can no longer sign in', async () => {
@@ -311,6 +389,15 @@ describe('list and remove', () => {
     expect(h.sent).toHaveLength(1);
     h.db.tables.admin_passkey_challenges.push(challengeRow());
     expect((await loginVerify(post('login/verify', authBody('c1')))).status).toBe(401);
+  });
+  it('lists whether a passkey is synced', async () => {
+    h.db.tables.admin_passkeys[0].backed_up = true;
+    expect((await (await list(new NextRequest(url('list')))).json()).devices[0].synced).toBe(true);
+  });
+  it('a synced device removal email says it may stop on other Apple devices', async () => {
+    h.db.tables.admin_passkeys[0].backed_up = true;
+    await remove(post('remove', { id: ID1 }));
+    expect(h.sent[0].text).toContain('may stop working on them too');
   });
   it('rejects a malformed id', async () => {
     expect((await remove(post('remove', { id: "x' or 1=1" }))).status).toBe(400);

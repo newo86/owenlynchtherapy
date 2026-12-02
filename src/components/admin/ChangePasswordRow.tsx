@@ -12,6 +12,7 @@ export function ChangePasswordRow() {
   const [confirm, setConfirm] = useState('');
   const [code, setCode] = useState('');
   const [show, setShow] = useState(false);
+  const [removeDevices, setRemoveDevices] = useState(false);
   const [mfa, setMfa] = useState(false);
   const [error, setError] = useState('');
   const [invalid, setInvalid] = useState<'current' | 'pw' | 'confirm' | 'code' | null>(null);
@@ -35,10 +36,10 @@ export function ChangePasswordRow() {
     if (busy) return;
     setBusy(true); setError(''); setNote(''); setInvalid(null);
     try {
-      const res = await adminFetch('/api/admin/password/change', { method: 'POST', body: JSON.stringify({ current, password, confirm, code }) });
+      const res = await adminFetch('/api/admin/password/change', { method: 'POST', body: JSON.stringify({ current, password, confirm, code, removePasskeys: removeDevices }) });
       const json = await res.json().catch(() => ({})) as { error?: string; mfaRequired?: boolean };
       if (res.ok) {
-        setOpen(false); setCurrent(''); setPassword(''); setConfirm(''); setCode('');
+        setOpen(false); setCurrent(''); setPassword(''); setConfirm(''); setCode(''); setRemoveDevices(false);
         setNote('Password changed. You stay signed in here; your other devices have been signed out.');
         backToButton();
       } else {
@@ -69,6 +70,9 @@ export function ChangePasswordRow() {
           <input id="cp-confirm" ref={refs.confirm} type={type} autoComplete="new-password" className="admin-input" value={confirm} onChange={e => setConfirm(e.target.value)} aria-invalid={invalid === 'confirm' || undefined} />
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, margin: '10px 0 0', minHeight: 44 }}>
             <input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} style={{ width: 20, height: 20 }} /> Show passwords
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, margin: '0', minHeight: 44 }}>
+            <input type="checkbox" checked={removeDevices} onChange={e => setRemoveDevices(e.target.checked)} style={{ width: 20, height: 20 }} /> Also remove all Face ID / Touch ID devices
           </label>
           {mfa && <>
             {label('cp-code', '6-digit code from your authenticator app')}

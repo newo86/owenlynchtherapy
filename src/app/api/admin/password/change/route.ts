@@ -3,6 +3,7 @@ import { checkReauthPassword, REAUTH_MESSAGE } from '@/lib/adminLoginLock';
 import { ADMIN_COOKIE, createSessionToken, requireAdmin, revokeAllAdminSessions, sessionCookieOptions, SESSION_TTL_SECONDS } from '@/lib/adminAuth';
 import { passwordChangesAllowed, passwordProblem, savePassword, LIVE_ONLY_MESSAGE, SIGN_OUT_FAILED_MESSAGE } from '@/lib/adminPassword';
 import { checkSecondFactor, SECOND_FACTOR_MESSAGE } from '@/lib/adminSecondFactor';
+import { revokeAllPasskeys } from '@/lib/adminPasskeys';
 import { changedEmail, sendAdminPasswordEmail } from '@/lib/adminPasswordEmail';
 
 // Settings > Account > Change password. Needs a signed-in session AND the
@@ -17,7 +18,7 @@ export async function POST(req: NextRequest) {
   if (!passwordChangesAllowed()) return NextResponse.json({ error: LIVE_ONLY_MESSAGE }, { status: 403, headers: noCache });
   const denied = await requireAdmin(req);
   if (denied) return denied;
-  let body: { current?: unknown; password?: unknown; confirm?: unknown; code?: unknown };
+  let body: { current?: unknown; password?: unknown; confirm?: unknown; code?: unknown; removePasskeys?: unknown };
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'Invalid request' }, { status: 400, headers: noCache }); }
   const current = typeof body.current === 'string' ? body.current : '';
   const password = typeof body.password === 'string' ? body.password : '';
@@ -38,6 +39,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: SECOND_FACTOR_MESSAGE[second], mfaRequired: true }, { status: second === 'limited' ? 429 : 400, headers: noCache });
   }
 
+  // Optional: also remove every Face ID / Touch ID device (the checkbox, off by default).
+  if (body.removePasskeys === true && !(await revokeAllPasskeys())) {
+    return NextResponse.json({ error: SIGN_OUT_FAILED_MESSAGE }, { status: 503, headers: noCache });
+  }
   // End every session first: if that can't be done, change nothing.
   if (!(await revokeAllAdminSessions())) {
     return NextResponse.json({ error: SIGN_OUT_FAILED_MESSAGE }, { status: 503, headers: noCache });

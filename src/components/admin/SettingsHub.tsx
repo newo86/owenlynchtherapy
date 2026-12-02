@@ -24,7 +24,7 @@ export interface AccountProps {
   privacy: boolean;
   onTogglePrivacy: () => void;
   onOpenMfa: () => void;
-  onSignOut: () => Promise<string | null>;
+  onSignOut: (opts?: { removePasskeys?: boolean }) => Promise<string | null>;
 }
 
 interface Props extends AccountProps {
@@ -74,6 +74,7 @@ export function SettingsHub({ section, onSection, clients, ...account }: Props) 
 export function AccountTab({ calendar, onConnectCalendar, onDisconnectCalendar, privacy, onTogglePrivacy, onOpenMfa, onSignOut }: AccountProps) {
   const [signOutError, setSignOutError] = useState('');
   const [confirmOut, setConfirmOut] = useState(false);
+  const [removeDevices, setRemoveDevices] = useState(true); // default ON: signing out everywhere is for a lost or stolen device
   const [backupOpen, setBackupOpen] = useState(false);
   const [backupNote, setBackupNote] = useState<{ kind: 'ok' | 'error'; msg: string } | null>(null);
   const row = (title: string, sub: string, button: React.ReactNode) => (
@@ -106,9 +107,12 @@ export function AccountTab({ calendar, onConnectCalendar, onDisconnectCalendar, 
         <button type="button" className="admin-btn-secondary" onClick={() => { setBackupNote(null); setBackupOpen(true); }}>Download backup</button>)}
       {confirmOut ? (
         <div className="sd-account-row" role="group" aria-label="Confirm sign out everywhere">
-          <div><b>Sign out everywhere?</b><span>You will need your password to sign in again.</span></div>
+          <div><b>Sign out everywhere?</b><span>You will need your password to sign in again.</span>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, minHeight: 44 }}>
+              <input type="checkbox" checked={removeDevices} onChange={e => setRemoveDevices(e.target.checked)} style={{ width: 20, height: 20 }} /> Also remove all Face ID / Touch ID devices
+            </label></div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" className="admin-btn-primary" onClick={async () => { setSignOutError(''); const err = await onSignOut(); setConfirmOut(false); if (err) setSignOutError(err); }}>Yes, sign out</button>
+            <button type="button" className="admin-btn-primary" onClick={async () => { setSignOutError(''); const err = await onSignOut({ removePasskeys: removeDevices }); setConfirmOut(false); if (err) setSignOutError(err); }}>Yes, sign out</button>
             <button type="button" className="admin-btn-secondary" onClick={() => setConfirmOut(false)}>Keep me signed in</button>
           </div>
         </div>

@@ -31,7 +31,7 @@ const post = (path: string, body?: unknown) => new NextRequest(`http://localhost
 const NEW_PW = 'a long new password';
 
 beforeEach(() => {
-  h.db = memorySupabase({ admin_credentials: [], admin_password_resets: [] });
+  h.db = memorySupabase({ admin_credentials: [], admin_password_resets: [], admin_passkeys: [{ id: 'p1', revoked_at: null }, { id: 'p2', revoked_at: null }] });
   h.mfa = true; h.loggedIn = true; h.revoked = 0; h.revokeOk = true; h.sent = []; h.allow = true; h.limitCalls = [];
   process.env.INTAKE_ADMIN_SECRET = 'env-secret-for-tests';
   process.env.VERCEL_ENV = 'production';
@@ -64,6 +64,27 @@ describe('forgot', () => {
     const res = await forgot(post('forgot'));
     expect(res.status).toBe(503);
     expect(h.sent).toHaveLength(0);
+  });
+});
+
+describe('passkeys on recovery', () => {
+  const active = () => h.db.tables.admin_passkeys.filter(p => !p.revoked_at).length;
+  it('a password reset removes every Face ID / Touch ID device', async () => {
+    const t = (await createResetToken())!;
+    expect((await reset(post('reset', { t: t.token, password: NEW_PW, confirm: NEW_PW, code: '123456' }))).status).toBe(200);
+    expect(active()).toBe(0);
+  });
+  it('a wrong code during reset removes nothing', async () => {
+    const t = (await createResetToken())!;
+    await reset(post('reset', { t: t.token, password: NEW_PW, confirm: NEW_PW, code: '000000' }));
+    expect(active()).toBe(2);
+  });
+  it('a password change keeps devices unless asked, and removes them all when asked', async () => {
+    const body = { current: 'env-secret-for-tests', password: NEW_PW, confirm: NEW_PW, code: '123456' };
+    expect((await change(post('change', body))).status).toBe(200);
+    expect(active()).toBe(2);
+    expect((await change(post('change', { ...body, current: NEW_PW, password: 'another long password', confirm: 'another long password', removePasskeys: true }))).status).toBe(200);
+    expect(active()).toBe(0);
   });
 });
 
@@ -115,7 +136,7 @@ describe('forgot and reset need two-factor, live site, one link at a time', () =
     const on = await (await forgot(post('forgot'))).json();
     expect(h.sent).toHaveLength(1);
     h.sent = [];
-    h.db = memorySupabase({ admin_credentials: [], admin_password_resets: [] });
+    h.db = memorySupabase({ admin_credentials: [], admin_password_resets: [], admin_passkeys: [{ id: 'p1', revoked_at: null }, { id: 'p2', revoked_at: null }] });
     h.mfa = false;
     const off = await forgot(post('forgot'));
     expect(off.status).toBe(200);

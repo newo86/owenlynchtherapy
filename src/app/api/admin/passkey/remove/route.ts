@@ -22,11 +22,11 @@ export async function POST(req: NextRequest) {
     .update({ revoked_at: new Date().toISOString() })
     .eq('id', id)
     .is('revoked_at', null)
-    .select('id, device_label')
+    .select('id, device_label, backed_up')
     .maybeSingle();
   if (error) return NextResponse.json({ error: 'Could not remove it. Nothing was changed; try again.' }, { status: 503, headers: noCache });
   if (!data) return NextResponse.json({ error: 'That device was already removed.' }, { status: 404, headers: noCache });
 
-  await sendAdminPasswordEmail(passkeyRemovedEmail(String(data.device_label), new Date()), `admin-passkey-removed/${id}`);
+  await sendAdminPasswordEmail(passkeyRemovedEmail(String(data.device_label), new Date(), Boolean(data.backed_up)), `admin-passkey-removed/${id}`);
   return NextResponse.json({ ok: true }, { headers: noCache });
 }

@@ -4,7 +4,7 @@ import { requireAdmin } from '@/lib/adminAuth';
 import { supabaseAdmin } from '@/lib/supabase';
 import { passkeyAddedEmail, sendAdminPasswordEmail } from '@/lib/adminPasswordEmail';
 import {
-  challengeFromResponse, cleanLabel, consumeChallenge, ipAllowed, MAX_ACTIVE_PASSKEYS, noCache,
+  BINDING_COOKIE, challengeFromResponse, cleanLabel, cleanTransports, clearBindingCookie, consumeChallenge, hashNonce, ipAllowed, MAX_ACTIVE_PASSKEYS, noCache,
   PASSKEY_ALGORITHMS, PASSKEY_TOO_MANY_MESSAGE, PASSKEY_UNAVAILABLE_MESSAGE, passkeyRp,
 } from '@/lib/adminPasskeys';
 
@@ -29,10 +29,19 @@ export async function POST(req: NextRequest) {
   const label = cleanLabel(body.label, req.headers.get('user-agent'));
   if ('error' in label) return NextResponse.json({ error: label.error }, { status: 400, headers: noCache });
 
-  const challenge = challengeFromResponse(body.response);
-  if (!challenge || !(await consumeChallenge(challenge, 'register'))) {
-    return NextResponse.json({ error: 'That took too long or was already used. Start again.' }, { status: 400, headers: noCache });
+  // Platform authenticators only (Face ID / Touch ID on this device): a phone
+  // or security key used from elsewhere reports cross-platform.
+  if ((body.response as { authenticatorAttachment?: string } | undefined)?.authenticatorAttachment === 'cross-platform') {
+    return NextResponse.json({ error: 'Only Face ID or Touch ID on this device can be added.' }, { status: 400, headers: noCache });
   }
+
+  // The challenge must have been made for THIS browser (nonce cookie).
+  const nonce = req.cookies.get(BINDING_COOKIE)?.value;
+  const challenge = challengeFromResponse(body.response);
+  if (!nonce || !challenge || !(await consumeChallenge(challenge, 'register', hashNonce(nonce)))) {
+    return clearBindingCookie(NextResponse.json({ error: 'That took too long or was already used. Start again.' }, { status: 400, headers: noCache }));
+  }
+  const done = (payload: object, status: number) => clearBindingCookie(NextResponse.json(payload, { status, headers: noCache }));
 
   let verified;
   try {
@@ -45,16 +54,16 @@ export async function POST(req: NextRequest) {
       supportedAlgorithmIDs: PASSKEY_ALGORITHMS,
     });
   } catch {
-    return NextResponse.json({ error: FAILED }, { status: 400, headers: noCache });
+    return done({ error: FAILED }, 400);
   }
   if (!verified.verified || !verified.registrationInfo) {
-    return NextResponse.json({ error: FAILED }, { status: 400, headers: noCache });
+    return done({ error: FAILED }, 400);
   }
 
   const { data: active, error: countErr } = await supabaseAdmin.from('admin_passkeys').select('id').is('revoked_at', null);
-  if (countErr) return NextResponse.json({ error: PASSKEY_UNAVAILABLE_MESSAGE }, { status: 503, headers: noCache });
+  if (countErr) return done({ error: PASSKEY_UNAVAILABLE_MESSAGE }, 503);
   if ((active ?? []).length >= MAX_ACTIVE_PASSKEYS) {
-    return NextResponse.json({ error: `You already have ${MAX_ACTIVE_PASSKEYS} devices. Remove one first.` }, { status: 409, headers: noCache });
+    return done({ error: `You already have ${MAX_ACTIVE_PASSKEYS} devices. Remove one first.` }, 409);
   }
 
   const cred = verified.registrationInfo.credential;
@@ -63,11 +72,12 @@ export async function POST(req: NextRequest) {
     credential_id: cred.id,
     public_key: Buffer.from(cred.publicKey).toString('base64url'),
     counter: cred.counter,
-    transports: Array.isArray(transports) ? transports.filter(t => typeof t === 'string').slice(0, 8) : null,
+    transports: cleanTransports(transports),
     device_label: label.label,
+    backed_up: Boolean(verified.registrationInfo.credentialBackedUp),
   }).select('id').single();
-  if (error || !row) return NextResponse.json({ error: FAILED }, { status: 400, headers: noCache });
+  if (error || !row) return done({ error: FAILED }, 400);
 
   await sendAdminPasswordEmail(passkeyAddedEmail(label.label, new Date()), `admin-passkey-added/${row.id}`);
-  return NextResponse.json({ ok: true, label: label.label }, { headers: noCache });
+  return done({ ok: true, label: label.label }, 200);
 }

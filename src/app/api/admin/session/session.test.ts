@@ -201,6 +201,15 @@ describe('sign out on all devices', () => {
     expect(res.headers.get('set-cookie')).toContain('ol_admin_session=;');
   });
 
+  it('removes every Face ID / Touch ID device only when asked', async () => {
+    h.db = memorySupabase({ rate_limits: [], admin_passkeys: [{ id: 'p1', revoked_at: null }] });
+    const { DELETE } = await routes();
+    await DELETE(req('DELETE'));
+    expect(h.db.tables.admin_passkeys[0].revoked_at).toBeNull();
+    await DELETE(req('DELETE', { removePasskeys: true }));
+    expect(h.db.tables.admin_passkeys[0].revoked_at).toBeTruthy();
+  });
+
   it('a signed-out caller cannot sign anyone out', async () => {
     h.loggedIn = false;
     const { DELETE } = await routes();

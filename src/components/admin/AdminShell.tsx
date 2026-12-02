@@ -98,8 +98,8 @@ export function AdminShell() {
     try { setPrivacy(localStorage.getItem('ol_admin_privacy') === '1'); } catch {}
   }, []);
   // Returns an error message, or null after reloading to the sign-in screen.
-  const signOutEverywhere = useCallback(async (): Promise<string | null> => {
-    if (!(await logout())) return SIGN_OUT_ERROR;
+  const signOutEverywhere = useCallback(async (opts?: { removePasskeys?: boolean }): Promise<string | null> => {
+    if (!(await logout(opts))) return SIGN_OUT_ERROR;
     window.location.reload();
     return null;
   }, []);

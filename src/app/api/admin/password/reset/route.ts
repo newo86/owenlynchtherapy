@@ -5,6 +5,7 @@ import { claimResetToken, passwordChangesAllowed, passwordProblem, resetTokenOpe
 import { isMfaEnabled } from '@/lib/adminMfa';
 import { checkSecondFactor, SECOND_FACTOR_MESSAGE } from '@/lib/adminSecondFactor';
 import { revokeAllAdminSessions } from '@/lib/adminAuth';
+import { revokeAllPasskeys } from '@/lib/adminPasskeys';
 import { changedEmail, sendAdminPasswordEmail } from '@/lib/adminPasswordEmail';
 
 // Finishes "Forgot password?". Public (the emailed single-use token is the
@@ -42,6 +43,11 @@ export async function POST(req: NextRequest) {
   }
 
   if (!(await revokeAllAdminSessions())) {
+    return NextResponse.json({ error: SIGN_OUT_FAILED_MESSAGE }, { status: 503, headers: noCache });
+  }
+  // A recovered account must not keep trusted devices: remove every Face ID /
+  // Touch ID device too (the person resetting is asking to start clean).
+  if (!(await revokeAllPasskeys())) {
     return NextResponse.json({ error: SIGN_OUT_FAILED_MESSAGE }, { status: 503, headers: noCache });
   }
   if (!(await claimResetToken(token))) return gone();

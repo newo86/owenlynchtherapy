@@ -12,7 +12,7 @@ const noCache = { 'Cache-Control': 'no-store, no-cache' };
  * notice (e.g. "with Face ID / Touch ID on iPhone"); it is never used for
  * access decisions.
  */
-export async function issueAdminSession(via?: { passkeyLabel: string }): Promise<NextResponse> {
+export async function issueAdminSession(via?: { passkeyLabel: string | null }): Promise<NextResponse> {
   const token = createSessionToken();
   if (!token) {
     return NextResponse.json({ error: 'Server auth not configured' }, { status: 500 });
@@ -21,7 +21,7 @@ export async function issueAdminSession(via?: { passkeyLabel: string }): Promise
   // Tell the practice address about every sign-in. Never blocks signing in:
   // sendAdminPasswordEmail swallows failures. No IP or device is included.
   const key = createHash('sha256').update(token).digest('hex').slice(0, 32);
-  await sendAdminPasswordEmail(signInEmail(new Date(), via?.passkeyLabel), `admin-sign-in/${key}`);
+  await sendAdminPasswordEmail(signInEmail(new Date(), via ? { label: via.passkeyLabel } : undefined), `admin-sign-in/${key}`);
 
   const res = NextResponse.json({ ok: true }, { headers: noCache });
   res.cookies.set(ADMIN_COOKIE, token, sessionCookieOptions(SESSION_TTL_SECONDS));

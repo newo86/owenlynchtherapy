@@ -40,13 +40,16 @@ export function changedEmail(now: Date, signedOut: 'every device' | 'your other 
 // Same rules: fixed recipient, through getResend(), no client data, and no IP
 // or device details.
 
-export function signInEmail(now: Date, passkeyLabel?: string) {
+const REMOVE_UNKNOWN = "Also remove any sign-in device you don't recognise (Settings, Account, Sign-in devices).";
+
+/** `passkey`: undefined = password sign-in; {label: null} = a synced passkey (the device name can't be trusted); {label} = a device-bound one. */
+export function signInEmail(now: Date, passkey?: { label: string | null }) {
   const time = when(now);
-  // Password sign-in wording is unchanged; a passkey sign-in says how.
-  const how = passkeyLabel ? ` with Face ID / Touch ID on ${passkeyLabel}` : '';
-  const text = `New sign-in to your dashboard${how} at ${time}.\n\nIf this wasn't you: Settings, Account, Sign out on all devices, then change your password.\n`;
+  const how = !passkey ? '' : passkey.label ? ` with Face ID / Touch ID on ${passkey.label}` : ' with Face ID or Touch ID';
+  const text = `New sign-in to your dashboard${how} at ${time}.\n\nIf this wasn't you: Settings, Account, Sign out on all devices, then change your password.\n${REMOVE_UNKNOWN}\n`;
   const html = wrap(`<p>New sign-in to your dashboard${escapeHtml(how)} at ${escapeHtml(time)}.</p>
-<p>If this wasn't you: Settings, Account, Sign out on all devices, then change your password.</p>`);
+<p>If this wasn't you: Settings, Account, Sign out on all devices, then change your password.</p>
+<p>${escapeHtml(REMOVE_UNKNOWN)}</p>`);
   return { subject: 'New sign-in to your dashboard', text, html };
 }
 
@@ -54,26 +57,35 @@ export function signInEmail(now: Date, passkeyLabel?: string) {
 // the HTML. No IP or device details beyond that label.
 export function passkeyAddedEmail(label: string, now: Date) {
   const time = when(now);
-  const text = `A new device was added for signing in: ${label} (at ${time}).\n\nIf this wasn't you, remove it in Settings > Account and change your password.\n`;
+  const text = `A new device was added for signing in: ${label} (at ${time}).\n\nIf this wasn't you, remove it in Settings > Account and change your password, and remove any sign-in device you don't recognise.\n`;
   const html = wrap(`<p>A new device was added for signing in: <b>${escapeHtml(label)}</b> (at ${escapeHtml(time)}).</p>
-<p>If this wasn't you, remove it in Settings &gt; Account and change your password.</p>`);
+<p>If this wasn't you, remove it in Settings &gt; Account and change your password, and remove any sign-in device you don't recognise.</p>`);
   return { subject: 'A new device was added for signing in', text, html };
 }
 
-export function passkeyRemovedEmail(label: string, now: Date) {
+export function passkeyRemovedEmail(label: string, now: Date, shared = false) {
   const time = when(now);
-  const text = `A sign-in device was removed: ${label} (at ${time}).\n\nIt now needs your password and authenticator code to sign in. If this wasn't you: Settings, Account, Sign out on all devices, then change your password.\n`;
+  const sharedNote = shared ? ' It was shared with your other Apple devices, so Face ID or Touch ID may stop working on them too.' : '';
+  const text = `A sign-in device was removed: ${label} (at ${time}).\n\nIt now needs your password and authenticator code to sign in.${sharedNote} If this wasn't you: Settings, Account, Sign out on all devices, then change your password.\n`;
   const html = wrap(`<p>A sign-in device was removed: <b>${escapeHtml(label)}</b> (at ${escapeHtml(time)}).</p>
-<p>It now needs your password and authenticator code to sign in. If this wasn't you: Settings, Account, Sign out on all devices, then change your password.</p>`);
+<p>It now needs your password and authenticator code to sign in.${escapeHtml(sharedNote)} If this wasn't you: Settings, Account, Sign out on all devices, then change your password.</p>`);
   return { subject: 'A sign-in device was removed', text, html };
 }
 
 export function signInPausedEmail(now: Date) {
   const time = when(now);
-  const text = `Dashboard sign-in has been paused for an hour (from ${time}) after many wrong passwords.\n\nIf this was you, wait an hour and try again. If it wasn't, nothing was let in; consider changing your password once you are signed in.\n`;
+  const text = `Dashboard sign-in has been paused for an hour (from ${time}) after many wrong passwords.\n\nIf this was you, wait an hour and try again. If it wasn't, nothing was let in; consider changing your password once you are signed in, and remove any sign-in device you don't recognise.\n`;
   const html = wrap(`<p>Dashboard sign-in has been paused for an hour (from ${escapeHtml(time)}) after many wrong passwords.</p>
-<p>If this was you, wait an hour and try again. If it wasn't, nothing was let in; consider changing your password once you are signed in.</p>`);
+<p>If this was you, wait an hour and try again. If it wasn't, nothing was let in; consider changing your password once you are signed in, and remove any sign-in device you don't recognise.</p>`);
   return { subject: 'Dashboard sign-in paused for an hour', text, html };
+}
+
+export function passkeyPausedEmail(now: Date) {
+  const time = when(now);
+  const text = `Face ID / Touch ID sign-in has been paused for 15 minutes (from ${time}) after several failed attempts.\n\nYour password and code still work. If this wasn't you, nothing was let in; consider changing your password and removing any sign-in device you don't recognise.\n`;
+  const html = wrap(`<p>Face ID / Touch ID sign-in has been paused for 15 minutes (from ${escapeHtml(time)}) after several failed attempts.</p>
+<p>Your password and code still work. If this wasn't you, nothing was let in; consider changing your password and removing any sign-in device you don't recognise.</p>`);
+  return { subject: 'Face ID / Touch ID sign-in paused', text, html };
 }
 
 export function backupEmail(now: Date) {

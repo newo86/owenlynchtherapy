@@ -85,6 +85,7 @@ export function SettingsOverview({ clients, calendar, onGo, phone = false }: Pro
       ['Google Calendar', calendar === null ? 'Checking…' : calendar.connected ? (calendar.email ? `Connected as ${calendar.email}` : 'Connected') : 'Not connected', 'account'],
       ['Reminders', 'Emailed the morning of the session', 'account'],
       ['Two-factor sign-in', mfa === null ? 'Checking…' : mfa ? 'On' : 'Off', 'account'],
+      ['Sign-in devices', 'Face ID or Touch ID instead of your password', 'account'],
     ],
   ];
 

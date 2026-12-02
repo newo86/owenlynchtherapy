@@ -6,7 +6,7 @@ import { checkSecondFactor, SECOND_FACTOR_MESSAGE } from '@/lib/adminSecondFacto
 import { supabaseAdmin } from '@/lib/supabase';
 import {
   cleanLabel, MAX_ACTIVE_PASSKEYS, noCache, PASSKEY_ALGORITHMS, PASSKEY_UNAVAILABLE_MESSAGE,
-  passkeyRp, passkeyTablesReady, storeChallenge,
+  passkeyRp, passkeyTablesReady, setBindingCookie, storeChallenge,
 } from '@/lib/adminPasskeys';
 import { PRACTICE } from '@/practice.config';
 
@@ -58,11 +58,15 @@ export async function POST(req: NextRequest) {
     userID: USER_HANDLE,
     attestationType: 'none',
     supportedAlgorithmIDs: PASSKEY_ALGORITHMS,
-    authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+    authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'required', userVerification: 'required' },
     excludeCredentials: (active ?? []).map(c => ({ id: String(c.credential_id), transports: (c.transports as string[] | null) ?? undefined })),
   });
-  if (!(await storeChallenge(options.challenge, 'register'))) {
+  // Tie the challenge to this browser: the nonce lives in an httpOnly cookie,
+  // only its hash is stored.
+  const res = NextResponse.json({ options: { ...options, hints: ['client-device'] }, label: label.label }, { headers: noCache });
+  const bindingHash = setBindingCookie(res);
+  if (!(await storeChallenge(options.challenge, 'register', bindingHash))) {
     return NextResponse.json({ error: 'Could not start. Nothing was changed; try again.' }, { status: 503, headers: noCache });
   }
-  return NextResponse.json({ options, label: label.label }, { headers: noCache });
+  return res;
 }

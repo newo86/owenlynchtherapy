@@ -18,13 +18,17 @@ import {
 // limits (per IP, and 10 FAILURES per 15 minutes in total).
 //
 // Every failure (unknown or removed credential, used or expired challenge,
-// bad signature, counter going backwards) gives the same reply.
+// bad signature, a non-platform authenticator, counter going backwards) gives the same reply.
 export const dynamic = 'force-dynamic';
 
 function failed(status = 401) {
   return NextResponse.json({ error: PASSKEY_FAILED_MESSAGE }, { status, headers: noCache });
 }
-async function fail() {
+// Plain refusal: nothing counts toward the account-wide cap, so strangers
+// sending junk (no challenge, unknown key) can't pause Owen's own sign-in.
+const fail = () => failed();
+// A signature check against a real, active credential failed.
+async function failSignature() {
   await recordPasskeyFailure();
   return failed();
 }
@@ -51,11 +55,14 @@ export async function POST(req: NextRequest) {
 
   const { data: row, error } = await supabaseAdmin
     .from('admin_passkeys')
-    .select('id, public_key, counter, transports, device_label')
+    .select('id, public_key, counter, transports, device_label, backed_up')
     .eq('credential_id', credId)
     .is('revoked_at', null)
     .maybeSingle();
   if (error || !row) return fail();
+  // Platform authenticators only (Face ID / Touch ID on this device): a phone or
+  // key used through a QR code or cable from another computer is cross-platform.
+  if (response?.authenticatorAttachment !== 'platform') return fail();
   const storedCounter = Number(row.counter);
 
   let result;
@@ -74,9 +81,9 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch {
-    return fail();
+    return failSignature();
   }
-  if (!result.verified) return fail();
+  if (!result.verified) return failSignature();
 
   // Replay guard. Apple passkeys always report 0, so 0 -> 0 is fine; once
   // either side is non-zero the counter must go up.
@@ -87,7 +94,7 @@ export async function POST(req: NextRequest) {
   // still what we read, so a concurrent replay or a removal in between wins.
   const { data: updated, error: upErr } = await supabaseAdmin
     .from('admin_passkeys')
-    .update({ counter: newCounter, last_used_at: new Date().toISOString() })
+    .update({ counter: newCounter, last_used_at: new Date().toISOString(), backed_up: Boolean(result.authenticationInfo.credentialBackedUp) })
     .eq('id', row.id)
     .eq('counter', row.counter)
     .is('revoked_at', null)
@@ -95,5 +102,6 @@ export async function POST(req: NextRequest) {
     .maybeSingle();
   if (upErr || !updated) return fail();
 
-  return issueAdminSession({ passkeyLabel: String(row.device_label) });
+  // A synced passkey's device name can't be vouched for, so the notice omits it.
+  return issueAdminSession({ passkeyLabel: result.authenticationInfo.credentialBackedUp ? null : String(row.device_label) });
 }

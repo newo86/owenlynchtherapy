@@ -79,9 +79,12 @@ export const SIGN_OUT_ERROR = 'Could not sign out on all devices. Nothing was ch
 
 /** Sign out on every device and clear this browser's cookie. Returns false when
  *  the server could not end the other sessions (the cookie here is still cleared). */
-export async function logout(): Promise<boolean> {
+export async function logout(opts?: { removePasskeys?: boolean }): Promise<boolean> {
   try {
-    const res = await fetch('/api/admin/session', { method: 'DELETE', cache: 'no-store' });
+    const res = await fetch('/api/admin/session', {
+      method: 'DELETE', cache: 'no-store',
+      ...(opts?.removePasskeys ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ removePasskeys: true }) } : {}),
+    });
     return res.ok;
   } catch {
     return false;

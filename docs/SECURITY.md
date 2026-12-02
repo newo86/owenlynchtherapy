@@ -345,7 +345,27 @@ Check these on every security review; each has a test or a place to look.
   **Why a passkey sign-in ignores the wrong-password lock:** that lock stops
   password guessing; a passkey can't be guessed (it needs the device's private
   key and Owen's face or finger), and honouring the lock would let a stranger
-  lock Owen out of his own phone. **Revoke:** Settings, Account, Sign-in
+  lock Owen out of his own phone. **Platform authenticators only:** sign-in
+  and registration require `authenticatorAttachment: 'platform'` (Face ID /
+  Touch ID on the device in hand), with hints `client-device`; a phone or key
+  used through a QR code or cable from elsewhere is refused. **Register
+  challenge is bound to the browser:** register/options sets an httpOnly,
+  SameSite=Strict nonce cookie (path `/api/admin/passkey/register`, 5 minutes)
+  and stores only its SHA-256 on the challenge row; register/verify must send
+  the same cookie. **Failure cap counts only failed signature checks against
+  an active key** (not missing challenges, unknown keys or junk), so strangers
+  can't pause Owen's own sign-in; tripping it emails the practice address once
+  per window. Challenges made are capped account-wide (200 per 15 minutes).
+  **Recovery removes devices:** a password reset removes every passkey; change
+  password and Sign out everywhere offer "Also remove all Face ID / Touch ID
+  devices" (off for change, on for sign-out everywhere).
+  **Trust boundary (synced passkeys):** Apple syncs passkeys through iCloud
+  Keychain, so the passkey is only as safe as Owen's Apple Account. Keep Apple
+  Account two-factor on, and on the iPhone turn on **Stolen Device
+  Protection** (Settings, Face ID & Passcode) so a thief who knows the
+  passcode still can't change the Apple Account or use saved passkeys without
+  biometrics. A synced passkey is recorded as "synced" and sign-in notices
+  don't name its device. **Revoke:** Settings, Account, Sign-in
   devices, Remove; or break-glass in Supabase:
   `update admin_passkeys set revoked_at = now() where revoked_at is null;`
   (then Sign out on all devices, as a removed device's existing session lasts up
