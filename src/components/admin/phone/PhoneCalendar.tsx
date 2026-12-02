@@ -23,12 +23,14 @@ interface Props {
   fullCalendar: ReactNode;
   /** Open that section on arrival (a "Needs a decision" notice sent Owen here). */
   openFull?: boolean;
+  /** Called when Owen taps a day, so Book can open on it. */
+  onPickDay?: (ymd: string) => void;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-export function PhoneCalendar({ clients, onOpenSession, fullCalendar, openFull }: Props) {
+export function PhoneCalendar({ clients, onOpenSession, fullCalendar, openFull, onPickDay }: Props) {
   const rows = useOpenRow();
   const todayYmd = dublinYmd(new Date().toISOString());
   const [ty, tm] = todayYmd.split('-').map(Number);
@@ -85,7 +87,7 @@ export function PhoneCalendar({ clients, onOpenSession, fullCalendar, openFull }
                   <button key={ymd} type="button" className={`ph-day${inMonth ? '' : ' is-out'}${ymd === todayYmd ? ' is-today' : ''}`}
                     aria-pressed={ymd === sel}
                     aria-label={`${longDay(ymd)}${on.length ? `, ${on.length} session${on.length === 1 ? '' : 's'}` : ''}`}
-                    onClick={() => setSel(ymd)}>
+                    onClick={() => { setSel(ymd); onPickDay?.(ymd); }}>
                     <span className="ph-n">{Number(ymd.slice(8))}</span>
                     <span className="ph-dots" aria-hidden>{on.slice(0, 3).map(({ s, c }) => <i key={s.id} style={{ background: dotColour(c.id) }} />)}</span>
                   </button>

@@ -77,7 +77,7 @@ export function useFreeTimes(clients: ClientRow[], reloadKey: number): FreeTimes
     knownUntil.setDate(knownUntil.getDate() + WEEKS_AHEAD * 7);
     return {
       sessionMinutes: hours.minutes,
-      sessions: clients.flatMap(c => dedupeSessions(c.sessions)),
+      sessions: clients.flatMap(c => dedupeSessions(c.sessions).map(s => ({ ...s, name: c.full_name.trim().split(/\s+/)[0] }))),
       events: cal.events, now, knownUntil,
     };
   }, [cal, clients, hours.minutes]);

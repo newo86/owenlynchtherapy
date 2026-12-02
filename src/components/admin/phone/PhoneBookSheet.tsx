@@ -9,11 +9,11 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { adminFetch } from '../api';
-import { CADENCE_LABEL, checkTime, type Cadence, type FreeSlot } from '../freeSlots';
-import { shortDay, firstName } from '../desktopToday';
+import { CADENCE_LABEL, checkTime, dayHours, eventsMentioning, whatsAt, type FreeSlot } from '../freeSlots';
+import { shortDay, firstName, dublinYmd } from '../desktopToday';
 import type { FreeTimes } from '../useFreeTimes';
 import type { ClientRow } from '../types';
-import { lastFormat, REPEAT_LABEL, REPEAT_WORDS, repeatClashes, repeatFor, usualRepeat, type Repeat } from './phoneHelpers';
+import { lastFormat, REPEAT_LABEL, REPEAT_WORDS, repeatClashes, repeatFor, usualRepeat, startSlotFor, clashMessage, type Repeat } from './phoneHelpers';
 
 interface Props {
   clients: ClientRow[];
@@ -22,6 +22,8 @@ interface Props {
   initialClientId?: string;
   /** A free time to start on ("YYYY-MM-DDTHH:MM"). */
   initialSlot?: string;
+  /** A day to start on ("YYYY-MM-DD"): shows that day's hours, picks no time. */
+  initialDate?: string;
   onClose: () => void;
   /** `ok` is false when the session saved but Google Calendar didn't take it. */
   onBooked: (message: string, ok: boolean) => void;
@@ -29,20 +31,23 @@ interface Props {
 
 const MAX_CHIPS = 8;
 
-export function PhoneBookSheet({ clients, free, title, initialClientId, initialSlot, onClose, onBooked }: Props) {
+export function PhoneBookSheet({ clients, free, title, initialClientId, initialSlot, initialDate, onClose, onBooked }: Props) {
   const active = useMemo(
     () => clients.filter(c => c.status === 'active' || c.status === 'new').sort((a, b) => a.full_name.localeCompare(b.full_name)),
     [clients],
   );
   const initialClient = active.find(c => c.id === initialClientId);
-  const startSlot = initialSlot ? free.slots.find(s => s.local === initialSlot) ?? { local: initialSlot, startMs: 0, cadence: 'once' as Cadence } : free.slots[0];
+  // Only a time the caller passed is preselected; the sheet never picks a date for Owen.
+  const startSlot = startSlotFor(initialSlot, free.slots);
   const [clientId, setClientId] = useState(initialClient?.id ?? '');
   const [format, setFormat] = useState<'in_person' | 'online'>(initialClient ? lastFormat(initialClient) : 'in_person');
-  // Start on a repeat that fits the first free time, so the sheet never opens on a clash.
+  // Start on a repeat that fits a time passed in; otherwise the client's usual one.
   const [repeat, setRepeat] = useState<Repeat>(
     startSlot ? repeatFor(startSlot, initialClient ? usualRepeat(initialClient) : 'weekly') : initialClient ? usualRepeat(initialClient) : 'weekly',
   );
   const [slot, setSlot] = useState<FreeSlot | undefined>(startSlot);
+  const [today] = useState(() => dublinYmd(new Date().toISOString()));
+  const [date, setDate] = useState(initialDate && initialDate >= today ? initialDate : '');
   const [fee, setFee] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -72,6 +77,11 @@ export function PhoneBookSheet({ clients, free, title, initialClientId, initialS
     setFormat(lastFormat(c));
     setRepeat(slot ? repeatFor(slot, usualRepeat(c)) : usualRepeat(c));
   }
+  function pickHour(local: string) {
+    if (!free.checkInput) return;
+    const cadence = checkTime(local, free.checkInput);
+    if (cadence) pickSlot({ local, startMs: 0, cadence });
+  }
   function pickSlot(next: FreeSlot) { setSlot(next); setRepeat(r => repeatFor(next, r)); }
 
   function useOther() {
@@ -79,7 +89,7 @@ export function PhoneBookSheet({ clients, free, title, initialClientId, initialS
     if (!free.checkInput) { setOtherError("Can't check your calendar right now, so this time can't be booked safely."); return; }
     const local = `${otherDate}T${otherTime}`;
     const cadence = checkTime(local, free.checkInput);
-    if (!cadence) { setOtherError('That time clashes with something in your calendar, or has passed.'); return; }
+    if (!cadence) { setOtherError(clashMessage(whatsAt(local, free.checkInput))); return; }
     setOtherError(''); setOtherOpen(false);
     pickSlot({ local, startMs: 0, cadence });
   }
@@ -102,9 +112,11 @@ export function PhoneBookSheet({ clients, free, title, initialClientId, initialS
     } catch { setError('No connection. Nothing was saved.'); } finally { setBusy(false); }
   }
 
-  // The chosen time stays visible even if it isn't among the first few free ones.
+  // Without a date: the next free times. The chosen time stays visible even if it isn't among them.
   const chips = free.slots.slice(0, MAX_CHIPS);
   const shown = slot && !chips.some(c => c.local === slot.local) ? [slot, ...chips] : chips;
+  const day = date && free.checkInput ? dayHours(date, { ...free.checkInput, hours: free.hours }) : null;
+  const mentions = date && client && free.checkInput ? eventsMentioning(date, firstName(client.full_name), free.checkInput.events) : [];
   const bookLabel = !slot ? 'Book'
     : repeat === 'once' ? `Book ${shortDay(slot.local)}`
       : `Book ${REPEAT_WORDS[repeat]} from ${shortDay(slot.local)}`;
@@ -150,21 +162,52 @@ export function PhoneBookSheet({ clients, free, title, initialClientId, initialS
         </div>
 
         <div className="ph-field"><span className="ph-hint" id="ph-time">Time</span>
+          <label className="ph-field"><span className="ph-hint">Date</span>
+            <input className="ph-input" type="date" min={today} value={date} onChange={e => setDate(e.target.value)} />
+          </label>
           {free.loading ? <p className="ph-note">Checking your calendar…</p>
             : free.unavailable ? <p className="ph-note">Couldn&apos;t read Google Calendar, so free times aren&apos;t shown. Check it&apos;s connected.</p>
-              : (
-                <div className="ph-chips" role="group" aria-labelledby="ph-time">
-                  {shown.length === 0 && <p className="ph-note">No free times in the next four weeks.</p>}
-                  {shown.map(s => (
-                    <button key={s.local} type="button" className="ph-chip" aria-pressed={slot?.local === s.local}
-                      aria-label={`${shortDay(s.local)}, ${s.local.slice(11, 16)}, ${CADENCE_LABEL[s.cadence]}`}
-                      onClick={() => pickSlot(s)}>
-                      {shortDay(s.local)}, {s.local.slice(11, 16)}
-                    </button>
+              : day ? (
+                <>
+                  {!day.working && <p className="ph-note">Not one of your working days. Use &ldquo;Another time&rdquo; below if you want it anyway.</p>}
+                  {day.working && day.hours.length === 0 && <p className="ph-note">No working hours left on {shortDay(date)}.</p>}
+                  {day.hours.length > 0 && (
+                    <div className="ph-chips" role="group" aria-labelledby="ph-time">
+                      {day.hours.map(h => {
+                        const t = h.local.slice(11, 16);
+                        return h.free ? (
+                          <button key={h.local} type="button" className="ph-chip" aria-pressed={slot?.local === h.local}
+                            aria-label={`${shortDay(h.local)}, ${t}, free`} onClick={() => pickHour(h.local)}>{t}</button>
+                        ) : (
+                          <button key={h.local} type="button" className="ph-chip" disabled aria-label={`${t}, taken: ${h.what}`}>
+                            {t} &middot; <span className="pii">{h.what}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {mentions.map(m => (
+                    <p key={`${m.time}${m.title}`} className="ph-note">
+                      &ldquo;<span className="pii">{m.title}</span>&rdquo; is already in your Google Calendar at {m.time}. If it&apos;s this session, delete it in Google, then book here so the app can send reminders.
+                    </p>
                   ))}
-                </div>
+                </>
+              ) : (
+                <>
+                  <span className="ph-hint">Next free times</span>
+                  <div className="ph-chips" role="group" aria-label="Next free times">
+                    {shown.length === 0 && <p className="ph-note">No free times in the next four weeks.</p>}
+                    {shown.map(s => (
+                      <button key={s.local} type="button" className="ph-chip" aria-pressed={slot?.local === s.local}
+                        aria-label={`${shortDay(s.local)}, ${s.local.slice(11, 16)}, ${CADENCE_LABEL[s.cadence]}`}
+                        onClick={() => pickSlot(s)}>
+                        {shortDay(s.local)}, {s.local.slice(11, 16)}
+                      </button>
+                    ))}
+                  </div>
+                </>
               )}
-          {slot && <p className="ph-note">{CADENCE_LABEL[slot.cadence]}</p>}
+          {slot && <p className="ph-note">Chosen: {shortDay(slot.local)} {slot.local.slice(11, 16)}. {CADENCE_LABEL[slot.cadence]}</p>}
           {otherOpen ? (
             <div className="ph-field">
               <div className="ph-otherrow">
@@ -175,7 +218,7 @@ export function PhoneBookSheet({ clients, free, title, initialClientId, initialS
               <button type="button" className="ph-smallbtn" onClick={useOther}>Use this time</button>
             </div>
           ) : (
-            <button type="button" className="ph-linkbtn" onClick={() => setOtherOpen(true)}>Other time, outside your hours</button>
+            <button type="button" className="ph-linkbtn" onClick={() => setOtherOpen(true)}>Another time</button>
           )}
         </div>
 

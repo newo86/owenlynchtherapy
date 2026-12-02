@@ -81,6 +81,7 @@
 .admin-root .ph-chip.ph-free span { font-size: 12px; font-weight: 500; }
 .admin-root .ph-sheet .ph-chip, .admin-root .ph-opt-panel .ph-chip { background: var(--sd-page); }
 .admin-root .ph-sheet .ph-chip[aria-pressed="true"], .admin-root .ph-opt-panel .ph-chip[aria-pressed="true"] { background: var(--sd-pill); }
+.admin-root .ph-sheet .ph-chip:disabled { opacity: 0.6; cursor: not-allowed; text-align: left; }
 
 /* ── The one yellow action, above the tab bar ─────────────────────────── */
 .admin-root .ph-main {

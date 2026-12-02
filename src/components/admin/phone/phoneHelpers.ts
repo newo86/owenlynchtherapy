@@ -31,6 +31,20 @@ export function lastFormat(c: ClientRow): 'in_person' | 'online' {
 }
 
 /** The repeat a free time suggests: free only once books once, free every 2 weeks books fortnightly. */
+/** The time the sheet opens on: only one the caller passed. Never a guess. */
+export function startSlotFor(initialSlot: string | undefined, slots: FreeSlot[]): FreeSlot | undefined {
+  if (!initialSlot) return undefined;
+  return slots.find(s => s.local === initialSlot) ?? { local: initialSlot, startMs: 0, cadence: 'once' };
+}
+
+/** The sentence for a clash, from whatsAt(): a Google title ends "(Google)", else a client's first name. */
+export function clashMessage(what: string | undefined): string {
+  if (!what) return 'That time clashes with something in your calendar, or has passed.';
+  if (what.endsWith(' (Google)')) return `That time clashes with \u201C${what.slice(0, -' (Google)'.length)}\u201D in your Google Calendar.`;
+  if (what === 'A session') return 'That time clashes with another session.';
+  return `That time clashes with ${what}\u2019s session.`;
+}
+
 export function repeatFor(slot: FreeSlot, current: Repeat): Repeat {
   if (slot.cadence === 'once') return 'once';
   if (slot.cadence === 'fortnightly' && current === 'weekly') return 'biweekly';

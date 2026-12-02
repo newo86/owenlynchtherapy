@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { findFreeSlots, checkTime } from './freeSlots';
+import { findFreeSlots, checkTime, dayHours, whatsAt, eventsMentioning } from './freeSlots';
 
 // Owen's real working hours (Settings, Nov 2026) and a winter (GMT) week, so
 // Dublin wall-clock = UTC and the expectations read plainly.
@@ -112,5 +112,52 @@ describe('checkTime (Other time, e.g. a lunchtime one-off)', () => {
   });
   it('rejects a time in the past', () => {
     expect(checkTime('2026-11-18T13:00', input)).toBeNull();
+  });
+});
+
+describe('dayHours', () => {
+  // Fri 11 Dec 2026 (GMT): every hour busy, one by a Google event for the same client.
+  const day = '2026-12-11';
+  const input = {
+    hours, sessionMinutes: 50, now, knownUntil,
+    sessions: [15, 16, 18, 19].map(h => ({ session_date: `${day}T${h}:00:00Z`, status: 'scheduled', name: 'Jake' })),
+    events: [{ start: `${day}T17:00:00Z`, end: `${day}T17:50:00Z`, title: 'Ronan online' }],
+  };
+  it('shows every working hour, taken ones with what is there', () => {
+    const r = dayHours(day, input);
+    expect(r.working).toBe(true);
+    expect(r.hours.map(h => h.local.slice(11))).toEqual(['15:00', '16:00', '17:00', '18:00', '19:00']);
+    expect(r.hours.every(h => !h.free)).toBe(true);
+    expect(r.hours[1].what).toBe('Jake');
+    expect(r.hours[2].what).toBe('Ronan online (Google)');
+  });
+  it('lets free hours through, ignores free/all-day events and cancelled sessions', () => {
+    const r = dayHours(day, {
+      ...input,
+      sessions: [{ session_date: `${day}T15:00:00Z`, status: 'cancelled', name: 'Jake' }],
+      events: [{ start: `${day}T16:00:00Z`, end: `${day}T17:00:00Z`, free: true, title: 'x' }, { start: `${day}T00:00:00Z`, end: `${day}T23:59:00Z`, allDay: true, title: 'Day off' }],
+    });
+    expect(r.hours.every(h => h.free)).toBe(true);
+  });
+  it('says a non-working day is not working', () => {
+    expect(dayHours('2026-12-12', input)).toEqual({ working: false, hours: [] });
+  });
+  it('leaves out hours already passed', () => {
+    const r = dayHours('2026-11-20', { ...input, sessions: [], events: [], now: new Date('2026-11-20T16:30:00Z') });
+    expect(r.hours.map(h => h.local.slice(11))).toEqual(['17:00', '18:00', '19:00']);
+  });
+});
+
+describe('whatsAt / eventsMentioning', () => {
+  const ev = [{ start: '2026-12-11T17:00:00Z', end: '2026-12-11T17:50:00Z', title: 'Ronan online' }];
+  it('names a clash, and nothing when clear', () => {
+    const i = { hours, sessionMinutes: 50, now, knownUntil, sessions: [], events: ev };
+    expect(whatsAt('2026-12-11T17:00', i)).toBe('Ronan online (Google)');
+    expect(whatsAt('2026-12-11T18:00', i)).toBeUndefined();
+  });
+  it('finds events mentioning a first name that day, case-insensitively', () => {
+    expect(eventsMentioning('2026-12-11', 'ronan', ev)).toEqual([{ title: 'Ronan online', time: '17:00' }]);
+    expect(eventsMentioning('2026-12-04', 'Ronan', ev)).toEqual([]);
+    expect(eventsMentioning('2026-12-11', 'Aoife', ev)).toEqual([]);
   });
 });

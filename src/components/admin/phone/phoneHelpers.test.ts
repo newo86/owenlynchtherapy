@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cancelSentence, clampSwipe, nextScheduled, repeatClashes, repeatFor, settlesOpen, usualRepeat } from './phoneHelpers';
+import { cancelSentence, clampSwipe, nextScheduled, repeatClashes, repeatFor, settlesOpen, usualRepeat, startSlotFor, clashMessage } from './phoneHelpers';
 import type { FreeSlot } from '../freeSlots';
 import type { ClientRow, SessionRow } from '../types';
 
@@ -57,5 +57,25 @@ describe('booking rules', () => {
       s('next', '2026-12-04T15:00:00Z'),
     ]);
     expect(nextScheduled(c, new Date('2026-11-28T10:00:00Z'))?.id).toBe('next');
+  });
+});
+
+describe('no silent default time', () => {
+  const slots: FreeSlot[] = [{ local: '2026-12-04T17:00', startMs: 1, cadence: 'weekly' }];
+  it('preselects nothing unless a time was passed', () => {
+    expect(startSlotFor(undefined, slots)).toBeUndefined();
+  });
+  it('uses the passed time, from the free list or as given', () => {
+    expect(startSlotFor('2026-12-04T17:00', slots)).toBe(slots[0]);
+    expect(startSlotFor('2026-12-11T16:00', slots)).toMatchObject({ local: '2026-12-11T16:00', cadence: 'once' });
+  });
+});
+
+describe('clashMessage', () => {
+  it('names a Google event, a client, or falls back', () => {
+    expect(clashMessage('Ronan online (Google)')).toBe('That time clashes with \u201CRonan online\u201D in your Google Calendar.');
+    expect(clashMessage('Jake')).toBe('That time clashes with Jake\u2019s session.');
+    expect(clashMessage('A session')).toBe('That time clashes with another session.');
+    expect(clashMessage(undefined)).toContain('clashes with something');
   });
 });
