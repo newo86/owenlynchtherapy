@@ -5,6 +5,7 @@ import { sessionKind } from '@/lib/emailTemplates';
 import { onlyIfStillPayable } from '@/lib/feePaidGuard';
 import { cantBePaidMessage, feeCanBePaid } from '@/lib/cancellations';
 import { insertPaymentRow, parsePaidVia } from '@/lib/paidVia';
+import { WHOLE_EURO_MESSAGE, parseEuroAmount } from '@/lib/sessionFee';
 
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
 
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest) {
   const denied = await requireAdmin(req);
   if (denied) return denied;
 
-  let body: { session_id: string; action?: 'mark' | 'unmark'; paid_via?: unknown };
+  let body: { session_id: string; action?: 'mark' | 'unmark'; paid_via?: unknown; amount_eur?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -39,6 +40,16 @@ export async function POST(req: NextRequest) {
   const via = parsePaidVia(body.paid_via);
   if (!via.ok) {
     return NextResponse.json({ error: 'paid_via must be one of revolut, cash, card, other' }, { status: 400 });
+  }
+
+  // amount_eur (optional): "Paid a different amount?". The euros Owen actually
+  // received, 1–500. Absent/null = the session's own fee, unchanged behaviour.
+  let amountCents: number | null = null;
+  if (body.amount_eur !== undefined && body.amount_eur !== null) {
+    amountCents = parseEuroAmount(body.amount_eur);
+    if (amountCents === null) {
+      return NextResponse.json({ error: WHOLE_EURO_MESSAGE }, { status: 400 });
+    }
   }
 
   const { data: session, error: fetchErr } = await supabaseAdmin
@@ -103,9 +114,11 @@ export async function POST(req: NextRequest) {
   // It also only flips while the row still looks the way it did when we checked it, so a
   // cancellation or waiver landing at the same moment can't slip through.
   const flip = onlyIfStillPayable(
-    supabaseAdmin.from('sessions').update({ payment_status: 'paid', paid_at: paidAt }).eq('id', session_id),
+    supabaseAdmin.from('sessions')
+      .update({ payment_status: 'paid', paid_at: paidAt, ...(amountCents !== null ? { fee: amountCents } : {}) })
+      .eq('id', session_id),
     session, session.status as string);
-  const { data: flipped, error: updateErr } = await flip.select('id');
+  const { data: flipped, error: updateErr } = await flip.select('id, fee');
 
   if (updateErr) {
     console.error('[mark-paid] update error:', dbError(updateErr));
@@ -137,7 +150,8 @@ export async function POST(req: NextRequest) {
     const ledgerErr = await insertPaymentRow({
       session_id,
       client_id: session.client_id,
-      amount_cents: session.fee ?? 0,
+      // From the row the conditional update returned, not the earlier read.
+      amount_cents: (flipped[0] as { fee?: number | null }).fee ?? 0,
       currency: 'eur',
       session_type: kind,
       method,

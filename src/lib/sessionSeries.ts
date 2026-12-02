@@ -1,3 +1,4 @@
+import { feeForNewSession } from './sessionFee';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { utcToDublinLocal, localDublinToUtcIso } from '@/lib/dateUtils';
 import { inPersonAddressFor } from '@/lib/emailTemplates';
@@ -215,7 +216,8 @@ export async function extendAllSeries(now = new Date()): Promise<ExtendOutcome> 
   if (!series?.length) return { series: 0, added: 0, errors: [] };
 
   const clientIds = [...new Set(series.map(s => s.client_id as string))];
-  const { data: clients } = await supabaseAdmin.from('clients').select('id, status').in('id', clientIds);
+  const { data: clients } = await supabaseAdmin.from('clients').select('id, status, session_fee').in('id', clientIds);
+  const clientFee = new Map((clients ?? []).map(c => [c.id as string, c.session_fee as number | null]));
   const activeClients = new Set((clients ?? []).filter(c => c.status === 'active').map(c => c.id as string));
 
   const errors: string[] = [];
@@ -260,7 +262,7 @@ export async function extendAllSeries(now = new Date()): Promise<ExtendOutcome> 
       session_format: template.session_format,
       format_confirmed: template.format_confirmed ?? true,
       location: template.session_format === 'in_person' ? inPersonAddressFor(d) : template.location,
-      fee: template.fee,
+      fee: feeForNewSession(clientFee.get(s.client_id), template.fee),
       status: 'scheduled',
       payment_status: 'unpaid',
       gcal_event_id: s.gcal_event_id,

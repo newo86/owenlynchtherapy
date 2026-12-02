@@ -244,6 +244,12 @@ export function demoRoute(world: DemoWorld, method: string, rawUrl: string, body
 
   if (m !== 'GET') {
     if (path === '/api/admin/mark-attended') return ok({ ok: true, demo: true, paid: false, receipt_sent: false });
+    if (path === '/api/admin/clients/fee') {
+      let dry = false;
+      try { dry = JSON.parse(String(body ?? '{}')).dry_run === true; } catch { /* apply */ }
+      const last = new Date(world.nowMs + 14 * 7 * 86_400_000).toISOString();
+      return ok(dry ? { ok: true, demo: true, dry_run: true, count: 14, last } : { ok: true, demo: true, success: true, count: 14, last });
+    }
     if (path === '/api/admin/payment-prompts') return ok({ ok: true, demo: true, outcome: 'paid', receipt_requested: false });
     if (path === '/api/admin/questionnaires/send') return ok({ ok: true, demo: true, urls: {}, emailed: true, email_error: null });
     if (path === '/api/admin/sessions') return ok({ ok: true, demo: true, calendarAdded: true });

@@ -81,6 +81,7 @@
 .admin-root .ph-chip.ph-free span { font-size: 12px; font-weight: 500; }
 .admin-root .ph-sheet .ph-chip, .admin-root .ph-opt-panel .ph-chip { background: var(--sd-page); }
 .admin-root .ph-sheet .ph-chip[aria-pressed="true"], .admin-root .ph-opt-panel .ph-chip[aria-pressed="true"] { background: var(--sd-pill); }
+.admin-root .ph-sheet .ph-chip:disabled { opacity: 1; color: var(--sd-ink-soft); background: none; border-style: dashed; cursor: not-allowed; text-align: left; }
 
 /* ── The one yellow action, above the tab bar ─────────────────────────── */
 .admin-root .ph-main {
@@ -279,6 +280,7 @@
 .admin-root .ph-rowwrap .ph-row { z-index: 1; }
 .admin-root .ph-rowactions { z-index: 0; }
 
+.admin-root .ph-feebox { padding: 12px 16px; overflow: visible; }
 /* Needs a decision, phone: one quiet line on Today, a button-sized row. */
 .admin-root .ph-nd-line { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; border: 0; border-radius: 16px; background: var(--sd-card); color: var(--sd-ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
 .admin-root .ph-nd-line:hover { background: color-mix(in srgb, var(--sd-action) 24%, var(--sd-card)); }

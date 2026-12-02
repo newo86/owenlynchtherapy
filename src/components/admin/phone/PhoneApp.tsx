@@ -44,7 +44,7 @@ type Page =
   | { kind: MorePage | 'practice' | 'hours' | 'account' | 'decisions'; back: string }
   | { kind: 'client'; clientId: string; back: string };
 interface SessionState { id: string; option: PhoneOption | null }
-interface SheetState { title: string; clientId?: string; slot?: string }
+interface SheetState { title: string; clientId?: string; slot?: string; date?: string }
 interface ToastState { text: string; undo?: () => void | Promise<void>; error?: boolean }
 
 /** Kept out of the component: reading the clock is for event handlers, not rendering. */
@@ -98,6 +98,7 @@ export function PhoneApp(p: Props) {
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [calDay, setCalDay] = useState<string | undefined>();
   const [calOpenFull, setCalOpenFull] = useState(false);
   const free = useFreeTimes(clients, reloadKey);
   const { remember, restore } = useFocusReturn();
@@ -183,7 +184,7 @@ export function PhoneApp(p: Props) {
   }
   function mainAction() {
     if (tab === 'today') bookNext();
-    else if (tab === 'calendar') openSheet({ title: 'Book a session' });
+    else if (tab === 'calendar') openSheet({ title: 'Book a session', date: calDay });
     else if (tab === 'clients') p.onNewClient();
   }
 
@@ -259,7 +260,7 @@ export function PhoneApp(p: Props) {
             )}
           </section>
           <section className="ph-screen" aria-label="Calendar" hidden={tab !== 'calendar'}>
-            {tab === 'calendar' && <PhoneCalendar clients={clients} onOpenSession={openSession} fullCalendar={p.fullCalendar} openFull={calOpenFull || p.sessionsFilter !== undefined} />}
+            {tab === 'calendar' && <PhoneCalendar clients={clients} onOpenSession={openSession} onPickDay={setCalDay} fullCalendar={p.fullCalendar} openFull={calOpenFull || p.sessionsFilter !== undefined} />}
           </section>
           <section className="ph-screen" aria-label="Clients" hidden={tab !== 'clients'}>
             {tab === 'clients' && <PhoneClients clients={clients} onOpenClientPage={id => push({ kind: 'client', clientId: id, back: 'Clients' })} />}
@@ -309,7 +310,7 @@ export function PhoneApp(p: Props) {
       )}
 
       {sheet && (
-        <PhoneBookSheet clients={clients} free={free} title={sheet.title} initialClientId={sheet.clientId} initialSlot={sheet.slot}
+        <PhoneBookSheet clients={clients} free={free} title={sheet.title} initialClientId={sheet.clientId} initialSlot={sheet.slot} initialDate={sheet.date}
           onClose={closeSheet}
           onBooked={(message, ok) => { setSheet(null); showToast(message, undefined, !ok); refresh(); }} />
       )}

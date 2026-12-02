@@ -23,6 +23,7 @@ import { OutcomeChooser, OutcomeNote, type OutcomeDone } from './OutcomeChooser'
 import { cancelKind, KIND_LABEL, feeCanBePaid } from '@/lib/cancellations';
 import { setReceiptNotNeeded } from './receiptActions';
 import { PayHow } from './PayHow';
+import { PaidAmount, paidAmountCents } from './PaidAmount';
 import { DeleteSessionConfirm } from './DeleteSessionConfirm';
 import { defaultPayChoice, type PayChoice } from './paymentMethods';
 import { IconChevronRight, IconChart, IconClose, IconDone, IconForms, IconMail, IconMoney, IconMove, IconTrash } from './sage';
@@ -91,6 +92,11 @@ export function SessionPanel({ session, client, clients, initialOption, onClose,
   const reminderTile = useRef<HTMLButtonElement>(null);
   // How they paid: Revolut, or Cash for a low-cost client.
   const [payVia, setPayVia] = useState<PayChoice>(() => defaultPayChoice(client));
+  // "Paid a different amount?": euros typed, sent as amount_eur only when open and valid.
+  const [amountOpen, setAmountOpen] = useState(false);
+  const [amountText, setAmountText] = useState('');
+  const amountCents = paidAmountCents(amountOpen, amountText);
+  const amountBad = amountOpen && amountCents === null;
 
   const prompt = useSessionPrompt(session.id, session);
   const paid = session.payment_status === 'paid';
@@ -170,7 +176,7 @@ export function SessionPanel({ session, client, clients, initialOption, onClose,
   async function markPaid() {
     setBusy(true); setMsg(null);
     try {
-      const { res, json } = await post('/api/admin/mark-paid', { session_id: session.id, paid_via: payVia });
+      const { res, json } = await post('/api/admin/mark-paid', { session_id: session.id, paid_via: payVia, ...(amountCents !== null ? { amount_eur: amountCents / 100 } : {}) });
       if (!res.ok) { setMsg({ ok: false, text: (json.error as string) ?? 'That did not work. Nothing was changed.' }); return; }
       setMsg({ ok: true, text: `Marked paid (${PAY_LABEL[payVia]}). No receipt was emailed.` });
       setOpenOpt(null);
@@ -293,9 +299,10 @@ export function SessionPanel({ session, client, clients, initialOption, onClose,
               <Opt id="paid" icon={<IconMoney />} title="Mark as paid" sub={`${displayFee(session.fee)} · no receipt is emailed`}
                 open={openOpt === 'paid'} onToggle={() => toggle('paid')} optRef={reg('paid')}>
                 <PayHow value={payVia} onChange={setPayVia} disabled={busy} />
+                <PaidAmount open={amountOpen} text={amountText} onOpen={setAmountOpen} onText={setAmountText} usualCents={session.fee} disabled={busy} />
                 <p className="dt-hint">Records that this session was paid. No email goes to <span className="pii">{first}</span>.</p>
-                <button type="button" className="dt-btn is-main" disabled={busy} onClick={() => void markPaid()}>
-                  {busy ? 'Saving…' : `Mark ${displayFee(session.fee)} as paid`}
+                <button type="button" className="dt-btn is-main" disabled={busy || amountBad} onClick={() => void markPaid()}>
+                  {busy ? 'Saving…' : amountBad ? 'Mark as paid' : `Mark ${displayFee(amountCents ?? session.fee)} as paid`}
                 </button>
               </Opt>
               {prompt.inPrompt && (prompt.snoozed

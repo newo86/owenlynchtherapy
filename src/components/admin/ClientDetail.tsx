@@ -8,6 +8,7 @@ import { Avatar } from './Avatar';
 import { adminFetch, displayFee, formatDateTime, formatTime, downloadAdminPdf, dedupeSessions, ageFromDob, matchSubmissionForClient } from './api';
 import { FORMAT_LABELS } from './types';
 import { SeriesFrequency } from './SeriesFrequency';
+import { ClientFee } from './ClientFee';
 import type { ClientRow, SessionRow, SubmissionRow } from './types';
 
 interface Props {
@@ -409,6 +410,9 @@ export function ClientDetail({ client, submissions, onClose, onReload, onEditSes
           {/* How often — only for a client with an ongoing series */}
           <SeriesFrequency key={client.id} clientId={client.id} onChanged={onReload} />
 
+          {/* Fee — change it, and their booked unpaid sessions follow */}
+          <ClientFee key={`fee-${client.id}`} client={client} onChanged={onReload} />
+
           {/* Sessions — this month, navigable */}
           <section>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
@@ -510,7 +514,6 @@ export function ClientDetail({ client, submissions, onClose, onReload, onEditSes
               <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginTop: 14 }}>
                 <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'flex-end' }}>
                   <Field label="Status" value={client.status} />
-                  <Field label="Default fee" value={displayFee(client.session_fee)} />
                   <Field label="Joined" value={new Date(client.created_at).toLocaleDateString('en-IE')} />
                   <div>
                     <p className="admin-eyebrow" style={{ marginBottom: 4 }}>Pricing tier</p>

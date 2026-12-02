@@ -31,6 +31,29 @@ export function lastFormat(c: ClientRow): 'in_person' | 'online' {
 }
 
 /** The repeat a free time suggests: free only once books once, free every 2 weeks books fortnightly. */
+/** The time the sheet opens on: only one the caller passed. Never a guess. */
+export function startSlotFor(initialSlot: string | undefined, slots: FreeSlot[]): FreeSlot | undefined {
+  if (!initialSlot) return undefined;
+  return slots.find(s => s.local === initialSlot) ?? { local: initialSlot, startMs: 0, cadence: 'once' };
+}
+
+/** A clash sentence in parts, so the name or title can be blurred (`name` goes in a .pii span). */
+export function clashParts(what: string | undefined): { before: string; name?: string; after: string } {
+  if (!what) return { before: 'That time clashes with something in your calendar, or has passed.', after: '' };
+  if (what.endsWith(' (Google)')) return { before: 'That time clashes with \u201C', name: what.slice(0, -' (Google)'.length), after: '\u201D in your Google Calendar.' };
+  if (what === 'A session') return { before: 'That time clashes with another session.', after: '' };
+  return { before: 'That time clashes with ', name: what, after: '\u2019s session.' };
+}
+export function clashMessage(what: string | undefined): string {
+  const p = clashParts(what);
+  return `${p.before}${p.name ?? ''}${p.after}`;
+}
+
+/** The chosen time after the Date changes: kept only if it is on the new date (or the date was cleared). */
+export function slotAfterDateChange<T extends { local: string }>(slot: T | undefined, newDate: string): T | undefined {
+  return !newDate || slot?.local.startsWith(newDate) ? slot : undefined;
+}
+
 export function repeatFor(slot: FreeSlot, current: Repeat): Repeat {
   if (slot.cadence === 'once') return 'once';
   if (slot.cadence === 'fortnightly' && current === 'weekly') return 'biweekly';
