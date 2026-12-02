@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
     return res;
   }
   if (!(await savePassword(password))) {
-    const res = NextResponse.json({ error: 'Password changes are not set up yet.' }, { status: 503, headers: noCache });
+    const res = NextResponse.json({ error: body.removePasskeys === true ? 'Password changes are not set up yet. Your Face ID / Touch ID devices were removed.' : 'Password changes are not set up yet.' }, { status: 503, headers: noCache });
     if (fresh) res.cookies.set(ADMIN_COOKIE, fresh, sessionCookieOptions(SESSION_TTL_SECONDS)); // stay signed in here
     return res;
   }
