@@ -2,36 +2,19 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   ADMIN_COOKIE,
   adminSecretValid,
-  createSessionToken,
   requireAdmin,
   revokeAllAdminSessions,
   sessionCookieOptions,
-  SESSION_TTL_SECONDS,
 } from '@/lib/adminAuth';
+import { issueAdminSession } from '@/lib/adminSession';
 import { rateLimit } from '@/lib/rateLimit';
 import { rateLimitDurable } from '@/lib/rateLimitDurable';
 import { isMfaEnabled, verifyStored } from '@/lib/adminMfa';
 import { loginLocked, recordFailedLogin, LOGIN_PAUSED_MESSAGE } from '@/lib/adminLoginLock';
-import { sendAdminPasswordEmail, signInEmail } from '@/lib/adminPasswordEmail';
-import { createHash } from 'node:crypto';
 
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
 
-async function signedIn(): Promise<NextResponse> {
-  const token = createSessionToken();
-  if (!token) {
-    return NextResponse.json({ error: 'Server auth not configured' }, { status: 500 });
-  }
-
-  // Tell the practice address about every sign-in. Never blocks signing in:
-  // sendAdminPasswordEmail swallows failures. No IP or device is included.
-  const key = createHash('sha256').update(token).digest('hex').slice(0, 32);
-  await sendAdminPasswordEmail(signInEmail(new Date()), `admin-sign-in/${key}`);
-
-  const res = NextResponse.json({ ok: true }, { headers: noCache });
-  res.cookies.set(ADMIN_COOKIE, token, sessionCookieOptions(SESSION_TTL_SECONDS));
-  return res;
-}
+const signedIn = () => issueAdminSession();
 
 /**
  * Admin session endpoint.

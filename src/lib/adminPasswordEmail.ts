@@ -40,12 +40,32 @@ export function changedEmail(now: Date, signedOut: 'every device' | 'your other 
 // Same rules: fixed recipient, through getResend(), no client data, and no IP
 // or device details.
 
-export function signInEmail(now: Date) {
+export function signInEmail(now: Date, passkeyLabel?: string) {
   const time = when(now);
-  const text = `New sign-in to your dashboard at ${time}.\n\nIf this wasn't you: Settings, Account, Sign out on all devices, then change your password.\n`;
-  const html = wrap(`<p>New sign-in to your dashboard at ${escapeHtml(time)}.</p>
+  // Password sign-in wording is unchanged; a passkey sign-in says how.
+  const how = passkeyLabel ? ` with Face ID / Touch ID on ${passkeyLabel}` : '';
+  const text = `New sign-in to your dashboard${how} at ${time}.\n\nIf this wasn't you: Settings, Account, Sign out on all devices, then change your password.\n`;
+  const html = wrap(`<p>New sign-in to your dashboard${escapeHtml(how)} at ${escapeHtml(time)}.</p>
 <p>If this wasn't you: Settings, Account, Sign out on all devices, then change your password.</p>`);
   return { subject: 'New sign-in to your dashboard', text, html };
+}
+
+// Sign-in devices (passkeys). The label is typed by Owen, so it is escaped in
+// the HTML. No IP or device details beyond that label.
+export function passkeyAddedEmail(label: string, now: Date) {
+  const time = when(now);
+  const text = `A new device was added for signing in: ${label} (at ${time}).\n\nIf this wasn't you, remove it in Settings > Account and change your password.\n`;
+  const html = wrap(`<p>A new device was added for signing in: <b>${escapeHtml(label)}</b> (at ${escapeHtml(time)}).</p>
+<p>If this wasn't you, remove it in Settings &gt; Account and change your password.</p>`);
+  return { subject: 'A new device was added for signing in', text, html };
+}
+
+export function passkeyRemovedEmail(label: string, now: Date) {
+  const time = when(now);
+  const text = `A sign-in device was removed: ${label} (at ${time}).\n\nIt now needs your password and authenticator code to sign in. If this wasn't you: Settings, Account, Sign out on all devices, then change your password.\n`;
+  const html = wrap(`<p>A sign-in device was removed: <b>${escapeHtml(label)}</b> (at ${escapeHtml(time)}).</p>
+<p>It now needs your password and authenticator code to sign in. If this wasn't you: Settings, Account, Sign out on all devices, then change your password.</p>`);
+  return { subject: 'A sign-in device was removed', text, html };
 }
 
 export function signInPausedEmail(now: Date) {

@@ -13,6 +13,7 @@ import { HoursPage } from './HoursPage';
 import { SettingsOverview } from './SettingsOverview';
 import { useIsPhone } from './useIsPhone';
 import { ChangePasswordRow } from './ChangePasswordRow';
+import { SignInDevices } from './SignInDevices';
 import { BackupDialog } from './BackupDialog';
 import type { AdminSection, CalendarStatus, ClientRow } from './types';
 
@@ -100,6 +101,7 @@ export function AccountTab({ calendar, onConnectCalendar, onDisconnectCalendar, 
       {row('Two-factor sign-in', 'A code from your authenticator app when you sign in.',
         <button type="button" className="admin-btn-secondary" onClick={onOpenMfa}>Manage</button>)}
       <ChangePasswordRow />
+      <SignInDevices />
       {row('Backup', backupNote?.msg ?? 'A complete copy of your practice data, to keep on your own computer.',
         <button type="button" className="admin-btn-secondary" onClick={() => { setBackupNote(null); setBackupOpen(true); }}>Download backup</button>)}
       {confirmOut ? (

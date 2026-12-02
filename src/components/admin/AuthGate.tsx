@@ -3,7 +3,7 @@
 import { resetQuestionnaireResponses } from './useQuestionnaireResponses';
 import { useEffect, useState } from 'react';
 import { login, logout, checkSession } from './api';
-import { PRACTICE } from '@/practice.config';
+import { passkeysUsable, platformKind, PLATFORM_WORDS, signInWithPasskey, type PlatformKind } from './passkeyClient';
 
 interface Props {
   children: React.ReactNode;
@@ -18,11 +18,21 @@ export function AuthGate({ children }: Props) {
   const [busy, setBusy] = useState(false);
   const [forgotNote, setForgotNote] = useState('');
   const [forgotBusy, setForgotBusy] = useState(false);
+  // Face ID / Touch ID: 'checking' until we know; only offered where the site,
+  // the database and this browser all support it. Never prompts on its own.
+  const [passkey, setPasskey] = useState<'checking' | 'yes' | 'no'>('checking');
+  const [kind, setKind] = useState<PlatformKind>('device');
+  const [usePassword, setUsePassword] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     // Ask the server whether this browser already holds a valid session cookie.
     checkSession().then(ok => { if (!cancelled) setAuthed(ok); });
+    passkeysUsable().then(ok => {
+      if (cancelled) return;
+      setKind(platformKind(navigator.userAgent, navigator.maxTouchPoints ?? 0));
+      setPasskey(ok ? 'yes' : 'no');
+    });
     function onUnauth() {
       resetQuestionnaireResponses();
       void logout();
@@ -38,6 +48,8 @@ export function AuthGate({ children }: Props) {
   }
 
   if (!authed) {
+    const passkeyView = passkey === 'yes' && !usePassword;
+    const words = PLATFORM_WORDS[kind];
     return (
       <div className="admin-root" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
         <div className="admin-bg-shapes" aria-hidden>
@@ -56,6 +68,34 @@ export function AuthGate({ children }: Props) {
           borderRadius: 22,
         }}>
           <h1 className="admin-h1" style={{ fontSize: 28, margin: '6px 0 4px' }}>{mfaStep ? 'Verify it’s you' : 'Sign in'}</h1>
+          {passkey === 'checking' ? <div style={{ minHeight: 120 }} aria-busy="true" /> : passkeyView ? (
+            <div>
+              <p className="admin-subline">Use {words} on this device to continue.</p>
+              <button
+                type="button"
+                disabled={busy}
+                className="admin-btn-primary"
+                style={{ marginTop: 22, width: '100%', justifyContent: 'center', minHeight: 44 }}
+                onClick={async () => {
+                  if (busy) return;
+                  setBusy(true); setError('');
+                  const res = await signInWithPasskey();
+                  setBusy(false);
+                  if (res.ok) { setAuthed(true); } else { setError(res.error); }
+                }}
+              >
+                {busy ? 'Waiting for ' + words + '…' : kind === 'device' ? 'Sign in with this device' : `Sign in with ${words}`}
+              </button>
+              {error && <p role="alert" style={{ margin: '10px 0 0', fontSize: 14, color: 'var(--sd-danger)' }}>{error}</p>}
+              <button
+                type="button"
+                onClick={() => { setUsePassword(true); setError(''); }}
+                style={{ marginTop: 14, width: '100%', minHeight: 44, background: 'none', border: 'none', color: 'var(--sd-ink)', fontSize: 14, textDecoration: 'underline', cursor: 'pointer' }}
+              >
+                Use password instead
+              </button>
+            </div>
+          ) : <>
           <p className="admin-subline">{mfaStep ? 'Enter the 6-digit code from your authenticator app.' : 'Enter your password to continue.'}</p>
           <form
             onSubmit={async e => {
@@ -149,6 +189,7 @@ export function AuthGate({ children }: Props) {
               </button>
             )}
           </form>
+          </>}
         </div>
       </div>
     );

@@ -402,6 +402,30 @@ intake and questionnaire link tokens are blanked in the file. OAuth/MFA secret
 tables are deliberately excluded; a missing table is reported in the file,
 never fatal.
 
+## Sign in with Face ID / Touch ID (passkeys)
+
+Owen's trusted iPhone and MacBook can sign in with Face ID or Touch ID alone;
+any other device uses the password and Authenticator code exactly as before.
+
+- **Add a device:** on that device, sign in (password and code), then Settings,
+  Account, **Sign-in devices, Add this device**. Name it, type the password
+  (and code), and approve Face ID / Touch ID. Up to 10 devices. The practice
+  address gets a "new device added" email.
+- **Remove a device:** the same list, **Remove** (it then needs the password and
+  code again). Removing does not end a session already open on it; for a lost
+  device also use **Sign out on all devices** (see "Lost or stolen phone").
+- **iCloud Keychain** syncs a passkey between Apple devices on one Apple
+  account, so a passkey added on the iPhone may already work on the MacBook; if
+  adding says the device is already added, nothing more is needed.
+- **Only on the live site** (`owenlynchtherapy.com`). Vercel preview
+  deployments have a different address, so passkeys are switched off there and
+  the sign-in screen shows the password form. Under `next dev` they work on
+  `http://localhost:3000`.
+- **Needs the optional migration** `supabase/migrations/admin_passkeys.sql`.
+  Without it the sign-in screen and Settings simply don't show passkeys.
+- The wrong-password lock doesn't apply to a valid passkey (see SECURITY.md).
+  Break-glass for everything: `update admin_passkeys set revoked_at = now();`.
+
 ## Lost or stolen phone
 
 1. **From another device** (laptop, a family member's phone): sign in, then

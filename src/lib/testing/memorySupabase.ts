@@ -9,7 +9,7 @@ export function memorySupabase(initial: Record<string, Row[]> = {}, missing: str
   let seq = 0;
   function from(name: string) {
     const preds: Array<(r: Row) => boolean> = [];
-    let op: 'select' | 'update' | 'insert' | 'upsert' = 'select';
+    let op: 'select' | 'update' | 'insert' | 'upsert' | 'delete' = 'select';
     let payload: Row = {};
     let returning = false;
     let mode: 'many' | 'single' | 'maybe' = 'many';
@@ -27,6 +27,10 @@ export function memorySupabase(initial: Record<string, Row[]> = {}, missing: str
         return { data: null, error: null };
       }
       const hit = rows.filter(r => preds.every(p => p(r)));
+      if (op === 'delete') {
+        tables[name] = rows.filter(r => !preds.every(p => p(r)));
+        return { data: null, error: null };
+      }
       if (op === 'update') for (const r of hit) Object.assign(r, payload);
       const out = returning || op === 'select' ? hit.map(r => ({ ...r })) : null;
       if (mode === 'many') return { data: out, error: null };
@@ -36,6 +40,9 @@ export function memorySupabase(initial: Record<string, Row[]> = {}, missing: str
       select: () => { returning = true; return b; },
       insert: (p: Row) => { op = 'insert'; payload = p; return b; },
       update: (p: Row) => { op = 'update'; payload = p; return b; },
+      delete: () => { op = 'delete'; return b; },
+      lt: (c: string, v: string) => { preds.push(r => String(r[c]) < v); return b; },
+      order: () => b,
       upsert: (p: Row) => { op = 'upsert'; payload = p; return b; },
       eq: (c: string, v: unknown) => { preds.push(r => r[c] === v); return b; },
       is: (c: string, v: unknown) => { preds.push(r => (r[c] ?? null) === v); return b; },
