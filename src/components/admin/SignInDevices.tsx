@@ -25,7 +25,7 @@ export function SignInDevices() {
   const [platformOk, setPlatformOk] = useState(false);
   const [mfa, setMfa] = useState<boolean | null>(null);
   const [step, setStep] = useState<'closed' | 'details' | 'continue'>('closed');
-  const [pending, setPending] = useState<{ options: RegOptions; label: string } | null>(null);
+  const [pending, setPending] = useState<{ options: RegOptions; label: string; at: number } | null>(null);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -36,6 +36,7 @@ export function SignInDevices() {
   const [confirming, setConfirming] = useState<Device | null>(null);
   const addBtn = useRef<HTMLButtonElement>(null);
   const keepBtn = useRef<HTMLButtonElement>(null);
+  const continueBtn = useRef<HTMLButtonElement>(null);
   const removeBtns = useRef<Record<string, HTMLButtonElement | null>>({});
   const toTrigger = (id?: string) => window.setTimeout(() => (id ? removeBtns.current[id] : addBtn.current)?.focus(), 0);
 
@@ -66,14 +67,19 @@ export function SignInDevices() {
     setBusy(true); setError(''); setNote(''); setSoft(false);
     const res = await startAddPasskey({ password, code, label: name });
     setBusy(false);
-    if (res.ok) { setPending({ options: res.options, label: res.label }); setPassword(''); setCode(''); setStep('continue'); }
+    if (res.ok) { setPending({ options: res.options, label: res.label, at: Date.now() }); setPassword(''); setCode(''); setStep('continue'); }
     else { if (res.mfaRequired) setMfa(true); setError(res.error); }
   }
 
   async function proceed() {
     if (busy || !pending) return;
+    // Options older than ~4 minutes are about to expire on the server: start over, no prompt.
+    if (Date.now() - pending.at > 4 * 60 * 1000) {
+      setPending(null); setStep('details'); setSoft(true); setError('That took a while, please enter your password again.');
+      return;
+    }
     // The prompt starts here, straight from the tap.
-    const attempt = finishAddPasskey(pending.options, pending.label);
+    const attempt = finishAddPasskey(pending.options, pending.label, words === 'this device' ? 'sign-in' : words);
     setBusy(true); setError(''); setSoft(false);
     const res = await attempt;
     setBusy(false);
@@ -81,7 +87,7 @@ export function SignInDevices() {
       setStep('closed'); setPending(null); setName('');
       setNote(`Device added. It can now sign in with ${method}.`);
       void load(); toTrigger();
-    } else { setError(res.error); setSoft(Boolean(res.cancelled)); }
+    } else { setError(res.error); setSoft(Boolean(res.cancelled)); window.setTimeout(() => continueBtn.current?.focus(), 0); }
   }
 
   function cancelAdd() { setStep('closed'); setPending(null); setError(''); setPassword(''); setCode(''); toTrigger(); }
@@ -108,7 +114,6 @@ export function SignInDevices() {
       {step === 'closed' && canAdd && platformOk && (
         <button type="button" ref={addBtn} className="admin-btn-secondary" onClick={() => { setStep('details'); setName(guess()); setNote(''); setError(''); }}>Add this device</button>
       )}
-      {!canAdd && <span>Not set up on this version of the site.</span>}
 
       <ul style={{ flexBasis: '100%', listStyle: 'none', margin: 0, padding: 0 }}>
         {devices.length === 0 && <li style={{ fontSize: 14, color: 'var(--sd-ink-soft)', padding: '6px 0' }}>No devices added yet.</li>}
@@ -156,7 +161,7 @@ export function SignInDevices() {
         <div style={{ flexBasis: '100%', maxWidth: 360 }}>
           <p style={{ margin: '4px 0 0', fontSize: 14 }}>Password checked. Now confirm with {method} to add {pending.label}.</p>
           <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-            <button type="button" className="admin-btn-primary" disabled={busy} autoFocus onClick={() => void proceed()}>{busy ? `Waiting for ${method}…` : `Continue with ${method}`}</button>
+            <button type="button" ref={continueBtn} className="admin-btn-primary" disabled={busy} autoFocus onClick={() => void proceed()}>{busy ? `Waiting for ${method}…` : `Continue with ${method}`}</button>
             <button type="button" className="admin-btn-secondary" onClick={cancelAdd}>Cancel</button>
           </div>
         </div>

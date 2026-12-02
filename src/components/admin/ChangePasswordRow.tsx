@@ -71,15 +71,15 @@ export function ChangePasswordRow() {
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, margin: '10px 0 0', minHeight: 44 }}>
             <input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} style={{ width: 20, height: 20 }} /> Show passwords
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, margin: '0', minHeight: 44 }}>
-            <input type="checkbox" checked={removeDevices} onChange={e => setRemoveDevices(e.target.checked)} style={{ width: 20, height: 20 }} /> Also remove all Face ID / Touch ID devices
-          </label>
           {mfa && <>
             {label('cp-code', '6-digit code from your authenticator app')}
             <input id="cp-code" ref={refs.code} type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="admin-input" value={code}
               onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} aria-invalid={invalid === 'code' || undefined} />
           </>}
           {error && <p role="alert" style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--sd-danger)' }}>{error}</p>}
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, margin: '4px 0 0', minHeight: 44 }}>
+            <input type="checkbox" checked={removeDevices} onChange={e => setRemoveDevices(e.target.checked)} style={{ width: 20, height: 20, flexShrink: 0 }} /> Also remove all Face ID / Touch ID devices
+          </label>
           <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
             <button type="submit" className="admin-btn-primary">{busy ? 'Saving…' : 'Save new password'}</button>
             <button type="button" className="admin-btn-secondary" onClick={() => { setOpen(false); setError(''); backToButton(); }}>Cancel</button>

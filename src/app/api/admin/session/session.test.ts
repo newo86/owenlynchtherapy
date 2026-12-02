@@ -210,6 +210,28 @@ describe('sign out on all devices', () => {
     expect(h.db.tables.admin_passkeys[0].revoked_at).toBeTruthy();
   });
 
+  it('ends sessions first, then removes devices and emails the practice once', async () => {
+    h.db = memorySupabase({ rate_limits: [], admin_passkeys: [{ id: 'p1', revoked_at: null }, { id: 'p2', revoked_at: null }] });
+    const { DELETE } = await routes();
+    expect((await DELETE(req('DELETE', { removePasskeys: true }))).status).toBe(200);
+    expect(h.revoked).toBe(1);
+    const mail = h.sent.filter(m => m.subject === 'All sign-in devices were removed');
+    expect(mail).toHaveLength(1);
+    expect(h.keys.some(k => k.startsWith('admin-passkeys-removed/'))).toBe(true);
+    await DELETE(req('DELETE', { removePasskeys: true })); // nothing left to remove: no second email
+    expect(h.sent.filter(m => m.subject === 'All sign-in devices were removed')).toHaveLength(1);
+  });
+  it('if device removal fails after sessions ended, it says exactly that', async () => {
+    h.db = memorySupabase({ rate_limits: [] }, [], ['admin_passkeys']);
+    const { DELETE } = await routes();
+    const res = await DELETE(req('DELETE', { removePasskeys: true }));
+    expect(res.status).toBe(503);
+    const json = await res.json();
+    expect(json.error).toMatch(/signed out everywhere, but the Face ID/);
+    expect(json.error).not.toMatch(/Nothing was changed/);
+    expect(h.revoked).toBe(1);
+  });
+
   it('a signed-out caller cannot sign anyone out', async () => {
     h.loggedIn = false;
     const { DELETE } = await routes();

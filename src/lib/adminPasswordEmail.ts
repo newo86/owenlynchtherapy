@@ -80,6 +80,14 @@ export function signInPausedEmail(now: Date) {
   return { subject: 'Dashboard sign-in paused for an hour', text, html };
 }
 
+export function passkeysAllRemovedEmail(now: Date, count: number) {
+  const time = when(now);
+  const text = `All Face ID / Touch ID sign-in devices were removed (${count}) at ${time}.\n\nThey now need your password and authenticator code to sign in. If this wasn't you: Settings, Account, Sign out on all devices, then change your password.\n`;
+  const html = wrap(`<p>All Face ID / Touch ID sign-in devices were removed (${count}) at ${escapeHtml(time)}.</p>
+<p>They now need your password and authenticator code to sign in. If this wasn't you: Settings, Account, Sign out on all devices, then change your password.</p>`);
+  return { subject: 'All sign-in devices were removed', text, html };
+}
+
 export function passkeyPausedEmail(now: Date) {
   const time = when(now);
   const text = `Face ID / Touch ID sign-in has been paused for 15 minutes (from ${time}) after several failed attempts.\n\nYour password and code still work. If this wasn't you, nothing was let in; consider changing your password and removing any sign-in device you don't recognise.\n`;

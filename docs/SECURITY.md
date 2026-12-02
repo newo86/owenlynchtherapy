@@ -373,6 +373,7 @@ Check these on every security review; each has a test or a place to look.
   (then Sign out on all devices, as a removed device's existing session lasts up
   to 12 hours). The passkey tables hold credentials, not client data, so they
   are deliberately NOT in the backup export.
+- **Every bulk removal of passkeys is announced to the practice address, and every account-wide cap that can lock out a sign-in method sends a once-per-window notice.** (Reset, change password and Sign out everywhere email "All Face ID / Touch ID sign-in devices were removed"; the passkey failure cap and the sign-in challenge cap send the "Face ID / Touch ID sign-in paused" notice; `removeAllPasskeys` and `announcePasskeyPaused` in `src/lib/adminPasskeys.ts`.) Sessions are always ended before passkeys are removed, so a failure message is never untrue, and a password reset removes devices only after its token is claimed.
 - **Lost-device runbook** exists and is current: docs/OPERATIONS.md, "Lost or
   stolen phone".
 - **Legacy opt-out signature end date**: links signed with the old

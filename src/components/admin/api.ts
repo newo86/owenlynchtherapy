@@ -91,6 +91,22 @@ export async function logout(opts?: { removePasskeys?: boolean }): Promise<boole
   }
 }
 
+/** Sign out everywhere. Returns null when done, else a plain-English message
+ *  (the server's own when it says exactly what did and didn't happen). */
+export async function logoutWithMessage(opts?: { removePasskeys?: boolean }): Promise<string | null> {
+  try {
+    const res = await fetch('/api/admin/session', {
+      method: 'DELETE', cache: 'no-store',
+      ...(opts?.removePasskeys ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ removePasskeys: true }) } : {}),
+    });
+    if (res.ok) return null;
+    const json = await res.json().catch(() => ({})) as { error?: string };
+    return json.error ?? SIGN_OUT_ERROR;
+  } catch {
+    return SIGN_OUT_ERROR;
+  }
+}
+
 // Dev-only demo hook (see demoGate.ts / DemoProvider.tsx): on /admin-demo the
 // dashboard answers from fake data instead of the network. `setDemoHandler`
 // refuses unless NODE_ENV is 'development' AND the page is under /admin-demo,

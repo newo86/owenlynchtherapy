@@ -109,7 +109,7 @@ export function AccountTab({ calendar, onConnectCalendar, onDisconnectCalendar, 
         <div className="sd-account-row" role="group" aria-label="Confirm sign out everywhere">
           <div><b>Sign out everywhere?</b><span>You will need your password to sign in again.</span>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, minHeight: 44 }}>
-              <input type="checkbox" checked={removeDevices} onChange={e => setRemoveDevices(e.target.checked)} style={{ width: 20, height: 20 }} /> Also remove all Face ID / Touch ID devices
+              <input type="checkbox" checked={removeDevices} onChange={e => setRemoveDevices(e.target.checked)} style={{ width: 20, height: 20, flexShrink: 0 }} /> Also remove all Face ID / Touch ID devices
             </label></div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button type="button" className="admin-btn-primary" onClick={async () => { setSignOutError(''); const err = await onSignOut({ removePasskeys: removeDevices }); setConfirmOut(false); if (err) setSignOutError(err); }}>Yes, sign out</button>

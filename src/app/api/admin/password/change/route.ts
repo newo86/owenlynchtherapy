@@ -3,7 +3,7 @@ import { checkReauthPassword, REAUTH_MESSAGE } from '@/lib/adminLoginLock';
 import { ADMIN_COOKIE, createSessionToken, requireAdmin, revokeAllAdminSessions, sessionCookieOptions, SESSION_TTL_SECONDS } from '@/lib/adminAuth';
 import { passwordChangesAllowed, passwordProblem, savePassword, LIVE_ONLY_MESSAGE, SIGN_OUT_FAILED_MESSAGE } from '@/lib/adminPassword';
 import { checkSecondFactor, SECOND_FACTOR_MESSAGE } from '@/lib/adminSecondFactor';
-import { revokeAllPasskeys } from '@/lib/adminPasskeys';
+import { removeAllPasskeys } from '@/lib/adminPasskeys';
 import { changedEmail, sendAdminPasswordEmail } from '@/lib/adminPasswordEmail';
 
 // Settings > Account > Change password. Needs a signed-in session AND the
@@ -39,10 +39,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: SECOND_FACTOR_MESSAGE[second], mfaRequired: true }, { status: second === 'limited' ? 429 : 400, headers: noCache });
   }
 
-  // Optional: also remove every Face ID / Touch ID device (the checkbox, off by default).
-  if (body.removePasskeys === true && !(await revokeAllPasskeys())) {
-    return NextResponse.json({ error: SIGN_OUT_FAILED_MESSAGE }, { status: 503, headers: noCache });
-  }
   // End every session first: if that can't be done, change nothing.
   if (!(await revokeAllAdminSessions())) {
     return NextResponse.json({ error: SIGN_OUT_FAILED_MESSAGE }, { status: 503, headers: noCache });
@@ -50,6 +46,13 @@ export async function POST(req: NextRequest) {
   // A session minted in the same millisecond as the revocation would be refused.
   await new Promise(r => setTimeout(r, 5));
   const fresh = createSessionToken();
+  // Optional (the checkbox): also remove every Face ID / Touch ID device. After
+  // the sessions are ended, so "nothing was changed" is never untrue.
+  if (body.removePasskeys === true && !(await removeAllPasskeys()).ok) {
+    const res = NextResponse.json({ error: 'Your other devices were signed out, but the Face ID / Touch ID devices could not be removed, and your password was not changed. Remove them under Sign-in devices, then try again.' }, { status: 503, headers: noCache });
+    if (fresh) res.cookies.set(ADMIN_COOKIE, fresh, sessionCookieOptions(SESSION_TTL_SECONDS));
+    return res;
+  }
   if (!(await savePassword(password))) {
     const res = NextResponse.json({ error: 'Password changes are not set up yet.' }, { status: 503, headers: noCache });
     if (fresh) res.cookies.set(ADMIN_COOKIE, fresh, sessionCookieOptions(SESSION_TTL_SECONDS)); // stay signed in here

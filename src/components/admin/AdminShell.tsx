@@ -15,7 +15,7 @@ import type { DriftItem } from '@/lib/calendarDrift';
 import { SessionEditModal } from './SessionEditModal';
 import { GcalEventEditModal } from './GcalEventEditModal';
 import { MfaModal } from './MfaModal';
-import { adminFetch, logout, SIGN_OUT_ERROR } from './api';
+import { adminFetch, logoutWithMessage } from './api';
 import { useIsPhone } from './useIsPhone';
 import { useSessionPanel, SessionPanelHost } from './SessionPanelHost';
 import { OpenSessionContext } from './sessionOpen';
@@ -99,7 +99,8 @@ export function AdminShell() {
   }, []);
   // Returns an error message, or null after reloading to the sign-in screen.
   const signOutEverywhere = useCallback(async (opts?: { removePasskeys?: boolean }): Promise<string | null> => {
-    if (!(await logout(opts))) return SIGN_OUT_ERROR;
+    const err = await logoutWithMessage(opts);
+    if (err) return err;
     window.location.reload();
     return null;
   }, []);

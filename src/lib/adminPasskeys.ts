@@ -4,7 +4,7 @@ import { rateLimit } from '@/lib/rateLimit';
 import { rateLimitDurable } from '@/lib/rateLimitDurable';
 import { supabaseAdmin } from '@/lib/supabase';
 import { SITE_URL } from '@/practice.config';
-import { passkeyPausedEmail, sendAdminPasswordEmail } from '@/lib/adminPasswordEmail';
+import { passkeyPausedEmail, passkeysAllRemovedEmail, sendAdminPasswordEmail } from '@/lib/adminPasswordEmail';
 
 // Passkey sign-in (Face ID / Touch ID) for the dashboard. A passkey is
 // "something you have" (the device's key) plus "something you are" (the
@@ -99,6 +99,7 @@ export async function storeChallenge(challenge: string, purpose: ChallengePurpos
  */
 export async function consumeChallenge(challenge: string, purpose: ChallengePurpose, bindingHash?: string, now = new Date()): Promise<boolean> {
   if (!challenge || challenge.length > 200) return false;
+  if (purpose === 'register' && !bindingHash) return false; // register challenges are always browser-bound
   try {
     const iso = now.toISOString();
     let q = supabaseAdmin
@@ -151,16 +152,27 @@ export function clearBindingCookie(res: NextResponse): NextResponse {
 }
 
 // ── Removing devices ────────────────────────────────────────────────────────
-/** Revoke every passkey (password reset / change, sign out everywhere). True when
- *  done or there is nothing to revoke (tables not set up); false on a real failure. */
-export async function revokeAllPasskeys(): Promise<boolean> {
+/**
+ * Remove every passkey (password reset / change, sign out everywhere) and, if
+ * any were active, tell the practice address. `ok` is false only on a real
+ * failure; tables not set up counts as "nothing to remove".
+ */
+export async function removeAllPasskeys(now = new Date()): Promise<{ ok: boolean; removed: number }> {
   try {
-    const { error } = await supabaseAdmin.from('admin_passkeys').update({ revoked_at: new Date().toISOString() }).is('revoked_at', null);
-    if (!error) return true;
-    return error.code === 'PGRST205' || error.code === '42P01';
+    const { data, error } = await supabaseAdmin.from('admin_passkeys').update({ revoked_at: now.toISOString() }).is('revoked_at', null).select('id');
+    if (error) return { ok: error.code === 'PGRST205' || error.code === '42P01', removed: 0 };
+    const removed = (data ?? []).length;
+    if (removed > 0) await sendAdminPasswordEmail(passkeysAllRemovedEmail(now, removed), `admin-passkeys-removed/${now.getTime()}`);
+    return { ok: true, removed };
   } catch {
-    return false;
+    return { ok: false, removed: 0 };
   }
+}
+
+/** Once per window: tell the practice address a Face ID / Touch ID cap has paused that sign-in method. */
+export async function announcePasskeyPaused(now = Date.now()): Promise<void> {
+  const first = rateLimit('passkey-paused-alert', 'all', 1, FAIL_WINDOW_MS) && await rateLimitDurable('passkey-paused-alert', 'all', 1, FAIL_WINDOW_MS);
+  if (first) await sendAdminPasswordEmail(passkeyPausedEmail(new Date(now)), `admin-passkey-paused/${Math.floor(now / FAIL_WINDOW_MS)}`);
 }
 
 // ── Device labels ───────────────────────────────────────────────────────────
@@ -211,8 +223,7 @@ export async function recordPasskeyFailure(now = Date.now()): Promise<boolean> {
     && await rateLimitDurable(FAIL_BUCKET, 'all', FAIL_LIMIT, FAIL_WINDOW_MS);
   if (ok) return false;
   memBlockedUntil = now + FAIL_WINDOW_MS;
-  const first = rateLimit('passkey-paused-alert', 'all', 1, FAIL_WINDOW_MS) && await rateLimitDurable('passkey-paused-alert', 'all', 1, FAIL_WINDOW_MS);
-  if (first) await sendAdminPasswordEmail(passkeyPausedEmail(new Date(now)), `admin-passkey-paused/${Math.floor(now / FAIL_WINDOW_MS)}`);
+  await announcePasskeyPaused(now);
   return true;
 }
 

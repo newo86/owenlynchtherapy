@@ -7,7 +7,7 @@ import {
   sessionCookieOptions,
 } from '@/lib/adminAuth';
 import { issueAdminSession } from '@/lib/adminSession';
-import { revokeAllPasskeys } from '@/lib/adminPasskeys';
+import { removeAllPasskeys } from '@/lib/adminPasskeys';
 import { rateLimit } from '@/lib/rateLimit';
 import { rateLimitDurable } from '@/lib/rateLimitDurable';
 import { isMfaEnabled, verifyStored } from '@/lib/adminMfa';
@@ -119,11 +119,15 @@ export async function DELETE(req: NextRequest) {
     // Optional body {removePasskeys: true}: also remove every Face ID / Touch ID device.
     let removePasskeys = false;
     try { removePasskeys = (await req.json())?.removePasskeys === true; } catch { /* no body */ }
-    if (removePasskeys && !(await revokeAllPasskeys())) {
-      return NextResponse.json({ error: 'Could not remove the sign-in devices. Nothing was changed; try again.' }, { status: 503, headers: noCache });
-    }
     if (!(await revokeAllAdminSessions())) {
       return NextResponse.json({ error: 'Could not sign out on all devices. Nothing was changed; try again.' }, { status: 503, headers: noCache });
+    }
+    // Sessions are ended first; only then are the devices removed, so the
+    // message above is never untrue. If this fails we say exactly what happened.
+    if (removePasskeys && !(await removeAllPasskeys()).ok) {
+      const res = NextResponse.json({ error: 'You were signed out everywhere, but the Face ID / Touch ID devices could not be removed. Sign in and remove them under Settings, Account, Sign-in devices.', signedOut: true }, { status: 503, headers: noCache });
+      res.cookies.set(ADMIN_COOKIE, '', sessionCookieOptions(0));
+      return res;
     }
   }
   const res = NextResponse.json({ ok: true }, { headers: noCache });

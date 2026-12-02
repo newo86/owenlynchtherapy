@@ -74,6 +74,39 @@ describe('passkeys on recovery', () => {
     expect((await reset(post('reset', { t: t.token, password: NEW_PW, confirm: NEW_PW, code: '123456' }))).status).toBe(200);
     expect(active()).toBe(0);
   });
+  it('a reset whose token is already used removes nothing', async () => {
+    const t = (await createResetToken())!;
+    await reset(post('reset', { t: t.token, password: NEW_PW, confirm: NEW_PW, code: '123456' }));
+    h.db.tables.admin_passkeys.push({ id: 'p3', revoked_at: null });
+    const again = await reset(post('reset', { t: t.token, password: 'another long password', confirm: 'another long password', code: '123456' }));
+    expect(again.status).toBe(400);
+    expect(active()).toBe(1);
+  });
+  it('a bulk removal emails the practice', async () => {
+    const t = (await createResetToken())!;
+    await reset(post('reset', { t: t.token, password: NEW_PW, confirm: NEW_PW, code: '123456' }));
+    const mail = h.sent.filter(m => m.subject === 'All sign-in devices were removed');
+    expect(mail).toHaveLength(1);
+    expect(mail[0].to).toBe(PRACTICE.email);
+    expect(mail[0].text).toContain('All Face ID / Touch ID sign-in devices were removed');
+  });
+  it('change: sessions end first; if device removal then fails the password is NOT changed and the message says so', async () => {
+    h.db = memorySupabase({ admin_credentials: [], admin_password_resets: [] }, [], ['admin_passkeys']);
+    const res = await change(post('change', { current: 'env-secret-for-tests', password: NEW_PW, confirm: NEW_PW, code: '123456', removePasskeys: true }));
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toMatch(/other devices were signed out, but .* not changed/);
+    expect(h.revoked).toBe(1);
+    expect(res.headers.get('set-cookie')).toContain('ol_admin_session=fresh-token');
+    expect(h.db.tables.admin_credentials ?? []).toHaveLength(0);
+  });
+  it('reset: a failed device removal after the claim says to ask for a new link', async () => {
+    h.db = memorySupabase({ admin_credentials: [], admin_password_resets: [] }, [], ['admin_passkeys']);
+    const t = (await createResetToken())!;
+    const res = await reset(post('reset', { t: t.token, password: NEW_PW, confirm: NEW_PW, code: '123456' }));
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toMatch(/new link/);
+    expect(h.db.tables.admin_credentials).toHaveLength(0);
+  });
   it('a wrong code during reset removes nothing', async () => {
     const t = (await createResetToken())!;
     await reset(post('reset', { t: t.token, password: NEW_PW, confirm: NEW_PW, code: '000000' }));
@@ -94,8 +127,8 @@ describe('reset', () => {
     const res = await reset(post('reset', { t: t.token, password: NEW_PW, confirm: NEW_PW, code: '123456' }));
     expect(res.status).toBe(200);
     expect(h.revoked).toBe(1);
-    expect(h.sent[0].subject).toBe('Your dashboard password was changed');
-    expect(h.sent[0].text).not.toContain(NEW_PW);
+    const changed = h.sent.find(m => m.subject === 'Your dashboard password was changed')!;
+    expect(changed.text).not.toContain(NEW_PW);
     expect(JSON.stringify(h.db.tables.admin_credentials)).not.toContain(NEW_PW);
     // single use
     const again = await reset(post('reset', { t: t.token, password: 'another long password', confirm: 'another long password', code: '123456' }));

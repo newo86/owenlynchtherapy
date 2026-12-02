@@ -243,6 +243,8 @@ export function demoRoute(world: DemoWorld, method: string, rawUrl: string, body
   const m = method.toUpperCase();
 
   if (m !== 'GET') {
+    if (path === '/api/admin/passkey/register/options') return ok({ options: { challenge: 'demo-challenge', rp: { id: 'localhost', name: 'Demo' }, user: { id: 'ZGVtbw', name: 'dashboard', displayName: 'Dashboard' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }], hints: ['client-device'] }, label: 'Test device' });
+    if (path === '/api/admin/passkey/register/verify') return ok({ ok: true, demo: true });
     if (path === '/api/admin/mark-attended') return ok({ ok: true, demo: true, paid: false, receipt_sent: false });
     if (path === '/api/admin/clients/fee') {
       let dry = false;

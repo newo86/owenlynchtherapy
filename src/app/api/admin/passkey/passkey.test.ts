@@ -52,7 +52,7 @@ import { POST as loginVerify } from './login/verify/route';
 import { GET as list } from './list/route';
 import { POST as remove } from './remove/route';
 import { GET as status } from './status/route';
-import { resetPasskeyLockForTests, cleanLabel } from '@/lib/adminPasskeys';
+import { resetPasskeyLockForTests, cleanLabel, consumeChallenge } from '@/lib/adminPasskeys';
 import { PRACTICE } from '@/practice.config';
 
 const ID1 = '11111111-1111-4111-8111-111111111111';
@@ -354,6 +354,19 @@ describe('sign in', () => {
     expect(await recordPasskeyFailure(1_000_001)).toBe(true);
     expect(h.sent.filter(m => m.subject === 'Face ID / Touch ID sign-in paused')).toHaveLength(1);
     expect(h.sent[0].text).toMatch(/password and code still work/i);
+  });
+  it('a register challenge can never be used up without the browser binding', async () => {
+    h.db.tables.admin_passkey_challenges.push(challengeRow({ challenge: 'r1', purpose: 'register', binding_hash: null }), challengeRow({ challenge: 'r2', purpose: 'register', binding_hash: 'h' }));
+    expect(await consumeChallenge('r1', 'register')).toBe(false);
+    expect(await consumeChallenge('r2', 'register')).toBe(false);
+    expect(await consumeChallenge('r2', 'register', 'wrong')).toBe(false);
+    expect(await consumeChallenge('r2', 'register', 'h')).toBe(true);
+  });
+  it('when the sign-in challenge cap trips, the practice is told once', async () => {
+    h.deny = ['passkey-login-options-all'];
+    expect((await loginOptions(post('login/options'))).status).toBe(429);
+    expect((await loginOptions(post('login/options'))).status).toBe(429);
+    expect(h.sent.filter(m => m.subject === 'Face ID / Touch ID sign-in paused')).toHaveLength(1);
   });
   it('caps challenges made account-wide', async () => {
     const orig = h.allow;

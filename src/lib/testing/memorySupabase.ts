@@ -3,7 +3,7 @@
 // maybeSingle). Test bench only.
 type Row = Record<string, unknown>;
 
-export function memorySupabase(initial: Record<string, Row[]> = {}, missing: string[] = []) {
+export function memorySupabase(initial: Record<string, Row[]> = {}, missing: string[] = [], failing: string[] = []) {
   const tables: Record<string, Row[]> = {};
   for (const [k, v] of Object.entries(initial)) tables[k] = v.map(r => ({ ...r }));
   let seq = 0;
@@ -15,6 +15,7 @@ export function memorySupabase(initial: Record<string, Row[]> = {}, missing: str
     let mode: 'many' | 'single' | 'maybe' = 'many';
     const run = () => {
       if (missing.includes(name)) return { data: null, error: { code: 'PGRST205', message: 'missing table' } };
+      if (failing.includes(name)) return { data: null, error: { code: 'XX000', message: 'boom' } };
       const rows = (tables[name] ??= []);
       if (op === 'insert') {
         const row = { id: `id-${++seq}`, ...payload };

@@ -28,6 +28,7 @@ export const PLATFORM_WORDS: Record<PlatformKind, string> = { face: 'Face ID', t
 // It grants nothing; the server checks the passkey itself.
 const HERE_KEY = 'ol_passkey_here';
 export function rememberPasskeyHere() { try { localStorage.setItem(HERE_KEY, '1'); } catch { /* private mode */ } }
+export function forgetPasskeyHere() { try { localStorage.removeItem(HERE_KEY); } catch { /* private mode */ } }
 export function passkeyIsHere(): boolean { try { return localStorage.getItem(HERE_KEY) === '1'; } catch { return false; } }
 
 /** Does this browser have a built-in Face ID / Touch ID style authenticator? */
@@ -87,12 +88,15 @@ export async function signInWithPasskey(options: LoginOptions, words: string): P
     response = await startAuthentication({ optionsJSON: options });
   } catch (err) {
     return cancelled(err)
-      ? { ok: false, cancelled: true, error: `${words === 'this device' ? 'This device' : words} didn’t finish, or this device isn’t set up for it yet. Try again, or use your password.` }
+      ? { ok: false, cancelled: true, error: `${words === 'this device' ? 'That' : words} didn’t finish, or this device isn’t set up for it yet. Try again, or use your password.` }
       : { ok: false, error: NOT_WORKED };
   }
   try {
     const res = await adminFetch('/api/admin/passkey/login/verify', { method: 'POST', body: JSON.stringify({ response }) });
     if (res.ok) { rememberPasskeyHere(); return { ok: true }; }
+    // The generic "not recognised" reply (unknown, removed or refused): stop
+    // defaulting to the passkey view on this device.
+    if (res.status === 401) forgetPasskeyHere();
     const json = await res.json().catch(() => ({})) as { error?: string };
     return { ok: false, error: json.error ?? NOT_WORKED };
   } catch {
@@ -115,7 +119,7 @@ export async function startAddPasskey(input: { password: string; code: string; l
 }
 
 /** Step 2: call DIRECTLY from the "Continue" tap. */
-export async function finishAddPasskey(options: RegOptions, label: string): Promise<PasskeyResult> {
+export async function finishAddPasskey(options: RegOptions, label: string, method = 'Face ID or Touch ID'): Promise<PasskeyResult> {
   let response;
   try {
     response = await startRegistration({ optionsJSON: options });
@@ -124,8 +128,8 @@ export async function finishAddPasskey(options: RegOptions, label: string): Prom
       return { ok: false, error: 'This device can already sign in with Face ID or Touch ID, shared from your other Apple device. Nothing to do.' };
     }
     return cancelled(err)
-      ? { ok: false, cancelled: true, error: 'That didn’t finish, or this device isn’t set up for Face ID or Touch ID yet. Nothing was changed.' }
-      : { ok: false, error: 'This device could not make a passkey. Nothing was changed.' };
+      ? { ok: false, cancelled: true, error: `That didn’t finish, or this device isn’t set up for ${method} yet. Nothing was changed.` }
+      : { ok: false, error: `This device couldn’t set up ${method}. Nothing was changed.` };
   }
   try {
     const res = await adminFetch('/api/admin/passkey/register/verify', { method: 'POST', body: JSON.stringify({ response, label }) });

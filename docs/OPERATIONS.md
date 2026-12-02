@@ -419,6 +419,7 @@ any other device uses the password and Authenticator code exactly as before.
 - **Recovery removes them:** "Forgot password" removes every device;
   Change password and **Sign out everywhere** have an "Also remove all Face
   ID / Touch ID devices" tick (off for change, on for sign-out everywhere).
+- The "New sign-in to your dashboard" email (every sign-in, password or Face ID / Touch ID) now also says to remove any sign-in device you don't recognise.
 - **Local development:** `next dev` allows `http://localhost:3000`; if you run
   on another port, set `PORT` to match.
 - **iCloud Keychain** syncs a passkey between Apple devices on one Apple
