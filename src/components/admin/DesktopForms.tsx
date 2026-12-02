@@ -1,14 +1,15 @@
 'use client';
 
 // Desktop Forms (Sage Diary), built to the prototype's `forms()` view: one row
-// per form with "Send to a client" and "Download PDF". What exists today:
+// per form, EVERY row with the same two buttons, "Send" and "PDF":
 //  - Intake form: Send opens the existing "Add a client" flow (it makes the
 //    private intake link and emails it after you confirm); PDF is the blank.
-//  - Therapeutic agreement, Privacy policy: PDFs only (the agreement goes with
-//    the intake form).
-//  - Values and Therapy preferences questionnaires: Send goes to the existing
-//    "Send a questionnaire" panel below (link or email, test mode, send to all,
-//    each with its confirm); there is no blank PDF of these.
+//  - Therapeutic agreement, Privacy policy: Send picks a client and opens the
+//    existing "sign the agreement again" confirm (it emails BOTH documents with
+//    the agree link, and says so); PDF is the document as now.
+//  - Values, Therapy preferences (C-NIP-2), OCI-R: Send goes to the existing
+//    "Send a questionnaire" panel below with that questionnaire chosen (link or
+//    email, test mode, each with its confirm); PDF is a blank printable copy.
 // Between: "Sign the agreement again" (AgreementCard). Below: that panel and the questionnaire results (also shown on each client's
 // page), and the intake forms received / waiting.
 
@@ -16,6 +17,8 @@ import { useState } from 'react';
 import { downloadAdminPdf } from './api';
 import { Analytics } from './Analytics';
 import { AgreementCard } from './AgreementCard';
+import { AgreementConfirm, type Recipient } from './AgreementConfirm';
+import { AgreementSendPicker } from './AgreementSendPicker';
 import { DesktopPage } from './DesktopPage';
 import { FormsTable } from './FormsTable';
 import type { ClientRow, SubmissionRow, TokenRow, FormsTab } from './types';
@@ -29,18 +32,19 @@ interface Props {
   onNewClient: () => void;
 }
 
+type SendKind = 'intake' | 'agreement' | 'values' | 'cnip' | 'ocir';
 type Row = {
   id: string; title: string; desc: string;
-  send?: 'intake' | 'values' | 'cnip';
-  pdf?: { form: string; file: string };
-  note?: string;
+  send: SendKind;
+  pdf: { form: string; file: string };
 };
 const ROWS: Row[] = [
   { id: 'intake', title: 'Intake form', desc: 'Contact details, GP, what brings them', send: 'intake', pdf: { form: 'intake', file: 'intake-form-blank.pdf' } },
-  { id: 'agreement', title: 'Therapeutic agreement', desc: 'Fees, cancellations, confidentiality', pdf: { form: 'agreement', file: 'therapeutic-agreement.pdf' }, note: 'Sent with the intake form, or ask again below.' },
-  { id: 'privacy', title: 'Privacy policy', desc: 'How client information is kept and deleted', pdf: { form: 'privacy', file: 'privacy-policy.pdf' }, note: 'Sent with the intake form' },
-  { id: 'values', title: 'Values questionnaire', desc: 'What matters to them, at the start', send: 'values' },
-  { id: 'cnip', title: 'Therapy preferences (C–NIP–2)', desc: 'What they want from therapy', send: 'cnip' },
+  { id: 'agreement', title: 'Therapeutic agreement', desc: 'Fees, cancellations, confidentiality', send: 'agreement', pdf: { form: 'agreement', file: 'therapeutic-agreement.pdf' } },
+  { id: 'privacy', title: 'Privacy policy', desc: 'How client information is kept and deleted', send: 'agreement', pdf: { form: 'privacy', file: 'privacy-policy.pdf' } },
+  { id: 'values', title: 'Values questionnaire', desc: 'What matters to them, at the start', send: 'values', pdf: { form: 'values', file: 'values-questionnaire-blank.pdf' } },
+  { id: 'cnip', title: 'Therapy preferences (C–NIP–2)', desc: 'What they want from therapy', send: 'cnip', pdf: { form: 'cnip', file: 'therapy-preferences-cnip2-blank.pdf' } },
+  { id: 'ocir', title: 'Everyday experiences (OCI-R)', desc: 'How much some experiences have bothered them', send: 'ocir', pdf: { form: 'ocir', file: 'oci-r-blank.pdf' } },
 ];
 
 export function DesktopForms({ clients, submissions, tokens, formsTab, onNewClient }: Props) {
@@ -54,10 +58,15 @@ export function DesktopForms({ clients, submissions, tokens, formsTab, onNewClie
 /** The Forms page without its band (also the phone's Forms sub-page). */
 export function FormsBody({ clients, submissions, tokens, formsTab, onNewClient }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
-  const [preset, setPreset] = useState<{ kind: 'values' | 'cnip'; n: number } | undefined>();
+  const [preset, setPreset] = useState<{ kind: 'values' | 'cnip' | 'ocir'; n: number } | undefined>();
+  // "Send" on the agreement / privacy rows: pick a client, then the existing confirm.
+  const [picking, setPicking] = useState<Row | null>(null);
+  const [confirming, setConfirming] = useState<Recipient[] | null>(null);
 
-  function send(kind: 'intake' | 'values' | 'cnip') {
+  function send(row: Row) {
+    const kind = row.send;
     if (kind === 'intake') { onNewClient(); return; }
+    if (kind === 'agreement') { setPicking(row); return; }
     setPreset(p => ({ kind, n: (p?.n ?? 0) + 1 }));
     window.setTimeout(() => {
       const select = document.querySelector<HTMLElement>('.admin-qa-send select');
@@ -72,18 +81,31 @@ export function FormsBody({ clients, submissions, tokens, formsTab, onNewClient 
         {ROWS.map(r => (
           <div key={r.id} className="dt-lrow dt-lrow-static dt-lrow-forms">
             <div className="dt-grow"><b>{r.title}</b><div className="dt-soft">{r.desc}</div></div>
-            {r.send
-              ? <button type="button" className="dt-btn" aria-label={`Send ${r.title} to a client`} onClick={() => send(r.send!)}>Send to a client</button>
-              : <span className="dt-soft">{r.note}</span>}
-            {r.pdf ? (
-              <button type="button" className="dt-btn" disabled={busy === r.id} aria-label={`Download ${r.title} as a PDF`}
-                onClick={async () => { setBusy(r.id); await downloadAdminPdf(`/api/admin/forms/blank?form=${r.pdf!.form}`, r.pdf!.file); setBusy(null); }}>
-                {busy === r.id ? 'Preparing…' : 'Download PDF'}
-              </button>
-            ) : <span />}
+            <button type="button" id={`form-send-${r.id}`} className="dt-btn" aria-label={`Send ${r.title}`} onClick={() => send(r)}>Send</button>
+            <button type="button" className="dt-btn" disabled={busy === r.id} aria-label={`${r.title} as a PDF`}
+              onClick={async () => { setBusy(r.id); await downloadAdminPdf(`/api/admin/forms/blank?form=${r.pdf.form}`, r.pdf.file); setBusy(null); }}>
+              {busy === r.id ? 'Preparing…' : 'PDF'}
+            </button>
           </div>
         ))}
       </div>
+
+      {picking && (
+        <AgreementSendPicker
+          clients={clients}
+          documentName={picking.title}
+          onClose={() => setPicking(null)}
+          onChoose={r => { setConfirming([r]); setPicking(null); }}
+        />
+      )}
+      {confirming && (
+        <AgreementConfirm
+          recipients={confirming}
+          fallbackFocusId="form-send-agreement"
+          onClose={() => setConfirming(null)}
+          onSent={() => { /* the Sign-again card reloads its own statuses when it next opens */ }}
+        />
+      )}
 
       <AgreementCard clients={clients} />
 

@@ -8,7 +8,7 @@ import { KIND_PATHS, LINK_TTL_DAYS, newToken, type QuestionnaireKind } from './t
 // when asked, emails them. Shared by the single send and the bulk send.
 
 export type SendChoice = QuestionnaireKind | 'both';
-export const SEND_CHOICES: SendChoice[] = ['values', 'cnip', 'both'];
+export const SEND_CHOICES: SendChoice[] = ['values', 'cnip', 'ocir', 'both'];
 
 export function kindsFor(choice: SendChoice): QuestionnaireKind[] {
   return choice === 'both' ? ['values', 'cnip'] : [choice];

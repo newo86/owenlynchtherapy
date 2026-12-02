@@ -7,6 +7,9 @@ import type { ClientRow } from './types';
 import { DtDisclosure } from './DtDisclosure';
 import { useQuestionnaireResponses, type ResponseRow, type PendingRow } from './useQuestionnaireResponses';
 import { cnipChange } from '@/lib/questionnaires/beforeSession';
+import {
+  OCIR_ITEMS, OCIR_RESPONSES, OCIR_SUBSCALES, OCIR_COPYRIGHT, ocirScoresOf, ocirChange, type OcirAnswers,
+} from '@/lib/questionnaires/ocir';
 import { PRACTICE } from '@/practice.config';
 import {
   CNIP_SCALES, CNIP_ADDITIONAL, CNIP_ADDITIONAL_SHORT, scoreCnip, summariseCnip,
@@ -16,10 +19,10 @@ import {
   VALUES, LIFE_AREAS, valueName, valueDesc, areaGaps, type ValuesAnswers,
 } from '@/lib/questionnaires/values';
 
-type Kind = 'values' | 'cnip';
+type Kind = 'values' | 'cnip' | 'ocir';
 /** The practitioner's own test links: no client record behind them. */
 const TEST_ID = 'test';
-const KIND_LABEL: Record<Kind, string> = { values: 'Finding your values', cnip: 'Therapy preferences (C–NIP–2)' };
+const KIND_LABEL: Record<Kind, string> = { values: 'Finding your values', cnip: 'Therapy preferences (C–NIP–2)', ocir: 'Everyday experiences (OCI-R)' };
 
 /** `embedded`: inside the Forms page, where the sending tools come first and the
  *  results follow under a "Questionnaire results" heading. */
@@ -35,12 +38,14 @@ export function ClientQuestionnaireResults({ client }: { client: ClientRow }) {
   const responses = all.filter(r => r.client_id === client.id);
   const cnip = responses.filter(r => r.kind === 'cnip');
   const values = responses.filter(r => r.kind === 'values');
-  if (cnip.length === 0 && values.length === 0) {
+  const ocir = responses.filter(r => r.kind === 'ocir');
+  if (cnip.length === 0 && values.length === 0 && ocir.length === 0) {
     return <p className="dt-hint">No questionnaires completed yet. Send one from Forms; the results appear here.</p>;
   }
   return (
     <div className="admin-qa dt-qa">
       {cnip.length > 0 && <CnipSection responses={cnip} nameOf={nameOf} compact />}
+      {ocir.length > 0 && <OcirSection responses={ocir} nameOf={nameOf} compact />}
       {values.length > 0 && <ValuesSection responses={values} nameOf={nameOf} compact />}
     </div>
   );
@@ -110,9 +115,9 @@ export function Analytics({ clients, embedded = false, sendPreset }: { clients: 
       {embedded && <h2 className="admin-h2 admin-qa-resultshead">Questionnaire results</h2>}
 
       <div className="admin-qa-tabs" role="tablist" aria-label="Questionnaire">
-        {(['cnip', 'values'] as Kind[]).map(k => (
+        {(['cnip', 'values', 'ocir'] as Kind[]).map(k => (
           <button key={k} role="tab" aria-selected={tab === k} className={`admin-qa-tab${tab === k ? ' is-active' : ''}`} onClick={() => setTab(k)}>
-            {k === 'cnip' ? 'Preferences' : 'Values'}
+            {k === 'cnip' ? 'Preferences' : k === 'values' ? 'Values' : 'OCI-R'}
             <span className="admin-qa-count">{responses.filter(r => r.kind === k).length}</span>
           </button>
         ))}
@@ -121,7 +126,9 @@ export function Analytics({ clients, embedded = false, sendPreset }: { clients: 
       {loadState === 'ok' && (
         tab === 'cnip'
           ? <CnipSection responses={responses.filter(r => r.kind === 'cnip')} nameOf={nameOf} />
-          : <ValuesSection responses={responses.filter(r => r.kind === 'values')} nameOf={nameOf} />
+          : tab === 'ocir'
+            ? <OcirSection responses={responses.filter(r => r.kind === 'ocir')} nameOf={nameOf} />
+            : <ValuesSection responses={responses.filter(r => r.kind === 'values')} nameOf={nameOf} />
       )}
     </div>
   );
@@ -130,17 +137,18 @@ export function Analytics({ clients, embedded = false, sendPreset }: { clients: 
 // ── Sending ────────────────────────────────────────────────────────────────
 
 type SendChoice = Kind | 'both';
-const CHOICE_LABEL: Record<SendChoice, string> = { both: 'Both', cnip: 'C–NIP–2', values: 'Values' };
+const CHOICE_LABEL: Record<SendChoice, string> = { both: 'Both', cnip: 'C–NIP–2', values: 'Values', ocir: 'OCI-R' };
 const CHOICE_TEXT: Record<SendChoice, string> = {
   both: 'both questionnaires',
   cnip: KIND_LABEL.cnip,
   values: KIND_LABEL.values,
+  ocir: KIND_LABEL.ocir,
 };
 
 function ChoiceSeg({ value, onChange, labelId }: { value: SendChoice; onChange: (c: SendChoice) => void; labelId: string }) {
   return (
     <div className="admin-qa-seg" role="radiogroup" aria-labelledby={labelId}>
-      {(['both', 'values', 'cnip'] as SendChoice[]).map(k => (
+      {(['both', 'values', 'cnip', 'ocir'] as SendChoice[]).map(k => (
         <button key={k} type="button" role="radio" aria-checked={value === k} className={value === k ? 'is-on' : ''} onClick={() => onChange(k)}>
           {CHOICE_LABEL[k]}
         </button>
@@ -221,9 +229,9 @@ function SendPanel({ clients, onSent, initialKind }: { clients: ClientRow[]; onS
             {result.emailError ? <span className="admin-qa-warn">{result.emailError} </span> : null}
             {!result.emailed && 'Copy the link and send it however suits.'}
           </p>
-          {(['values', 'cnip'] as Kind[]).filter(k => result.urls[k]).map(k => (
+          {(['values', 'cnip', 'ocir'] as Kind[]).filter(k => result.urls[k]).map(k => (
             <div key={k} className="admin-qa-linkrow">
-              <span className="admin-qa-linklabel">{k === 'values' ? 'Values' : 'C–NIP–2'}</span>
+              <span className="admin-qa-linklabel">{k === 'values' ? 'Values' : k === 'cnip' ? 'C–NIP–2' : 'OCI-R'}</span>
               <code className="pii">{result.urls[k]}</code>
               <button type="button" className="admin-btn-secondary" onClick={() => copy(k)}>
                 {copied === k ? <><Check size={14} aria-hidden /> Copied</> : <><Copy size={14} aria-hidden /> Copy</>}
@@ -564,6 +572,85 @@ function CnipSection({ responses, nameOf, compact }: { responses: ResponseRow[];
       </details>
 
       <p className="admin-qa-foot">Scored with the UK cut-offs on the C–NIP–2 form (about 20% of people fall in each strong band). The scores start a conversation rather than set a plan: adopt, adapt, offer an alternative, or refer on. C–NIP–2 © Cooper &amp; Norcross, CC BY-NC-ND 4.0.</p>
+      </FullResults>
+    </section>
+  );
+}
+
+// ── OCI-R ──────────────────────────────────────────────────────────────────
+
+const fmtChange = (n: number, digits: number) => n === 0 ? 'no change' : `${n > 0 ? '+' : '−'}${Math.abs(n).toFixed(digits)}`;
+
+function OcirSection({ responses, nameOf, compact }: { responses: ResponseRow[]; nameOf: (id: string) => string; compact?: boolean }) {
+  const { clientIds, active, setClientId, history } = useClientPicker(responses);
+  const [sel, setSel] = useState('');
+  if (clientIds.length === 0) {
+    return <section className="admin-card"><p className="admin-empty">No OCI-R completions yet. Send one above; results appear here once the client finishes. Clients never see their scores.</p></section>;
+  }
+  const current = history.find(r => r.id === sel) ?? history[history.length - 1];
+  const idx = history.indexOf(current);
+  const prev = idx > 0 ? history[idx - 1] : null;
+  const scores = ocirScoresOf(current);
+  const prevScores = prev ? ocirScoresOf(prev) : null;
+  if (!scores) return <section className="admin-card"><p className="admin-empty">These answers could not be read.</p></section>;
+  const change = prevScores ? ocirChange(scores, prevScores) : null;
+  const answers = current.answers as OcirAnswers;
+
+  return (
+    <section className="admin-card admin-qa-detail" aria-labelledby="qa-ocir-h">
+      <div className="admin-qa-detailhead">
+        <h2 id="qa-ocir-h" className="admin-h2">OCI-R</h2>
+        <ClientSelect ids={clientIds} value={active} onChange={v => { setClientId(v); setSel(''); }} nameOf={nameOf} />
+      </div>
+      <Completions history={history} selected={current.id} onSelect={setSel} />
+
+      <div className="admin-qa-summary">
+        <h3 className="admin-h3">Summary</h3>
+        <p>
+          Total <b>{scores.total}</b> out of 72 · overall mean <b>{scores.overallMean.toFixed(2)}</b> out of 4.
+          {change && <> Since {formatDate(prev!.submitted_at)}: {fmtChange(change.total, 0)}.</>}
+        </p>
+        {scores.flagged
+          ? <p><span className="admin-qa-new">Flagged</span> Suggests OCD (total of 18 or more, or a subscale mean of 2.5 or more). This is not a diagnosis: it is a prompt for a conversation.</p>
+          : <p className="admin-qa-quiet">Below the cut-offs (total under 18 and every subscale mean under 2.5).</p>}
+      </div>
+
+      <FullResults compact={compact}>
+        <h3 className="admin-h3 admin-qa-resultshead">Subscales</h3>
+        <ul className="admin-qa-areas">
+          {OCIR_SUBSCALES.map((sc, i) => {
+            const s = scores.subscales[i];
+            const d = change ? change.subscales[i].mean : null;
+            return (
+              <li key={sc.id}>
+                <div className="admin-qa-areahead">
+                  <b>{sc.name}</b>
+                  {s.mean >= 2.5 && <span className="admin-qa-gap">At or above 2.5</span>}
+                </div>
+                <div className="admin-qa-bars" role="img" aria-label={`${sc.name}: mean ${s.mean.toFixed(2)} out of 4`}>
+                  <div className="admin-qa-bar"><div className="admin-qa-bartrack"><i style={{ width: `${(s.mean / 4) * 100}%` }} /></div><span>{s.mean.toFixed(2)}</span></div>
+                </div>
+                {d !== null && <p className="admin-qa-muted">Since {formatDate(prev!.submitted_at)}: {fmtChange(d, 2)}</p>}
+              </li>
+            );
+          })}
+        </ul>
+
+        <details className="admin-qa-block">
+          <summary>Every answer<Chevron /></summary>
+          <table className="admin-qa-items">
+            <tbody>
+              {OCIR_ITEMS.map((text, i) => (
+                <tr key={i}>
+                  <td>{i + 1}. {text}</td>
+                  <td className="admin-qa-num">{answers.items[i]} · {OCIR_RESPONSES[answers.items[i]]?.label}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+
+        <p className="admin-qa-foot">Subscales are means out of 4 (three items each); the overall mean is the total divided by 18. Suggests OCD at a total of 18 or more, or any subscale mean of 2.5 or more: a screen, never a diagnosis. {OCIR_COPYRIGHT}.</p>
       </FullResults>
     </section>
   );

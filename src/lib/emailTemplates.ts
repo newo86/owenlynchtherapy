@@ -370,7 +370,7 @@ export function buildPaymentPromptDigestHtml(input: PaymentPromptDigestInput): s
 
 export interface QuestionnaireEmailInput {
   firstName: string;
-  kind: 'values' | 'cnip';
+  kind: 'values' | 'cnip' | 'ocir';
   url: string;
   ttlDays: number;
 }
@@ -378,7 +378,9 @@ export interface QuestionnaireEmailInput {
 export function buildQuestionnaireHtml(input: QuestionnaireEmailInput): string {
   const firstName = escapeHtml(input.firstName);
   if (input.kind === 'values') return buildValuesQuestionnaireHtml(firstName, input.url, input.ttlDays);
-  const intro = `I&rsquo;d like therapy to fit you as well as it can. This short questionnaire asks how you&rsquo;d like a therapist to work with you. It takes about five minutes, there are no right or wrong answers, and we can talk through it together in a session.`;
+  const intro = input.kind === 'ocir'
+    ? `I&rsquo;m sending you a short questionnaire about some everyday experiences and how much they have bothered you in the past month. It takes about five minutes, there are no right or wrong answers, and we can talk through it together in a session.`
+    : `I&rsquo;d like therapy to fit you as well as it can. This short questionnaire asks how you&rsquo;d like a therapist to work with you. It takes about five minutes, there are no right or wrong answers, and we can talk through it together in a session.`;
   const button = 'Open the questionnaire';
   return emailShell(`
     <p style="color:#2A4D3C;font-size:16px;margin:0 0 16px;font-weight:400;">Hi ${firstName},</p>

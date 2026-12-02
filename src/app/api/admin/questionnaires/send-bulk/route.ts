@@ -27,7 +27,7 @@ type Outcome = 'sent' | 'already_sent' | 'skipped_recent' | 'skipped_no_email' |
 
 /**
  * POST /api/admin/questionnaires/send-bulk
- * body: { client_ids: string[], kind: 'values' | 'cnip' | 'both' }
+ * body: { client_ids: string[], kind: 'values' | 'cnip' | 'ocir' | 'both' }
  *
  * Emails questionnaire links to several clients, one email each. Only ACTIVE
  * clients with an email on their record are sent to; anyone already emailed

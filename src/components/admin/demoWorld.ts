@@ -348,6 +348,9 @@ function demoQuestionnaires(world: DemoWorld) {
   return [
     { id: 'demo-q2', client_id: 'demo-c1', kind: 'cnip', answers: cnip(2), scores: null, submitted_at: at(2) },
     { id: 'demo-q1', client_id: 'demo-c1', kind: 'cnip', answers: cnip(0), scores: null, submitted_at: at(10) },
+    // Two made-up OCI-R completions for the first demo client (second one flagged, checking highest).
+    { id: 'demo-q5', client_id: 'demo-c1', kind: 'ocir', answers: { items: [1,1,0,1,0,1,0,1,0,0,1,1,0,1,1,0,0,1] }, scores: null, submitted_at: at(8) },
+    { id: 'demo-q6', client_id: 'demo-c1', kind: 'ocir', answers: { items: [1,3,1,2,0,2,1,3,1,0,1,2,1,4,2,0,1,2] }, scores: null, submitted_at: at(1) },
     { id: 'demo-q3', client_id: 'demo-c1', kind: 'values', answers: values, scores: null, submitted_at: at(9) },
     // Sam Tester: one C–NIP–2 with the "something I'd dislike" box ticked (the flagged-answer line).
     { id: 'demo-q4', client_id: 'demo-c4', kind: 'cnip', answers: { ...cnip(4), additional: ['frequency', 'dislike'] }, scores: null, submitted_at: at(3) },

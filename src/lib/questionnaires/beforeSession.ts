@@ -9,12 +9,13 @@ import {
   CNIP_SCALES, CNIP_ADDITIONAL, ADDITIONAL_PHRASES, SUMMARY_CHIPS, scoreCnip,
   type CnipAnswers, type CnipScaleScore,
 } from './cnip';
+import { ocirScoresOf, highestSubscale } from './ocir';
 import { valueName, type ValuesAnswers } from './values';
 
 export interface QuestionnaireResponse {
   id: string;
   client_id: string;
-  kind: 'values' | 'cnip' | string;
+  kind: 'values' | 'cnip' | 'ocir' | string;
   answers: unknown;
   scores: unknown;
   submitted_at: string;
@@ -40,6 +41,13 @@ export interface BeforeSessionSummary {
     talkAbout: string[];
     /** They ticked "something I'd dislike or despise happening in therapy". */
     dislike: boolean;
+  };
+  /** Latest OCI-R: total, the "suggests OCD, not diagnostic" flag and the highest subscale. */
+  ocir: null | {
+    date: string;
+    total: number;
+    flagged: boolean;
+    highest: { name: string; mean: number };
   };
   values: null | {
     date: string;
@@ -96,6 +104,7 @@ export function beforeSessionSummary(
   const mine = responses.filter(r => r.client_id === client.id).sort(newestFirst);
   const cnipRows = mine.filter(r => r.kind === 'cnip');
   const valuesRow = mine.find(r => r.kind === 'values');
+  const ocirRow = mine.find(r => r.kind === 'ocir');
 
   let cnip: BeforeSessionSummary['cnip'] = null;
   const cnipNow = cnipRows[0] ? scoresOf(cnipRows[0]) : null;
@@ -131,7 +140,13 @@ export function beforeSessionSummary(
     }
   }
 
-  if (!cnip && !values) return null;
+  let ocir: BeforeSessionSummary['ocir'] = null;
+  const ocirScores = ocirRow ? ocirScoresOf(ocirRow) : null;
+  if (ocirRow && ocirScores) {
+    ocir = { date: ocirRow.submitted_at, total: ocirScores.total, flagged: ocirScores.flagged, highest: highestSubscale(ocirScores) };
+  }
+
+  if (!cnip && !values && !ocir) return null;
 
   // Dates: only sessions that really count (not cancelled, missed or deleted),
   // one per time slot.
@@ -158,6 +173,12 @@ export function beforeSessionSummary(
       nextBooked: after.length ? after[0].s.session_date : null,
     },
     cnip,
+    ocir,
     values,
   };
+}
+
+/** "3.0" for a whole or one-decimal mean, otherwise two decimals ("2.67"). */
+export function fmtMean(n: number): string {
+  return Math.abs(n * 10 - Math.round(n * 10)) < 1e-9 ? n.toFixed(1) : n.toFixed(2);
 }

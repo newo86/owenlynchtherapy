@@ -8,6 +8,7 @@ import { EMAIL_FROM, CONTACT_EMAIL, buildValuesResultsHtml } from '@/lib/emailTe
 import { SITE_URL } from '@/practice.config';
 import { checkQuestionnaireToken, QUESTIONNAIRE_KINDS, KIND_LABELS, type QuestionnaireKind } from '@/lib/questionnaires/tokens';
 import { parseCnipAnswers, scoreCnip } from '@/lib/questionnaires/cnip';
+import { parseOcirAnswers, scoreOcir } from '@/lib/questionnaires/ocir';
 import { parseValuesAnswers, areaGaps, valueName, valueDesc, LIFE_AREAS, type ValuesAnswers } from '@/lib/questionnaires/values';
 
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
@@ -24,7 +25,8 @@ const keepText = (s: string) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u00
  *
  * Validates the answers strictly, scores them on the server, claims the link
  * atomically (one completion per link) and stores the result. For the C–NIP–2
- * the response carries no scores: the client doesn't see them by design.
+ * the C–NIP–2 and the OCI-R the response carries no scores: the client doesn't
+ * see them by design.
  */
 export async function POST(req: NextRequest) {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
@@ -65,6 +67,11 @@ export async function POST(req: NextRequest) {
     if (!parsed) return NextResponse.json({ error: 'Please answer every row.' }, { status: 400, headers: noCache });
     answers = parsed;
     scores = scoreCnip(parsed);
+  } else if (kind === 'ocir') {
+    const parsed = parseOcirAnswers(body.answers);
+    if (!parsed) return NextResponse.json({ error: 'Please answer every statement.' }, { status: 400, headers: noCache });
+    answers = parsed;
+    scores = scoreOcir(parsed);
   } else {
     const parsed = parseValuesAnswers(body.answers, keepText);
     if (typeof parsed === 'string') return NextResponse.json({ error: parsed }, { status: 400, headers: noCache });
@@ -123,7 +130,7 @@ export async function POST(req: NextRequest) {
 
   // Values worksheet only: email the client their own copy of the results,
   // to the address on their record (never one taken from the request). The
-  // C–NIP–2 is never sent back: clients don't see those scores by design.
+  // C–NIP–2 and OCI-R are never sent back: clients don't see those scores by design.
   let emailedCopy = false;
   const clientEmail = client?.email?.trim();
   if (valuesAnswers && clientEmail) {
