@@ -137,7 +137,7 @@ export function Analytics({ clients, embedded = false, sendPreset }: { clients: 
 // ── Sending ────────────────────────────────────────────────────────────────
 
 type SendChoice = Kind | 'both';
-const CHOICE_LABEL: Record<SendChoice, string> = { both: 'Values + C–NIP–2', cnip: 'C–NIP–2', values: 'Values', ocir: 'OCI-R' };
+const CHOICE_LABEL: Record<SendChoice, string> = { both: 'Values + C\u2060–\u2060NIP\u2060–\u20602', cnip: 'C\u2060–\u2060NIP\u2060–\u20602', values: 'Values', ocir: 'OCI-R' };
 const CHOICE_TEXT: Record<SendChoice, string> = {
   both: 'the values and preferences questionnaires',
   cnip: KIND_LABEL.cnip,

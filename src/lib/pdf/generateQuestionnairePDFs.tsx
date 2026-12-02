@@ -65,7 +65,9 @@ export async function generateValuesBlankPDF(): Promise<Buffer> {
 
       <H1>1. Rate each value</H1>
       <P>Go with what feels true for you. Mark each one as very, quite or not so important.</P>
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 4 }}>
+      {/* One wrapper so the fixed header repeats only on the pages the rating list spans. */}
+      <View>
+      <View fixed style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 4 }}>
         {VALUE_RATINGS.map(r => <Text key={r} style={{ width: 70, fontSize: 8, textAlign: 'center', color: colors.mutedText }}>{RATING_LABELS[r]}</Text>)}
       </View>
       {VALUES.map(v => (
@@ -86,6 +88,7 @@ export async function generateValuesBlankPDF(): Promise<Buffer> {
           {VALUE_RATINGS.map(r => <View key={r} style={{ width: 70, alignItems: 'center' }}><View style={{ width: 13, height: 13, borderWidth: 0.9, borderColor: colors.deepForest, borderRadius: 2 }} /></View>)}
         </View>
       ))}
+      </View>
 
       <View break>
         <H1>2. Your top six</H1>
