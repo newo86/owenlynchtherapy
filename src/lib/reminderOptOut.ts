@@ -11,6 +11,9 @@ import { optOutSigningKey } from './signingKeys';
 
 const BASE_URL = SITE_URL;
 
+/** Hard end date for links signed with the old password-derived key: the end of 31 Dec 2026 (UTC). */
+export const LEGACY_OPTOUT_END = new Date('2027-01-01T00:00:00Z');
+
 function sign(clientId: string, key: string): string {
   return createHmac('sha256', key).update(`reminder-optout:${clientId}`).digest('base64url');
 }
@@ -32,7 +35,7 @@ export function reminderOptOutUrl(clientId: string): string | null {
 
 /** Verify an opt-out token and return the clientId it authorises, or null if
  *  the token is missing, malformed or the signature doesn't match. */
-export function verifyOptOutToken(token: string): string | null {
+export function verifyOptOutToken(token: string, now: Date = new Date()): string | null {
   const dot = token.lastIndexOf('.');
   if (dot <= 0) return null;
   const clientId = token.slice(0, dot);
@@ -42,10 +45,12 @@ export function verifyOptOutToken(token: string): string | null {
   if (key && matches(provided, sign(clientId, key))) return clientId;
 
   // Links already sitting in clients' inboxes were signed with the old
-  // password-derived key. Keep honouring them so "unsubscribe" never silently
-  // breaks; new emails only carry the new signature.
+  // password-derived key. Keep honouring them until LEGACY_OPTOUT_END so
+  // "unsubscribe" doesn't silently break; new emails only carry the new
+  // signature. After that date the old key is not accepted at all (it was the
+  // admin password, and a signature made with it must not outlive the need).
   const legacyKey = process.env.INTAKE_ADMIN_SECRET;
-  if (legacyKey && matches(provided, sign(clientId, legacyKey))) return clientId;
+  if (legacyKey && now.getTime() < LEGACY_OPTOUT_END.getTime() && matches(provided, sign(clientId, legacyKey))) return clientId;
 
   return null;
 }

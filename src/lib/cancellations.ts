@@ -18,6 +18,8 @@ export interface CancelFields {
   cancelled_by?: CancelledBy | string | null;
   cancellation_notice?: CancelNotice | string | null;
   fee_waived_at?: string | null;
+  /** Deleted as "booked by mistake" (sessions_deleted_at.sql): never a cancellation, fee or income. */
+  deleted_at?: string | null;
   /** This late cancellation used the client's free pass for the year (sessions_cancellations.sql). */
   free_pass_used?: boolean | null;
 }
@@ -40,7 +42,13 @@ export const OUTCOME_CHOICES: OutcomeChoice[] = [
 
 /** What kind of cancelled or missed session this is, or null for an ordinary one. */
 export type CancelKind = 'late' | 'free_pass' | 'free' | 'by_you' | 'no_show' | 'not_recorded';
+/** Deleted as "booked by mistake": deleted_at is set AND it is still cancelled (a session that came back to life is not deleted). */
+export function isDeleted(s: { status?: string; deleted_at?: string | null }): boolean {
+  return Boolean(s.deleted_at) && s.status === 'cancelled';
+}
+
 export function cancelKind(s: CancelFields): CancelKind | null {
+  if (isDeleted(s)) return null;
   if (s.status === 'no_show') return 'no_show';
   if (s.status !== 'cancelled') return null;
   if (s.cancelled_by === 'therapist') return 'by_you';
@@ -51,18 +59,38 @@ export function cancelKind(s: CancelFields): CancelKind | null {
 
 export const KIND_LABEL: Record<CancelKind, string> = {
   late: 'Late cancellation', free_pass: 'Late cancellation (free pass)', free: 'Cancelled in time', by_you: 'Cancelled by you',
-  no_show: 'No-show', not_recorded: 'Not recorded',
+  no_show: 'No\u2011show', not_recorded: 'Not recorded',
 };
 
 /** The small label on a "Not paid yet" row, or null. */
 export function owedLabel(s: CancelFields): string | null {
   const k = cancelKind(s);
-  return k === 'late' ? 'Late cancellation' : k === 'no_show' ? 'No-show' : null;
+  return k === 'late' ? 'Late cancellation' : k === 'no_show' ? 'No\u2011show' : null;
+}
+
+/** Can a payment be recorded for this session? Live sessions and no-shows, and late client
+ *  cancellations that are not free-pass or waived, whatever the date (a client may pay a
+ *  late-cancellation fee before the session time). Never a deleted session, a free
+ *  cancellation, one cancelled by Owen, a free pass, a waived fee, or a cancellation with
+ *  no recorded details. */
+export function feeCanBePaid(s: Pick<CancelFields, 'status' | 'cancelled_by' | 'cancellation_notice' | 'fee_waived_at' | 'deleted_at' | 'free_pass_used'>): boolean {
+  if (isDeleted(s)) return false;
+  if (s.fee_waived_at) return false;
+  if (s.status !== 'cancelled') return true;
+  return s.cancellation_notice === 'late' && s.cancelled_by !== 'therapist' && !s.free_pass_used;
+}
+
+/** Why a payment can't be recorded (for the 409 message): the waiver, or a cancellation without a fee. */
+export function cantBePaidMessage(s: { fee_waived_at?: string | null }): string {
+  return s.fee_waived_at
+    ? "This session's fee was waived. Undo the waiver to record a payment."
+    : "This session was cancelled without a fee, so it can't be marked paid.";
 }
 
 /** Past, unpaid, not waived, and either an ordinary session, a late
  *  cancellation or a no-show. Free cancellations and waived sessions drop out. */
 export function owesFee(s: CancelFields, now: Date): boolean {
+  if (isDeleted(s)) return false;
   if (s.payment_status === 'paid' || s.payment_status === 'refunded') return false;
   if (s.fee_waived_at) return false;
   if (new Date(s.session_date).getTime() > now.getTime()) return false;
@@ -79,7 +107,7 @@ export function outcomePatch(
   if (outcome === 'waive') return { fee_waived_at: iso };
   if (outcome === 'unwaive') return { fee_waived_at: null };
   if (outcome === 'no_show') {
-    return { status: 'no_show', cancelled_at: null, cancelled_by: null, cancellation_notice: null, fee_waived_at: null, free_pass_used: false };
+    return { status: 'no_show', cancelled_at: null, cancelled_by: null, cancellation_notice: null, fee_waived_at: null, free_pass_used: false, deleted_at: null };
   }
   const passed = opts.free_pass === true && opts.cancelled_by !== 'therapist' && opts.notice === 'late';
   const free = opts.cancelled_by === 'therapist' || opts.notice === 'early' || passed;
@@ -90,6 +118,7 @@ export function outcomePatch(
     cancellation_notice: opts.cancelled_by === 'therapist' ? null : (opts.notice ?? null),
     fee_waived_at: free ? iso : null,
     free_pass_used: passed,
+    deleted_at: null,
   };
 }
 
@@ -141,8 +170,8 @@ export function feeState(s: CancelFields): 'paid' | 'waived' | 'due' {
 }
 
 /** A prompt may be about this session: scheduled, attended, a no-show or a late cancellation; not waived. */
-export function promptableStatus(s: { status: string; cancellation_notice?: string | null; cancelled_by?: string | null; fee_waived_at?: string | null; free_pass_used?: boolean | null }): boolean {
-  if (s.fee_waived_at || s.free_pass_used) return false;
+export function promptableStatus(s: { status: string; cancellation_notice?: string | null; cancelled_by?: string | null; fee_waived_at?: string | null; free_pass_used?: boolean | null; deleted_at?: string | null }): boolean {
+  if (s.fee_waived_at || s.free_pass_used || isDeleted(s)) return false;
   if (s.status === 'scheduled' || s.status === 'attended' || s.status === 'no_show') return true;
   return s.status === 'cancelled' && s.cancellation_notice === 'late' && s.cancelled_by !== 'therapist';
 }
@@ -182,6 +211,7 @@ export function feeDueMissed(s: CancelFields): boolean {
  *  an unpaid cancellation never is; refunds never are. "attended" basis also counts fees that are due. */
 export function incomeCounts(s: CancelFields, basis: 'paid' | 'attended'): boolean {
   if (s.payment_status === 'refunded') return false;
+  if (isDeleted(s) && s.payment_status !== 'paid') return false;
   if (cancelKind(s) === 'free_pass') return false;
   if (s.status === 'cancelled' && s.payment_status !== 'paid') return basis === 'attended' && feeDueMissed(s);
   return basis === 'paid' ? s.payment_status === 'paid' : (s.status === 'attended' || feeDueMissed(s));

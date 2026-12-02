@@ -224,10 +224,11 @@ export function CalendarWeekGrid({
     try {
       const res = await adminFetch('/api/admin/sessions/delete', {
         method: 'POST',
-        body: JSON.stringify({ session_id: session.id }),
+        body: JSON.stringify({ session_id: session.id, mistake: true }),
       });
       if (!res.ok) {
-        setFlash({ id: session.id, text: 'Could not delete — try again' });
+        const j = await res.json().catch(() => ({})) as { error?: string };
+        setFlash({ id: session.id, text: j.error ?? 'Could not delete — try again' });
         return;
       }
       onReload();
@@ -238,14 +239,14 @@ export function CalendarWeekGrid({
     }
   }
 
-  async function deleteGcalEvent(gcalId: string) {
+  async function deleteGcalEvent(gcalId: string, start: string) {
     if (!confirm('Delete this event from Google Calendar?')) return;
     setBusyDeleteId(gcalId);
     setOpenCardId(null);
     try {
       const res = await adminFetch('/api/admin/sessions/delete', {
         method: 'POST',
-        body: JSON.stringify({ gcal_event_id: gcalId }),
+        body: JSON.stringify({ gcal_event_id: gcalId, gcal_start: start }),
       });
       if (!res.ok) {
         setFlash({ id: gcalId, text: 'Could not delete — try again' });
@@ -469,7 +470,7 @@ export function CalendarWeekGrid({
                         </button>
                         <button
                           className="admin-event-action-btn"
-                          onClick={ev => { ev.stopPropagation(); void deleteGcalEvent(e.gcalId!); }}
+                          onClick={ev => { ev.stopPropagation(); void deleteGcalEvent(e.gcalId!, e.start); }}
                           disabled={busyDeleteId === e.gcalId}
                           title="Delete event"
                         >

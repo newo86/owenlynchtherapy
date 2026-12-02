@@ -26,6 +26,8 @@ export interface SessionRow {
   fee_waived_at?: string | null;
   /** This late cancellation used the client's free pass for the year. */
   free_pass_used?: boolean | null;
+  /** Deleted as "booked by mistake" (sessions_deleted_at.sql). */
+  deleted_at?: string | null;
   notes: string | null;
   gcal_event_id?: string | null;
   /** Reminder log rows for this session (nested from session_reminders). */

@@ -56,7 +56,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ connected: true, events: display, changed, drift: drift ?? [] }, { headers: noCache });
   } catch (err: unknown) {
-    console.error('[admin/calendar] error:', err);
+    console.error('[admin/calendar] error:', err instanceof Error ? err.message : 'unknown');
     const msg = err instanceof Error ? err.message : 'Unknown error';
     return NextResponse.json({ connected: true, events: [], error: msg }, { status: 500, headers: noCache });
   }

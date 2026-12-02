@@ -9,7 +9,7 @@
 // opening a page or choosing an option emails nobody.
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { Bell, Receipt, Video, Wallet } from 'lucide-react';
+import { Bell, CalendarX, Pencil, Receipt, Video, Wallet } from 'lucide-react';
 import { PRACTICE } from '@/practice.config';
 import { formatClock24 } from '@/lib/dateUtils';
 import { adminFetch, displayFee } from '../api';
@@ -19,13 +19,17 @@ import { PayHow } from '../PayHow';
 import { PaidAmount, paidAmountCents } from '../PaidAmount';
 import { defaultPayChoice, type PayChoice } from '../paymentMethods';
 import { clockTime, dublinYmd, firstName, longDay, shortDay } from '../desktopToday';
-import { IconChart, IconClose, IconDone, IconForms, IconMail, IconMoney, IconMove, IconTrash } from '../sage';
+import { IconChart, IconClose, IconDone, IconForms, IconMail, IconMoney, IconMove, IconTrash, IconChevronRight } from '../sage';
 import type { FreeTimes } from '../useFreeTimes';
 import type { ClientRow, SessionRow } from '../types';
 import { OutcomeChooser } from '../OutcomeChooser';
-import { cancelKind, KIND_LABEL } from '@/lib/cancellations';
+import { cancelKind, KIND_LABEL, feeCanBePaid } from '@/lib/cancellations';
 import { setReceiptNotNeeded } from '../receiptActions';
 import { PhoneOpt } from './PhoneOpt';
+import { BeforeSession } from '../BeforeSession';
+import { DtDisclosure } from '../DtDisclosure';
+import { useSessionPrompt } from '../usePaymentPrompt';
+import { DeleteSessionConfirm } from '../DeleteSessionConfirm';
 import type { PhoneOption } from './SwipeRow';
 import { cancelSentence } from './phoneHelpers';
 
@@ -39,6 +43,8 @@ interface Props {
   onChanged: () => void;
   onToast: (text: string, undo?: () => void | Promise<void>, error?: boolean) => void;
   onOpenClientPage: () => void;
+  /** Open the client's page, scrolled to their questionnaire results. */
+  onOpenResults: () => void;
   /** The full session editor (SessionEditModal): other times and every detail. */
   onEditSession: () => void;
 }
@@ -46,7 +52,7 @@ interface Props {
 const PAY_LABEL: Record<PayChoice, string> = { revolut: 'Revolut', cash: 'Cash', card: 'Card' };
 const when = (iso: string) => `${new Date(iso).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Dublin' })}, ${formatClock24(iso)}`;
 
-export function PhoneSessionPage({ session, client, initialOption, free, onClose, onChanged, onToast, onOpenClientPage, onEditSession }: Props) {
+export function PhoneSessionPage({ session, client, initialOption, free, onClose, onChanged, onToast, onOpenClientPage, onOpenResults, onEditSession }: Props) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const heads = useRef(new Map<string, HTMLButtonElement>());
@@ -60,12 +66,15 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
   const [forms, setForms] = useState<{ values: boolean; cnip: boolean }>({ values: false, cnip: false });
   const [confirmForms, setConfirmForms] = useState(false);
 
+  const prompt = useSessionPrompt(session.id, session);
   const paid = session.payment_status === 'paid';
   const kind = cancelKind(session);
   const canRecordMissed = !paid && new Date(session.session_date) <= new Date();
   const viaStripe = paid && Boolean(session.stripe_payment_intent_id);
   const scheduled = session.status === 'scheduled';
   const cancelled = session.status === 'cancelled';
+  // A late cancellation or no-show that still owes its fee can be marked paid too.
+  const canMarkPaid = feeCanBePaid(session);
   const attended = session.status === 'attended';
   const online = session.session_format === 'online';
   const first = firstName(client.full_name);
@@ -130,6 +139,14 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
       });
       onClose();
     } catch { offline(); } finally { setBusy(false); }
+  }
+
+  async function askTomorrow() {
+    setBusy(true); setMsg(null);
+    const r = await prompt.snooze();
+    setBusy(false);
+    if (r.ok) { onChanged(); onToast(r.text); onClose(); }
+    else setMsg({ ok: false, text: r.text });
   }
 
   async function receiptNotNeeded() {
@@ -242,6 +259,9 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
     } catch { setMsg({ ok: false, text: 'No connection. The session is still booked.' }); } finally { setBusy(false); }
   }
 
+  // The Fix a mistake line names what is actually inside.
+  const fixSub = ['Edit', scheduled && 'cancel', !paid && session.payment_status !== 'refunded' && 'delete', paid && !session.receipt_sent_at && 'no receipt needed']
+    .filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()).replace(/, ([^,]*)$/, ' or $1').replace(/^Edit or /, 'Edit or ');
   const formCount = Number(forms.values) + Number(forms.cnip);
   const formNames = [forms.values && 'the Values questionnaire', forms.cnip && 'the Therapy preferences questionnaire'].filter(Boolean).join(' and ');
   const reminderLine = optedOut ? 'Reminders are turned off for this client'
@@ -254,18 +274,19 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
         <div className="ph-layer-head">
           <div>
             <h2 id={titleId} className="pii">{client.full_name}</h2>
-            <p>{longDay(ymd)}, {clockTime(session.session_date)} · {online ? 'Online' : 'In person'}</p>
+            <p>{longDay(ymd)}, {clockTime(session.session_date)} · <span className="nowrap">{online ? 'Online' : 'In person'}</span></p>
           </div>
           <button type="button" className="ph-close" ref={closeRef} onClick={onClose} aria-label="Close and go back"><IconClose /></button>
         </div>
 
         <div className="ph-layer-body">
+          <BeforeSession phone session={session} client={client} sessions={client.sessions} onOpenResults={onOpenResults} />
           {msg && <p className={`ph-msg${msg.ok ? '' : ' is-error'}`} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p>}
 
           <section className="ph-card" aria-label="Where this session stands">
             <ul className="ph-status">
               <li className={firstReminder ? 'is-ok' : ''}><Bell aria-hidden /> {reminderLine}</li>
-              <li className={paid ? 'is-ok' : ''}><Wallet aria-hidden /> {paid ? (viaStripe ? 'Paid by Stripe' : 'Paid') : cancelled ? 'Cancelled' : `Not paid yet · ${fee}`}</li>
+              <li className={paid ? 'is-ok' : ''}><Wallet aria-hidden /> {paid ? (viaStripe ? 'Paid by Stripe' : 'Paid') : cancelled && !canMarkPaid ? 'Cancelled' : `Not paid yet · ${fee}`}</li>
               {paid && <li className={session.receipt_sent_at ? 'is-ok' : ''}><Receipt aria-hidden /> {session.receipt_sent_at ? `Receipt sent ${when(session.receipt_sent_at)}` : session.receipt_not_needed_at ? 'No receipt needed' : 'No receipt sent'}</li>}
               {attended && <li className="is-ok"><IconDone /> Attended</li>}
               {kind && <li>{KIND_LABEL[kind]}{session.fee_waived_at ? ' · not charged' : ''}</li>}
@@ -273,13 +294,51 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
             </ul>
           </section>
 
-          <div className="ph-card">
-            <button type="button" className="ph-navrow" onClick={onOpenClientPage}>
-              <span className="ph-ic" aria-hidden><IconChart /></span>
-              <span className="ph-txt"><b><span className="pii">{first}</span>&rsquo;s page</b><span>Progress, sessions and payments</span></span>
-              <svg className="ph-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
-            </button>
-          </div>
+          {scheduled && (
+            <PhoneOpt icon={<IconDone />} title="Session done" sub="Then choose payment and receipt" open={openOpt === 'done'} onToggle={() => toggle('done')} headRef={reg('done')}>
+              {!paid && <PayHow value={payVia} onChange={setPayVia} disabled={busy} label="If they paid, how?" />}
+              <SessionDoneOptions variant="panel" session={session} client={client} busy={busy} onChoose={c => void done(c)} onCancel={() => setOpenOpt(null)} />
+            </PhoneOpt>
+          )}
+
+          {paid ? (
+            <PhoneOpt icon={<IconMoney />} title="Paid" sub="Already marked paid" open={openOpt === 'paid'} onToggle={() => toggle('paid')} headRef={reg('paid')}>
+              <p className="ph-note">This session is paid{viaStripe ? ' by Stripe' : ''}.</p>
+              {!viaStripe && <button type="button" className="ph-quiet" disabled={busy} onClick={() => void markUnpaid()}>Mark as not paid</button>}
+            </PhoneOpt>
+          ) : canMarkPaid && (
+            <PhoneOpt icon={<IconMoney />} title="Mark as paid" sub={`${fee} · no receipt is emailed`} open={openOpt === 'paid'} onToggle={() => toggle('paid')} headRef={reg('paid')}>
+              <PayHow value={payVia} onChange={setPayVia} disabled={busy} />
+              <PaidAmount phone open={amountOpen} text={amountText} onOpen={setAmountOpen} onText={setAmountText} usualCents={session.fee} disabled={busy} />
+              <button type="button" className="ph-do" disabled={busy || (amountOpen && amountCents === null)} onClick={() => void markPaid()}>{busy ? 'Saving…' : amountOpen && amountCents === null ? 'Mark as paid' : `Mark ${amountCents !== null ? displayFee(amountCents) : fee} as paid`}</button>
+              <p className="ph-note">No email goes to <span className="pii">{first}</span>.</p>
+            </PhoneOpt>
+          )}
+          {!paid && canMarkPaid && prompt.inPrompt && (prompt.snoozed
+            ? <p className="ph-note ph-quiet-line">Asking again tomorrow morning.</p>
+            : <button type="button" className="ph-quiet ph-quiet-btn" disabled={busy} onClick={() => void askTomorrow()}>Ask me tomorrow</button>)}
+          {paid && (
+            <PhoneOpt icon={<IconMail />} title={session.receipt_sent_at ? 'Resend receipt' : 'Email receipt'}
+              sub={session.receipt_sent_at ? `Last sent ${when(session.receipt_sent_at)}` : 'Not sent yet'}
+              open={openOpt === 'receipt'} onToggle={() => toggle('receipt')} headRef={reg('receipt')}>
+              <p className="ph-note">Email a receipt for {fee} to <span className="pii">{client.email}</span>?</p>
+              <button type="button" className="ph-do" disabled={busy || !client.email} onClick={() => void sendReceipt()}>
+                {busy ? 'Sending…' : session.receipt_sent_at ? 'Send it again' : 'Send receipt'}
+              </button>
+            </PhoneOpt>
+          )}
+
+          {canRecordMissed && (
+            <PhoneOpt icon={<IconMove />} title={kind === 'not_recorded' ? 'Add cancellation details' : 'Cancelled or missed'}
+              sub="Cancelled, didn’t come, or not charging" open={openOpt === 'missed'} onToggle={() => toggle('missed')} headRef={reg('missed')}>
+              <OutcomeChooser session={session} clientSessions={client.sessions} who={first} hideHeading onCancel={() => setOpenOpt(null)}
+                onDone={d => {
+                  onChanged();
+                  onToast(d.text, d.undo ? async () => { await d.undo!(); onChanged(); } : undefined);
+                  onClose();
+                }} />
+            </PhoneOpt>
+          )}
 
           {scheduled && (
             <PhoneOpt icon={<IconMove />} title="Reschedule" sub="Pick a new free time" open={openOpt === 'reschedule'} onToggle={() => toggle('reschedule')} headRef={reg('reschedule')}>
@@ -298,7 +357,7 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
                     )}
               {chosen && <button type="button" className="ph-do" disabled={busy} onClick={() => void move()}>{busy ? 'Moving…' : `Move to ${shortDay(chosenSlot)}, ${chosenSlot.slice(11, 16)}`}</button>}
               <p className="ph-note">No email goes to <span className="pii">{first}</span>; let them know yourself.</p>
-              <button type="button" className="ph-linkbtn" onClick={onEditSession}>Other time, or edit details</button>
+              <button type="button" className="ph-linkbtn" onClick={onEditSession}>Edit time, format, fee and notes</button>
             </PhoneOpt>
           )}
 
@@ -322,20 +381,6 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
             </PhoneOpt>
           )}
 
-          {paid ? (
-            <PhoneOpt icon={<IconMoney />} title="Paid" sub="Already marked paid" open={openOpt === 'paid'} onToggle={() => toggle('paid')} headRef={reg('paid')}>
-              <p className="ph-note">This session is paid{viaStripe ? ' by Stripe' : ''}.</p>
-              {!viaStripe && <button type="button" className="ph-quiet" disabled={busy} onClick={() => void markUnpaid()}>Mark as not paid</button>}
-            </PhoneOpt>
-          ) : !cancelled && (
-            <PhoneOpt icon={<IconMoney />} title="Mark as paid" sub={`${fee} · no receipt is emailed`} open={openOpt === 'paid'} onToggle={() => toggle('paid')} headRef={reg('paid')}>
-              <PayHow value={payVia} onChange={setPayVia} disabled={busy} />
-              <PaidAmount phone open={amountOpen} text={amountText} onOpen={setAmountOpen} onText={setAmountText} usualCents={session.fee} disabled={busy} />
-              <button type="button" className="ph-do" disabled={busy || (amountOpen && amountCents === null)} onClick={() => void markPaid()}>{busy ? 'Saving…' : amountOpen && amountCents === null ? 'Mark as paid' : `Mark ${amountCents !== null ? displayFee(amountCents) : fee} as paid`}</button>
-              <p className="ph-note">No email goes to <span className="pii">{first}</span>.</p>
-            </PhoneOpt>
-          )}
-
           {upcoming && !optedOut && (
             <div className="ph-opt">
               <button type="button" className="ph-opt-head" ref={reminderTile} onClick={() => setReminderOpen(true)}>
@@ -346,36 +391,43 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
             </div>
           )}
 
+          <div className="ph-card">
+            <button type="button" className="ph-navrow" onClick={onOpenClientPage}>
+              <span className="ph-ic" aria-hidden><IconChart /></span>
+              <span className="ph-txt"><b><span className="pii">{first}</span>&rsquo;s page</b><span>Progress, sessions and payments</span></span>
+              <svg className="ph-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
+            </button>
+          </div>
+
+          <DtDisclosure id="fix-a-mistake" title="Fix a mistake" sub={fixSub} defaultOpen={initialOption === 'cancel' || initialOption === 'delete'}>
+            <div className="ph-fix">
+          <div className="ph-opt">
+            <button type="button" className="ph-opt-head" onClick={onEditSession}>
+              <span className="ph-ic" aria-hidden><Pencil /></span>
+              <span className="ph-txt"><b>Edit</b><span>Time, format, fee and notes</span></span>
+              <span className="ph-chev" aria-hidden><IconChevronRight /></span>
+            </button>
+          </div>
+
           {scheduled && (
-            <PhoneOpt icon={<IconDone />} title="Session done" sub="Then choose payment and receipt" open={openOpt === 'done'} onToggle={() => toggle('done')} headRef={reg('done')}>
-              {!paid && <PayHow value={payVia} onChange={setPayVia} disabled={busy} label="If they paid, how?" />}
-              <SessionDoneOptions variant="panel" session={session} client={client} busy={busy} onChoose={c => void done(c)} onCancel={() => setOpenOpt(null)} />
+            <PhoneOpt danger icon={<CalendarX />} title="Cancel session" sub="Removes it from your diary, keeps the record" open={openOpt === 'cancel'} onToggle={() => toggle('cancel')} headRef={reg('cancel')}>
+              <p className="ph-note"><CancelText first={first} text={cancelSentence(client, session)} /></p>
+              <p className="ph-note">It is also removed from Google Calendar; if that can’t be done you’ll be told. No email goes to <span className="pii">{first}</span>.</p>
+              <button type="button" className="ph-do is-danger" disabled={busy} onClick={() => void cancelSession()}>{busy ? 'Cancelling…' : 'Cancel this session'}</button>
             </PhoneOpt>
           )}
 
-          {canRecordMissed && (
-            <PhoneOpt icon={<IconMove />} title={kind === 'not_recorded' ? 'Add cancellation details' : 'Cancelled or missed'}
-              sub="Cancelled, didn’t come, or not charging" open={openOpt === 'missed'} onToggle={() => toggle('missed')} headRef={reg('missed')}>
-              <OutcomeChooser session={session} clientSessions={client.sessions} who={first} hideHeading onCancel={() => setOpenOpt(null)}
-                onDone={d => {
-                  onChanged();
-                  onToast(d.text, d.undo ? async () => { await d.undo!(); onChanged(); } : undefined);
-                  onClose();
-                }} />
-            </PhoneOpt>
+          {!paid && session.payment_status !== 'refunded' && (
+          <PhoneOpt danger icon={<IconTrash />} title="Delete" sub="Booked by mistake" open={openOpt === 'delete'} onToggle={() => toggle('delete')} headRef={reg('delete')}>
+            <DeleteSessionConfirm phone sessionId={session.id} first={first} onKeep={() => setOpenOpt(null)}
+              onDeleted={cal => {
+                onChanged();
+                const gFail = cal === 'failed' || cal === 'not_connected';
+                onToast(gFail ? 'Deleted. Google Calendar could not be updated, so remove it there too.' : `Deleted ${first}’s session.`, undefined, gFail);
+                onClose();
+              }} />
+          </PhoneOpt>
           )}
-
-          {paid && (
-            <PhoneOpt icon={<IconMail />} title={session.receipt_sent_at ? 'Resend receipt' : 'Email receipt'}
-              sub={session.receipt_sent_at ? `Last sent ${when(session.receipt_sent_at)}` : 'Not sent yet'}
-              open={openOpt === 'receipt'} onToggle={() => toggle('receipt')} headRef={reg('receipt')}>
-              <p className="ph-note">Email a receipt for {fee} to <span className="pii">{client.email}</span>?</p>
-              <button type="button" className="ph-do" disabled={busy || !client.email} onClick={() => void sendReceipt()}>
-                {busy ? 'Sending…' : session.receipt_sent_at ? 'Send it again' : 'Send receipt'}
-              </button>
-            </PhoneOpt>
-          )}
-
           {paid && !session.receipt_sent_at && (
             <div className="ph-opt">
               <button type="button" className="ph-opt-head" disabled={busy}
@@ -389,13 +441,8 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
             </div>
           )}
 
-          {scheduled && (
-            <PhoneOpt danger icon={<IconTrash />} title="Cancel session" sub="Removes it from your diary, keeps the record" open={openOpt === 'cancel'} onToggle={() => toggle('cancel')} headRef={reg('cancel')}>
-              <p className="ph-note"><CancelText first={first} text={cancelSentence(client, session)} /></p>
-              <p className="ph-note">It is also removed from Google Calendar; if that can’t be done you’ll be told. No email goes to <span className="pii">{first}</span>.</p>
-              <button type="button" className="ph-do is-danger" disabled={busy} onClick={() => void cancelSession()}>{busy ? 'Cancelling…' : 'Cancel this session'}</button>
-            </PhoneOpt>
-          )}
+            </div>
+          </DtDisclosure>
         </div>
       </div>
 

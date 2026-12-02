@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cancelSentence, clampSwipe, nextScheduled, repeatClashes, repeatFor, settlesOpen, usualRepeat, startSlotFor, clashMessage, clashParts, slotAfterDateChange } from './phoneHelpers';
+import { cancelSentence, clampSwipe, firstFittingSlot, bookedAhead, nextScheduled, repeatClashes, repeatFor, settlesOpen, usualRepeat, startSlotFor, clashMessage, clashParts, slotAfterDateChange } from './phoneHelpers';
 import type { FreeSlot } from '../freeSlots';
 import type { ClientRow, SessionRow } from '../types';
 
@@ -97,5 +97,35 @@ describe('clashParts', () => {
     expect(clashParts('Jake')).toEqual({ before: 'That time clashes with ', name: 'Jake', after: '\u2019s session.' });
     expect(clashParts('Ronan online (Google)').name).toBe('Ronan online');
     expect(clashParts('A session').name).toBeUndefined();
+  });
+});
+
+describe('firstFittingSlot', () => {
+  const slot = (local: string, cadence: FreeSlot['cadence']): FreeSlot => ({ local, startMs: 0, cadence });
+  const list = [slot('2026-12-01T17:00', 'once'), slot('2026-12-01T18:00', 'fortnightly'), slot('2026-12-04T15:00', 'weekly')];
+  it('a weekly client gets the first time free every week', () => {
+    expect(firstFittingSlot(list, 'weekly')?.local).toBe('2026-12-04T15:00');
+  });
+  it('a fortnightly client gets the first time free every 2 weeks', () => {
+    expect(firstFittingSlot(list, 'biweekly')?.local).toBe('2026-12-01T18:00');
+  });
+  it('once fits any time; nothing fitting gives null', () => {
+    expect(firstFittingSlot(list, 'once')?.local).toBe('2026-12-01T17:00');
+    expect(firstFittingSlot([slot('2026-12-01T17:00', 'once')], 'weekly')).toBeNull();
+  });
+});
+
+describe('bookedAhead', () => {
+  const now = new Date('2026-12-01T12:00:00Z');
+  it('is null when nothing is booked ahead', () => {
+    expect(bookedAhead(client([s('a', '2026-11-24T16:00:00Z')]), now)).toBeNull();
+  });
+  it('reads the weekly rhythm and the next date', () => {
+    const c = client([s('a', '2026-12-08T16:00:00Z'), s('b', '2026-12-15T16:00:00Z')]);
+    expect(bookedAhead(c, now)).toEqual({ next: '2026-12-08T16:00:00Z', repeat: 'weekly' });
+  });
+  it('reads fortnightly, and a single session as once', () => {
+    expect(bookedAhead(client([s('a', '2026-12-08T16:00:00Z'), s('b', '2026-12-22T16:00:00Z')]), now)?.repeat).toBe('biweekly');
+    expect(bookedAhead(client([s('a', '2026-12-08T16:00:00Z')]), now)?.repeat).toBe('once');
   });
 });

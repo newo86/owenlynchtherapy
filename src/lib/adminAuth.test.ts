@@ -86,3 +86,50 @@ describe('requireAdmin', () => {
     expect((await auth.requireAdmin(reqWith(auth.createSessionToken()!)))?.status).toBe(401);
   });
 });
+
+describe('bearerMatches (cron secrets)', () => {
+  const SECRET = 'c'.repeat(40);
+  const bearer = (value: string | null, ip = '203.0.113.7') => new NextRequest('https://example.test/api/admin/reminders/run', {
+    headers: { ...(value ? { authorization: `Bearer ${value}` } : {}), 'x-real-ip': ip },
+  });
+
+  it('accepts the right secret', async () => {
+    const auth = await freshAuth();
+    expect(auth.bearerMatches(bearer(SECRET), SECRET)).toBe(true);
+  });
+
+  it('does not refuse by length (an outage is worse), but a missing secret never matches', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const auth = await freshAuth();
+    expect(auth.bearerMatches(bearer('short-secret'), 'short-secret')).toBe(true);
+    expect(auth.bearerMatches(bearer(SECRET), undefined)).toBe(false);
+    warn.mockRestore();
+  });
+
+  it('warns once per env var under 32 characters, naming it, without the secret in the log', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const auth = await freshAuth();
+    const mid = 'm'.repeat(20);
+    expect(auth.bearerMatches(bearer(mid), mid)).toBe(true);
+    expect(auth.bearerMatches(bearer(mid), mid)).toBe(true);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('CRON_SECRET is shorter than recommended');
+    auth.bearerMatches(bearer(mid), mid, 'SCHEDULE_READ_TOKEN');
+    expect(String(warn.mock.calls[1][0])).toContain('SCHEDULE_READ_TOKEN is shorter than recommended');
+    expect(String(warn.mock.calls[0][0])).not.toContain(mid);
+    warn.mockRestore();
+  });
+  it('wrong bearers are counted per IP and the IP is then refused, even with the right secret', async () => {
+    const auth = await freshAuth();
+    for (let i = 0; i < 10; i++) expect(auth.bearerMatches(bearer('wrong-' + i, '198.51.100.9'), SECRET)).toBe(false);
+    expect(auth.bearerMatches(bearer(SECRET, '198.51.100.9'), SECRET)).toBe(false);
+    // another address is unaffected
+    expect(auth.bearerMatches(bearer(SECRET, '198.51.100.10'), SECRET)).toBe(true);
+  });
+
+  it('no bearer header is not counted as a failed attempt', async () => {
+    const auth = await freshAuth();
+    for (let i = 0; i < 20; i++) expect(auth.bearerMatches(bearer(null, '198.51.100.20'), SECRET)).toBe(false);
+    expect(auth.bearerMatches(bearer(SECRET, '198.51.100.20'), SECRET)).toBe(true);
+  });
+});

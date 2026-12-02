@@ -15,7 +15,7 @@ import type { DriftItem } from '@/lib/calendarDrift';
 import { SessionEditModal } from './SessionEditModal';
 import { GcalEventEditModal } from './GcalEventEditModal';
 import { MfaModal } from './MfaModal';
-import { adminFetch, logout } from './api';
+import { adminFetch, logout, SIGN_OUT_ERROR } from './api';
 import { useIsPhone } from './useIsPhone';
 import { useSessionPanel, SessionPanelHost } from './SessionPanelHost';
 import { OpenSessionContext } from './sessionOpen';
@@ -74,6 +74,8 @@ export function AdminShell() {
   const [calStatus, setCalStatus] = useState<CalendarStatus | null>(null);
 
   const [openClient, setOpenClient] = useState<ClientRow | null>(null);
+  const [resultsFor, setResultsFor] = useState<string | null>(null);
+  const clearResultsFor = useCallback(() => setResultsFor(null), []);
   const [modalOpen, setModalOpen] = useState(false);
   const [, setLoadingAll] = useState(false);
   const [reminderHealth, setReminderHealth] = useState<ReminderHealth | null>(null);
@@ -94,6 +96,12 @@ export function AdminShell() {
   const [privacy, setPrivacy] = useState(false);
   useEffect(() => {
     try { setPrivacy(localStorage.getItem('ol_admin_privacy') === '1'); } catch {}
+  }, []);
+  // Returns an error message, or null after reloading to the sign-in screen.
+  const signOutEverywhere = useCallback(async (): Promise<string | null> => {
+    if (!(await logout())) return SIGN_OUT_ERROR;
+    window.location.reload();
+    return null;
   }, []);
   const togglePrivacy = useCallback(() => {
     setPrivacy(p => {
@@ -296,7 +304,7 @@ export function AdminShell() {
             privacy={privacy}
             onTogglePrivacy={togglePrivacy}
             onOpenMfa={() => setMfaOpen(true)}
-            onSignOut={() => { void logout().then(() => window.location.reload()); }}
+            onSignOut={signOutEverywhere}
             fullCalendar={fullCalendar}
             fullMoney={fullMoney}
             overlayOpen={Boolean(openClient || modalOpen || scheduleOpen || editSession || editGcalData || mfaOpen)}
@@ -392,6 +400,8 @@ export function AdminShell() {
                   onEditSession={(session, client) => setEditSession({ session, client })}
                   onOpenClient={setOpenClient}
                   onChanged={() => void reload()}
+                  focusClientId={resultsFor}
+                  onFocusHandled={clearResultsFor}
                 />
               )}
               {section === 'revenue' && (
@@ -423,7 +433,7 @@ export function AdminShell() {
                     privacy={privacy}
                     onTogglePrivacy={togglePrivacy}
                     onOpenMfa={() => setMfaOpen(true)}
-                    onSignOut={() => { void logout().then(() => window.location.reload()); }}
+                    onSignOut={signOutEverywhere}
                   />
                 </DesktopPage>
               )}
@@ -479,6 +489,7 @@ export function AdminShell() {
           client={editSession.client}
           onClose={() => setEditSession(null)}
           onSuccess={() => { reload(); }}
+          onOpenClient={setOpenClient}
         />
       )}
 
@@ -493,6 +504,7 @@ export function AdminShell() {
           onChanged={reload}
           onEditSession={(session, client) => setEditSession({ session, client })}
           onOpenClient={setOpenClient}
+          onOpenResults={c => { sp.dismiss(); setResultsFor(c.id); setSection('clients'); }}
         />
       )}
     </div>

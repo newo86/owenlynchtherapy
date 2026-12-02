@@ -293,6 +293,63 @@ Numbers 1–20 match the "20 ways someone hacks your vibecoded app" list.
   nosniff`, `Referrer-Policy`, `Permissions-Policy` set in next.config.ts.
 - **CSRF**: state-changing admin routes accept only POST/PUT/DELETE with
   the SameSite admin cookie, and check `Origin` where practical.
+- **Client data in the browser**: module-level client caches of clinical data (e.g. `useQuestionnaireResponses`) are cleared on sign-out and on session expiry, and never written to browser storage. Client-typed free text is `.pii` in privacy mode.
+
+### Audit checklist (full audit, 30 Nov 2026)
+Check these on every security review; each has a test or a place to look.
+
+- **Branch protection verified**: on GitHub, `main` requires a pull request
+  and the passing `security` workflow, with no force-pushes. Look at the
+  repo's branch settings; a hook or agent cannot prove it.
+- **Next.js release notes read**: after every Next.js upgrade, and at least
+  monthly, read the release notes and advisories (the Nov 2026 release
+  included) and run `npm audit`. The CI audit now fails on `high` and above.
+- **2FA and session rules**: setting up two-factor asks for the current
+  password again (`mfa/setup`); turning it on ends every session and gives
+  only this browser a new cookie (`mfa/enable`); "Forgot password?" gives the
+  same answer whether two-factor is on or off (and sends nothing when off);
+  the reset page still refuses without two-factor. "Sign out on all devices"
+  fails loudly if the revocation can't be saved. Every successful sign-in
+  emails the practice address only (time, no IP or device; failure never
+  blocks sign-in).
+- **Account-wide login cap**: 30 wrong passwords an hour across all IPs
+  (`admin-login-fail:all`, `src/lib/adminLoginLock.ts`). Only wrong passwords
+  count. Once tripped, sign-in is refused for the hour and one alert a day
+  goes to the practice address.
+- **A sign-in pause an attacker can trigger must not reveal account state in its reply body (timing may still differ slightly when a code is sent)**:
+  the paused reply is identical whatever was typed and whether or not 2FA is
+  on, and the checks run in constant shape (`session/route.ts`).
+- **Any account-wide limit can be used up by a stranger; write the
+  break-glass rows next to it.** For the sign-in cap: delete `rate_limits`
+  rows `admin-login-fail:all`, `admin-login-locked:admin`,
+  `admin-login-mfa:admin`, then redeploy.
+- **Lost-device runbook** exists and is current: docs/OPERATIONS.md, "Lost or
+  stolen phone".
+- **Legacy opt-out signature end date**: links signed with the old
+  `INTAKE_ADMIN_SECRET` key stop being accepted after 31 Dec 2026
+  (`LEGACY_OPTOUT_END`, `src/lib/reminderOptOut.ts`). After that date delete
+  the legacy branch.
+- **Backup re-auth**: `/api/admin/backup` is POST only, asks for the password
+  (and the 6-digit code when two-factor is on), is rate limited, emails a
+  notice to the practice address each time, and blanks live link tokens
+  (`src/lib/backupExport.ts`). A new table with a live token column is added
+  to `BLANKED_COLUMNS`.
+- **Purge paging**: `maintenance/purge-clinical` reads the "still active"
+  list in full, page by page (never cut off at 1,000 rows), aborts with
+  nothing deleted if any read fails, also purges intake submissions with no
+  client past the cutoff, and stays a dry run unless `CLINICAL_PURGE_ENABLED`
+  is `true`. `clients/delete` stops, loudly, if the intake deletion fails.
+- **Cron secrets**: `CRON_SECRET` and `SCHEDULE_READ_TOKEN` are recommended 32+
+  characters (not enforced, so a short one can't stop the crons; a warning is
+  logged under 32; `schedule-snapshot` itself still returns 503 under 32); wrong bearers are counted per IP
+  (`bearerMatches`, `src/lib/adminAuth.ts`).
+- **State changes are POST**: `maintenance/dedupe-sessions` (apply) and
+  `test-reminder` (sends email) need POST; GET never deletes or sends.
+- **No free text in public-form notification emails**: the waiting-list
+  email to the practice address carries the name and a dashboard link only;
+  anything a visitor typed freely stays in the dashboard.
+- **Logs**: Google OAuth and calendar errors log `dbError()` or `err.message`
+  only, never a whole error object (those can carry tokens or request data).
 
 ## Keeping this list current
 

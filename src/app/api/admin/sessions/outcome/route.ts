@@ -4,6 +4,7 @@ import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { removeSessionEvent } from '@/lib/googleSessionEvents';
 import { outcomePatch, freePassYear, freePassUsedIn, type CancelledBy, type CancelNotice, type OutcomeKind } from '@/lib/cancellations';
 import { isMissingColumn } from '@/lib/receiptNotNeeded';
+import { withOptionalColumns } from '@/lib/optionalColumns';
 
 // "Cancelled or missed" on an unpaid session. Body
 //   { session_id, outcome: 'cancelled' | 'no_show' | 'waive' | 'unwaive',
@@ -94,13 +95,9 @@ export async function POST(req: NextRequest) {
   const patch = outcomePatch(outcome, { cancelled_by: cancelledBy, notice, free_pass: freePass }, new Date(), session.cancelled_at ?? null);
   const write = (p: Record<string, unknown>) => supabaseAdmin
     .from('sessions').update(p).eq('id', sessionId).neq('payment_status', 'paid').select('id');
-  let { data: changed, error } = await write(patch);
-  if (error && !freePass && 'free_pass_used' in patch && (error.message ?? '').includes('free_pass_used') && isMissingColumn(error)) {
-    // The free-pass column is not there yet: everything else still works.
-    const { free_pass_used: _unused, ...rest } = patch;
-    void _unused;
-    ({ data: changed, error } = await write(rest));
-  }
+  // free_pass_used and deleted_at come from optional migrations: if the database
+  // doesn't have one yet, everything else still works (a pass itself needs its column).
+  const { data: changed, error } = await withOptionalColumns(patch, freePass ? ['deleted_at'] : ['free_pass_used', 'deleted_at'], write);
   if (error) {
     if (error.code === '23505') {
       return NextResponse.json({ error: `Their free pass for ${passYear} was already used on another session. Nothing was changed.` }, { status: 409, headers: noCache });

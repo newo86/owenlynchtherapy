@@ -1,4 +1,5 @@
 import { localDublinToUtcIso, utcToDublinLocal } from '@/lib/dateUtils';
+import { isIrishPublicHoliday } from '@/lib/irishHolidays';
 
 /**
  * Free-time finder for the phone home screen.
@@ -191,6 +192,8 @@ export function findFreeSlots(input: SlotInputs): FreeSlot[] {
   const out: FreeSlot[] = [];
   for (let i = 0; i < days; i++) {
     const ymd = addDays(today, i);
+    // Public holidays are never offered as free times.
+    if (isIrishPublicHoliday(ymd)) continue;
     const weekday = weekdayOf(ymd);
     for (const h of hours.filter(x => x.dayOfWeek === weekday)) {
       const open = toMinutes(h.opens);

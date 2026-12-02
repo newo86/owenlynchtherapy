@@ -137,7 +137,7 @@ export function Waitlist({ waitlist, onReload, rows = false }: Props) {
                 ) : (
                   <button type="button" className="dt-btn" disabled={busyId === w.id} onClick={() => act(w.id, 'waiting')}>Back to waiting</button>
                 )}
-                <RowActionsMenu rowId={w.id} ariaLabel="Actions for this person" sheetSub={<span className="pii">{w.full_name}</span>}
+                <RowActionsMenu rowId={w.id} ariaLabel="Spam or remove this person" triggerLabel="Spam or remove" sheetTitle="Spam or remove" sheetSub={<span className="pii">{w.full_name}</span>}
                   disabled={busyId === w.id} actions={waitActions(w.id)} />
               </div>
             </div>
@@ -223,7 +223,7 @@ export function Waitlist({ waitlist, onReload, rows = false }: Props) {
                         Back to waiting
                       </button>
                     )}
-                    <RowActionsMenu rowId={w.id} ariaLabel="Actions for this person" sheetSub={<span className="pii">{w.full_name}</span>}
+                    <RowActionsMenu rowId={w.id} ariaLabel="Spam or remove this person" triggerLabel="Spam or remove" sheetTitle="Spam or remove" sheetSub={<span className="pii">{w.full_name}</span>}
                       disabled={busyId === w.id} actions={waitActions(w.id)} />
                   </div>
                   {feedback?.id === w.id && (

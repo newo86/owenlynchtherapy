@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (err) {
-    console.error('[download-pdf] PDF generation error:', err);
+    console.error('[download-pdf] PDF generation error:', err instanceof Error ? err.message : 'unknown');
     return new Response(JSON.stringify({ error: 'Failed to generate PDF' }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },

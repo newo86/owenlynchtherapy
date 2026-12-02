@@ -162,7 +162,8 @@ export function buildDemoWorld(nowMs: number, opts: { calendarConnected?: boolea
         if (m.status === 'cancelled') s.gcal_event_id = null;
       }
       own.push(s);
-      if (unpaid) {
+      // Did they pay? only asks about sessions from the last 7 days; older unpaid ones are counted elsewhere.
+      if (unpaid && new Date(when).getTime() >= nowMs - 7 * 86_400_000) {
         prompts.push({
           session_id: s.id, session_date: when, fee: spec.fee,
           label: `${spec.name.split(' ')[0]} ${spec.name.split(' ')[1][0]}.`,
@@ -252,6 +253,23 @@ export function demoRoute(world: DemoWorld, method: string, rawUrl: string, body
     if (path === '/api/admin/payment-prompts') return ok({ ok: true, demo: true, outcome: 'paid', receipt_requested: false });
     if (path === '/api/admin/questionnaires/send') return ok({ ok: true, demo: true, urls: {}, emailed: true, email_error: null });
     if (path === '/api/admin/sessions') return ok({ ok: true, demo: true, calendarAdded: true });
+    // Edit and Delete change the fake world, so a screenshot can show the result.
+    if (path === '/api/admin/sessions/delete' || path === '/api/admin/sessions/update') {
+      let b: Record<string, unknown> = {};
+      try { b = JSON.parse(String(body ?? '{}')); } catch { /* none */ }
+      const s = world.sessions.find(x => x.id === b.session_id);
+      if (s && path.endsWith('/delete')) { s.status = 'cancelled'; s.deleted_at = new Date(world.nowMs).toISOString(); s.gcal_event_id = null; }
+      if (s && path.endsWith('/update')) {
+        if (typeof b.fee === 'number') s.fee = Math.round(b.fee * 100);
+        if (typeof b.notes === 'string') s.notes = b.notes || null;
+        if (b.session_format === 'online' || b.session_format === 'in_person') s.session_format = b.session_format;
+        if (typeof b.session_date === 'string') {
+          const ms = new Date(`${b.session_date}:00Z`).getTime(); // demo clock: treat the typed wall time as the shown time
+          if (!Number.isNaN(ms)) s.session_date = new Date(ms).toISOString();
+        }
+      }
+      return ok({ ok: true, demo: true, success: true, cancelled: 1, calendar: 'ok' });
+    }
     if (path === '/api/admin/sessions/receipt-not-needed') {
       let n = 1;
       try { const ids = JSON.parse(String(body ?? '{}')).session_ids; if (Array.isArray(ids)) n = ids.length; } catch { /* one */ }
@@ -337,5 +355,7 @@ function demoQuestionnaires(world: DemoWorld) {
     { id: 'demo-q2', client_id: 'demo-c1', kind: 'cnip', answers: cnip(2), scores: null, submitted_at: at(2) },
     { id: 'demo-q1', client_id: 'demo-c1', kind: 'cnip', answers: cnip(0), scores: null, submitted_at: at(10) },
     { id: 'demo-q3', client_id: 'demo-c1', kind: 'values', answers: values, scores: null, submitted_at: at(9) },
+    // Sam Tester: one C–NIP–2 with the "something I'd dislike" box ticked (the flagged-answer line).
+    { id: 'demo-q4', client_id: 'demo-c4', kind: 'cnip', answers: { ...cnip(4), additional: ['frequency', 'dislike'] }, scores: null, submitted_at: at(3) },
   ];
 }

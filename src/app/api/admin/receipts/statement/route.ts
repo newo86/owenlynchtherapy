@@ -65,7 +65,7 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (err) {
-    console.error('[receipts/statement] PDF error:', err);
+    console.error('[receipts/statement] PDF error:', err instanceof Error ? err.message : 'unknown');
     return new Response(JSON.stringify({ error: 'Failed to generate statement' }), {
       status: 500, headers: { 'Content-Type': 'application/json' },
     });

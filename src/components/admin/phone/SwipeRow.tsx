@@ -12,7 +12,7 @@ import { IconMove, IconForms, IconMoney, IconTrash } from '../sage';
 import { clampSwipe, settlesOpen } from './phoneHelpers';
 import type { ClientRow, SessionRow } from '../types';
 
-export type PhoneOption = 'reschedule' | 'forms' | 'paid' | 'cancel' | 'done' | 'reminder' | 'receipt' | 'missed';
+export type PhoneOption = 'reschedule' | 'forms' | 'paid' | 'cancel' | 'done' | 'reminder' | 'receipt' | 'missed' | 'delete';
 
 const ACTIONS: Array<{ opt: PhoneOption; label: string; icon: ReactNode; cls?: string }> = [
   { opt: 'reschedule', label: 'Move', icon: <IconMove /> },

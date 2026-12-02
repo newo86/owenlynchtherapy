@@ -77,6 +77,7 @@ interface PageProps {
 /** The body of a client's page (the sub-page frame comes from PhoneApp). */
 export function PhoneClientPage({ client, onOpenSession, onBook, onSendForms, onDetails, onChanged }: PageProps) {
   const rows = useOpenRow();
+  const [showAllAhead, setShowAllAhead] = useState(false);
   const now = new Date();
   const mine = dedupeSessions(client.sessions).filter(s => s.status !== 'cancelled');
   const soFar = mine.filter(s => new Date(s.session_date) <= now).length;
@@ -93,15 +94,24 @@ export function PhoneClientPage({ client, onOpenSession, onBook, onSendForms, on
         <div className="ph-stat"><b>{displayFee(owed)}</b><span>Not paid</span></div>
       </div>
 
+      <h3 className="ph-section-title" id="client-results">Questionnaire results</h3>
+      <ClientQuestionnaireResults key={client.id} client={client} />
+
       <h3 className="ph-section-title">Coming up</h3>
       <div className="ph-card" role="list" aria-label="Coming up">
         {ahead.length === 0 && <p className="ph-empty">Nothing booked.</p>}
-        {ahead.slice(0, 5).map(s => (
+        {(showAllAhead ? ahead : ahead.slice(0, 3)).map(s => (
           <div key={s.id} role="listitem">
             <SwipeRow s={s} c={client} meta="date" {...rows.props(s.id)} onOpen={opt => onOpenSession(s.id, opt)} />
           </div>
         ))}
       </div>
+
+      {ahead.length > 3 && (
+        <button type="button" className="ph-linkbtn" aria-expanded={showAllAhead} onClick={() => setShowAllAhead(a => !a)}>
+          {showAllAhead ? 'Show fewer' : `Show all (${ahead.length})`}
+        </button>
+      )}
 
       <div className="ph-btns">
         <button type="button" className="ph-smallbtn is-yellow" onClick={() => onBook(client.id)}>Book next session</button>
@@ -113,9 +123,6 @@ export function PhoneClientPage({ client, onOpenSession, onBook, onSendForms, on
       <ClientCancellations key={`cx-${client.id}`} client={client} onChanged={onChanged} phone />
 
       <ClientAgreement key={`ag-${client.id}`} client={client} phone />
-
-      <h3 className="ph-section-title">Questionnaire results</h3>
-      <ClientQuestionnaireResults key={client.id} client={client} />
 
       <div className="ph-card">
         <button type="button" className="ph-navrow" onClick={onDetails}>

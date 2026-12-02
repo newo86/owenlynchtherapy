@@ -1,3 +1,4 @@
+import { withOptionalColumns } from '@/lib/optionalColumns';
 import { supabaseAdmin } from '@/lib/supabase';
 import { utcToDublinLocal } from '@/lib/dateUtils';
 import { ONLINE_LOCATION, ONLINE_JOIN_LINE, inPersonAddressFor } from '@/lib/emailTemplates';
@@ -127,11 +128,9 @@ export async function applyDriftChoice(cal: CalLike, item: DriftItem, choice: Fi
       if (!item.sessionId || !item.eventId) return { ok: false, message: 'Missing details.' };
       const restore = (p: Record<string, unknown>) => supabaseAdmin.from('sessions').update(p)
         .eq('id', item.sessionId!).eq('status', 'cancelled').select('id');
-      const first = await restore({ status: 'scheduled', gcal_event_id: item.eventId, free_pass_used: false });
-      let { data } = first;
-      const { error } = first;
-      // Free-pass column not there yet: restore as before.
-      if (error && (error.message ?? '').includes('free_pass_used')) ({ data } = await restore({ status: 'scheduled', gcal_event_id: item.eventId }));
+      // free_pass_used / deleted_at are optional columns: a live session is neither.
+      const { data } = await withOptionalColumns({ status: 'scheduled', gcal_event_id: item.eventId, free_pass_used: false, deleted_at: null },
+        ['free_pass_used', 'deleted_at'], restore);
       return data?.length ? { ok: true, message: 'Brought back in the app.' } : { ok: false, message: 'That session has changed.' };
     }
 

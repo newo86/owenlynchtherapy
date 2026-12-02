@@ -187,3 +187,19 @@ describe('yearly free pass', () => {
     expect(state.updates[1]).not.toHaveProperty('free_pass_used');
   });
 });
+
+describe('outcome clears a stale deleted mark', () => {
+  it('a recorded cancellation or no-show also sets deleted_at null; waive does not touch it', async () => {
+    await call({ session_id: ID, outcome: 'no_show' });
+    expect(state.patch).toMatchObject({ deleted_at: null });
+    state.patch = null;
+    await call({ session_id: ID, outcome: 'waive' });
+    expect(state.patch).toEqual({ fee_waived_at: expect.any(String) });
+  });
+  it('before the deleted_at migration the write is retried without it', async () => {
+    state.updateQueue = [{ data: null, error: { message: 'column "deleted_at" of relation "sessions" does not exist' } }, { data: [{ id: ID }], error: null }];
+    const res = await call({ session_id: ID, outcome: 'no_show' });
+    expect(res.status).toBe(200);
+    expect(state.updates[state.updates.length - 1]).not.toHaveProperty('deleted_at');
+  });
+});

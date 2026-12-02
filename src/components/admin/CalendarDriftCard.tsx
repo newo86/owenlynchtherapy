@@ -6,7 +6,7 @@
 // choices as buttons; the server re-checks every choice before acting.
 
 import { useState } from 'react';
-import { utcToDublinLocal } from '@/lib/dateUtils';
+import { formatShortDay, utcToDublinLocal } from '@/lib/dateUtils';
 import type { DriftItem, DriftKind } from '@/lib/calendarDrift';
 import type { FixChoice } from '@/lib/calendarFix';
 import { adminFetch } from './api';
@@ -56,14 +56,28 @@ interface Props {
   bare?: boolean;
   /** Desktop: show at most this many differences (no "show more" here). */
   limit?: number;
+  /** "Needs a decision": one line per difference ("Aoife E. · Tue 24 Nov · Not in Google"); tapping it opens the explanation and the choices. */
+  oneLine?: boolean;
 }
 
-export function CalendarDriftCard({ items, onResolved, compact = false, bare = false, limit }: Props) {
+const SHORT: Record<DriftKind, string> = {
+  not_in_google: 'Not in Google', moved_in_google: 'Moved in Google',
+  cancelled_still_in_google: 'Still in Google', only_in_google: 'Only in Google',
+};
+/** "Aoife Example" becomes "Aoife E." */
+function shortName(full: string): string {
+  const [first, ...rest] = full.trim().split(/\s+/);
+  const last = rest[rest.length - 1];
+  return last ? `${first} ${last[0].toUpperCase()}.` : first;
+}
+
+export function CalendarDriftCard({ items, onResolved, compact = false, bare = false, limit, oneLine = false }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ key: string; msg: string } | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState(false);
+  const [openKey, setOpenKey] = useState<string | null>(null);
 
   if ((items.length === 0 || limit === 0) && !done) return null;
   const shown = limit !== undefined ? items.slice(0, limit) : all ? items : items.slice(0, SHOW_FIRST);
@@ -116,9 +130,21 @@ export function CalendarDriftCard({ items, onResolved, compact = false, bare = f
       {done && <p className="drift-done" role="status">{done}</p>}
       {!collapsed && <ul className="drift-list">
         {shown.map(i => (
-          <li key={i.key} className={`drift-item${bare ? ' is-notice' : ''}`}>
-            {bare && <span className="dt-ndot" aria-hidden />}
-            <div className={bare ? 'dt-notice-body' : undefined}>
+          <li key={i.key} className={`drift-item${oneLine ? ' nd-li' : bare ? ' is-notice' : ''}`}>
+            {oneLine && (
+              <button type="button" className="nd-row" aria-expanded={openKey === i.key}
+                onClick={() => setOpenKey(k => (k === i.key ? null : i.key))}>
+                <span className="nd-main">
+                  <b className="pii">{shortName(i.clientName)}</b>
+                  <span aria-hidden> · </span>{formatShortDay((i.appStart ?? i.googleStart) as string)}
+                  <span aria-hidden> · </span>{SHORT[i.kind]}
+                </span>
+                <span className="nd-chev" aria-hidden>›</span>
+              </button>
+            )}
+            {bare && !oneLine && <span className="dt-ndot" aria-hidden />}
+            {(!oneLine || openKey === i.key) && (
+            <div className={bare && !oneLine ? 'dt-notice-body' : oneLine ? 'nd-more' : undefined}>
             <p className="drift-line"><b className="pii">{i.clientName}</b> · {COPY[i.kind].line(i)}</p>
             <div className="drift-actions">
               {COPY[i.kind].actions.map(a => (
@@ -135,6 +161,7 @@ export function CalendarDriftCard({ items, onResolved, compact = false, bare = f
             </div>
             {problem?.key === i.key && <p className="drift-problem" role="alert">{problem.msg}</p>}
             </div>
+            )}
           </li>
         ))}
       </ul>}

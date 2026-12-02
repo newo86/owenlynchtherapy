@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Made-up data only. A tiny in-memory stand-in for the sessions/payments tables.
-const db = { payment_status: 'unpaid', ledger: [] as unknown[] };
+const db = { payment_status: 'unpaid', ledger: [] as unknown[], row: {} as Record<string, unknown>, writes: [] as Array<Record<string, unknown>>, ors: [] as string[], flip: true, statusBlocked: false };
 
 vi.mock('@/lib/supabase', () => ({
   dbError: (e: unknown) => String(e),
@@ -17,19 +17,21 @@ vi.mock('@/lib/supabase', () => ({
           void cols;
           return q;
         },
-        update: (patch: Record<string, unknown>) => { state.patch = patch; return q; },
+        update: (patch: Record<string, unknown>) => { state.patch = patch; db.writes.push(patch); return q; },
+        is: () => q,
+        or: (f: string) => { db.ors.push(f); return q; },
         eq: (k: string, v: unknown) => { state.conds[k] = v; return q; },
         single: async () => ({
-          data: { id: 's1', client_id: 'c1', fee: 8000, session_format: 'online', payment_status: db.payment_status, receipt_sent_at: null, session_date: '2026-11-24T16:00:00Z', clients: { id: 'c1', full_name: 'Test Client', email: 't@example.com' } },
+          data: { id: 's1', client_id: 'c1', status: 'scheduled', fee: 8000, session_format: 'online', payment_status: db.payment_status, receipt_sent_at: null, session_date: '2026-11-24T16:00:00Z', ...db.row, clients: { id: 'c1', full_name: 'Test Client', email: 't@example.com' } },
           error: null,
         }),
         then: (resolve: (v: unknown) => void) => {
           // Only the payment flip is conditional on payment_status.
           if (state.patch && 'payment_status' in state.patch) {
-            const ok = db.payment_status === state.conds.payment_status;
+            const ok = db.flip && db.payment_status === state.conds.payment_status;
             if (ok) db.payment_status = 'paid';
             resolve({ data: ok ? [{ id: 's1' }] : [], error: null });
-          } else resolve({ data: null, error: null });
+          } else resolve({ data: state.patch && 'status' in state.patch ? (db.statusBlocked ? [] : [{ id: 's1' }]) : null, error: null });
         },
       };
       return q;
@@ -42,7 +44,7 @@ vi.mock('@/lib/sendReceiptEmail', () => ({ sendReceiptEmail: async () => 'sent' 
 import { closeOutSession } from './closeOutSession';
 
 describe('closeOutSession: paid is recorded once', () => {
-  beforeEach(() => { db.payment_status = 'unpaid'; db.ledger = []; });
+  beforeEach(() => { db.payment_status = 'unpaid'; db.ledger = []; db.row = {}; db.writes = []; db.ors = []; db.flip = true; db.statusBlocked = false; });
 
   it('two simultaneous taps log exactly one ledger row, and both report paid', async () => {
     const [a, b] = await Promise.all([
@@ -67,6 +69,56 @@ describe('closeOutSession: paid is recorded once', () => {
     const r = await closeOutSession('s1', { record_payment: true, send_receipt: true });
     expect(r.ok && r.paid).toBe(false);
     expect(r.ok && r.receipt_sent).toBe(false);
+    expect(db.ledger).toHaveLength(0);
+  });
+});
+
+describe('closeOutSession: the attended write', () => {
+  beforeEach(() => { db.payment_status = 'unpaid'; db.ledger = []; db.row = {}; db.writes = []; db.ors = []; db.flip = true; db.statusBlocked = false; });
+  it('409 and nothing more when the status changed under us', async () => {
+    db.statusBlocked = true;
+    const r = await closeOutSession('s1', { record_payment: true });
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.status).toBe(409);
+    expect(db.ledger).toHaveLength(0);
+  });
+});
+
+describe('closeOutSession: sessions that owe no fee', () => {
+  beforeEach(() => { db.payment_status = 'unpaid'; db.ledger = []; db.row = {}; db.writes = []; db.ors = []; db.flip = true; db.statusBlocked = false; });
+
+  it.each([
+    ['a free cancellation', { status: 'cancelled', cancellation_notice: 'early', cancelled_by: 'client' }],
+    ['cancelled by Owen', { status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'therapist' }],
+    ['a waived fee', { status: 'no_show', fee_waived_at: '2026-12-01T10:00:00Z' }],
+  ])('409 for %s, nothing written', async (_n, row) => {
+    db.row = row;
+    const r = await closeOutSession('s1', { record_payment: true });
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.status).toBe(409);
+    expect(db.writes).toHaveLength(0);
+    expect(db.ledger).toHaveLength(0);
+  });
+
+  it('the message names a waiver', async () => {
+    db.row = { status: 'no_show', fee_waived_at: '2026-12-01T10:00:00Z' };
+    const r = await closeOutSession('s1', { record_payment: true });
+    expect(!r.ok && r.error).toMatch(/waived/);
+  });
+
+  it('a late client cancellation can be paid, and the update carries the late-notice guards', async () => {
+    db.row = { status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'client', free_pass_used: false };
+    const r = await closeOutSession('s1', { record_payment: true });
+    expect(r.ok && r.paid).toBe(true);
+    expect(db.ors).toContain('cancelled_by.is.null,cancelled_by.neq.therapist');
+    expect(db.ors).toContain('free_pass_used.is.null,free_pass_used.eq.false');
+  });
+
+  it('a cancellation landing at the same moment: nothing flips, the answer is 409, no ledger row', async () => {
+    db.flip = false;
+    const r = await closeOutSession('s1', { record_payment: true });
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.status).toBe(409);
     expect(db.ledger).toHaveLength(0);
   });
 });

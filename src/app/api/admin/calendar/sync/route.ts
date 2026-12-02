@@ -93,7 +93,7 @@ export async function GET(req: NextRequest) {
       { headers: { 'Cache-Control': 'no-store' } },
     );
   } catch (err: unknown) {
-    console.error('[calendar-sync-cron] error:', err);
+    console.error('[calendar-sync-cron] error:', err instanceof Error ? err.message : 'unknown');
     const msg = err instanceof Error ? err.message : 'Unknown error';
     return NextResponse.json({ ok: false, error: msg }, { status: 500 });
   }

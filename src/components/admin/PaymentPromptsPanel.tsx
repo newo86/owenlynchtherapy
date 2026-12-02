@@ -5,11 +5,14 @@
 // (/admin/intake?payprompt=<session>&choice=<choice>). The link carries no
 // secret: it only opens the matching confirmation here, once logged in.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { adminFetch } from './api';
 import {
   PaymentPromptsCard, type PaymentChoice, type PaymentPromptItem, type PendingChoice,
 } from './PaymentPromptsCard';
+
+// Client names in messages are blurred in privacy mode like everywhere else.
+const pii = (name: string) => <span className="pii">{name}</span>;
 
 const CHOICES: PaymentChoice[] = ['paid_receipt', 'paid_no_receipt', 'remind_tomorrow'];
 
@@ -57,12 +60,17 @@ interface Props {
   onOpenSession?: (sessionId: string) => void;
   /** Desktop: show at most this many prompts. */
   limit?: number;
+  /** "Needs a decision": draw the prompts yourself (one-line rows) instead of the card. The
+   *  card then shows only a prompt opened by the email link, so that confirmation still works. */
+  render?: (prompts: PaymentPromptItem[]) => ReactNode;
+  /** Read the list again when this changes (the dashboard reloaded). */
+  refreshOn?: unknown;
 }
 
-export function PaymentPromptsPanel({ onChanged, compact = false, bare = false, onCount, onOpenSession, limit }: Props) {
+export function PaymentPromptsPanel({ onChanged, compact = false, bare = false, onCount, onOpenSession, limit, render, refreshOn }: Props) {
   const [prompts, setPrompts] = useState<PaymentPromptItem[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [message, setMessage] = useState<{ kind: 'ok' | 'alert'; text: string } | null>(null);
+  const [message, setMessage] = useState<{ kind: 'ok' | 'alert'; text: React.ReactNode } | null>(null);
   // The email link is read once (and taken off the address bar) on first render.
   const [linked, setLinked] = useState<PendingChoice | null>(() => takeEmailLink());
 
@@ -76,7 +84,7 @@ export function PaymentPromptsPanel({ onChanged, compact = false, bare = false, 
     let alive = true;
     fetchPrompts().then(list => { if (alive && list) setPrompts(list); });
     return () => { alive = false; };
-  }, []);
+  }, [refreshOn]);
 
   // A link to a prompt that's already been dealt with: say so, don't act.
   const staleLink = Boolean(linked && prompts && !prompts.some(p => p.session_id === linked.sessionId));
@@ -91,10 +99,10 @@ export function PaymentPromptsPanel({ onChanged, compact = false, bare = false, 
         const res = await adminFetch('/api/admin/send-receipt', {
           method: 'POST', body: JSON.stringify({ session_id: sessionId }),
         });
-        const who = p.label;
-        if (res.ok) setMessage({ kind: 'ok', text: `The receipt for ${who} was emailed.` });
-        else if (res.status === 409) setMessage({ kind: 'ok', text: `The receipt for ${who} had already gone.` });
-        else setMessage({ kind: 'alert', text: `The receipt for ${who} didn't go out. It's still listed here, so you can try again.` });
+        const who = pii(p.label);
+        if (res.ok) setMessage({ kind: 'ok', text: <>The receipt for {who} was emailed.</> });
+        else if (res.status === 409) setMessage({ kind: 'ok', text: <>The receipt for {who} had already gone.</> });
+        else setMessage({ kind: 'alert', text: <>The receipt for {who} didn&apos;t go out. It&apos;s still listed here, so you can try again.</> });
         await reload();
         onChanged();
         return;
@@ -104,12 +112,12 @@ export function PaymentPromptsPanel({ onChanged, compact = false, bare = false, 
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) { setMessage({ kind: 'alert', text: json.error ? `That didn't save. ${json.error}` : "That didn't save. Nothing was changed." }); return; }
-      const who = p?.label ?? 'That session';
-      if (json.alreadyPaid) setMessage({ kind: 'ok', text: `${who} was already marked paid. Nothing was sent.` });
-      else if (json.outcome === 'snoozed') setMessage({ kind: 'ok', text: `OK, I'll ask again tomorrow morning about ${who}.` });
-      else if (json.receipt_requested && json.receipt_sent) setMessage({ kind: 'ok', text: `${who} is marked paid, and the receipt was emailed.` });
-      else if (json.receipt_requested) setMessage({ kind: 'alert', text: `${who} is marked paid, but the receipt didn't go out (it may have gone already, or emails are paused). You can send it from the session.` });
-      else setMessage({ kind: 'ok', text: `${who} is marked paid. No receipt sent.` });
+      const who = p ? pii(p.label) : 'That session';
+      if (json.alreadyPaid) setMessage({ kind: 'ok', text: <>{who} was already marked paid. Nothing was sent.</> });
+      else if (json.outcome === 'snoozed') setMessage({ kind: 'ok', text: <>OK, I&apos;ll ask again tomorrow morning about {who}.</> });
+      else if (json.receipt_requested && json.receipt_sent) setMessage({ kind: 'ok', text: <>{who} is marked paid, and the receipt was emailed.</> });
+      else if (json.receipt_requested) setMessage({ kind: 'alert', text: <>{who} is marked paid, but the receipt didn&apos;t go out (it may have gone already, or emails are paused). You can send it from the session.</> });
+      else setMessage({ kind: 'ok', text: <>{who} is marked paid. No receipt sent.</> });
       await reload();
       onChanged();
     } catch {
@@ -127,7 +135,16 @@ export function PaymentPromptsPanel({ onChanged, compact = false, bare = false, 
       {shown && (
         <div className={`admin-banner is-${shown.kind}`} role="status">{shown.text}</div>
       )}
-      {prompts && prompts.length > 0 && (
+      {prompts && prompts.length > 0 && render && (
+        <>
+          {initial && (
+            <PaymentPromptsCard key={`link-${initial.sessionId}`} prompts={prompts} busy={busy} bare limit={0}
+              initialConfirm={initial} onChoose={(id, c) => void choose(id, c)} />
+          )}
+          {render(prompts)}
+        </>
+      )}
+      {prompts && prompts.length > 0 && !render && (
         // Keyed on the link so the confirmation opens once the list has loaded.
         <PaymentPromptsCard
           key={initial ? `link-${initial.sessionId}` : 'list'}
