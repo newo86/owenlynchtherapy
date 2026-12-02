@@ -260,6 +260,9 @@ images, redirects, sitemap, analytics, and cookie controls.
   Klint, Matisse cut-outs, pop art), with calm coming from space, not muted
   colour. Liked af Klint's split-circle composition in Matisse's colours,
   with buttons and controls softer than the artwork.
+  In his dashboard, wherever a record opens there is Edit and Delete (Delete
+  confirms first), and an edit screen holds only what it edits: nothing that
+  lives elsewhere and no buttons that repeat other actions.
 - **Dislikes:** anything that looks AI-made, especially common AI fonts
   and an eyebrow label over every heading; the palettes "AI uses
   everywhere" (sage or forest with terracotta and cream, lavender, mint and

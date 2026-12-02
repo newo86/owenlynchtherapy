@@ -8,14 +8,15 @@ import { PRACTICE } from '@/practice.config';
 // can preview exactly what clients receive — no client records are touched
 // and nothing is logged to session_reminders. Admin session required.
 //
-// GET /api/admin/test-reminder?email=you@example.com[&kind=online|in_person|low_cost]
-// Omitting kind sends all three variants.
+// POST /api/admin/test-reminder?email=you@example.com[&kind=online|in_person|low_cost]
+// Omitting kind sends all three variants. POST because it sends email: a link
+// or prefetch must never trigger it.
 
 export const dynamic = 'force-dynamic';
 
 const KINDS: SessionKind[] = ['online', 'in_person', 'low_cost'];
 
-export async function GET(req: NextRequest) {
+export async function POST(req: NextRequest) {
   const denied = await requireAdmin(req);
   if (denied) return denied;
 

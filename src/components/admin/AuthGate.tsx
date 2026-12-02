@@ -1,5 +1,6 @@
 'use client';
 
+import { resetQuestionnaireResponses } from './useQuestionnaireResponses';
 import { useEffect, useState } from 'react';
 import { login, logout, checkSession } from './api';
 import { PRACTICE } from '@/practice.config';
@@ -23,6 +24,7 @@ export function AuthGate({ children }: Props) {
     // Ask the server whether this browser already holds a valid session cookie.
     checkSession().then(ok => { if (!cancelled) setAuthed(ok); });
     function onUnauth() {
+      resetQuestionnaireResponses();
       void logout();
       setAuthed(false);
       setError('Session expired — please sign in again.');
@@ -53,7 +55,6 @@ export function AuthGate({ children }: Props) {
           maxWidth: 420,
           borderRadius: 22,
         }}>
-          <p className="admin-eyebrow" style={{ marginBottom: 10 }}>{PRACTICE.practitionerName} · Admin</p>
           <h1 className="admin-h1" style={{ fontSize: 28, margin: '6px 0 4px' }}>{mfaStep ? 'Verify it’s you' : 'Sign in'}</h1>
           <p className="admin-subline">{mfaStep ? 'Enter the 6-digit code from your authenticator app.' : 'Enter your password to continue.'}</p>
           <form
@@ -67,8 +68,8 @@ export function AuthGate({ children }: Props) {
                 const res = await login(value.trim());
                 setBusy(false);
                 if (res.ok) { setValue(''); setCode(''); setAuthed(true); }
-                else if (res.mfaRequired) { setMfaStep(true); setError(''); }
-                else { setError('That password is not right.'); }
+                else if (res.mfaRequired) { setMfaStep(true); setError(res.error && /paused/i.test(res.error) ? res.error : ''); }
+                else { setError(res.error && /paused|too many/i.test(res.error) ? res.error : 'That password is not right.'); }
               } else {
                 if (!code.trim()) return;
                 setBusy(true);
@@ -95,7 +96,10 @@ export function AuthGate({ children }: Props) {
               />
               </>
             ) : (
+              <>
+              <label htmlFor="signin-code" style={{ display: 'block', fontSize: 14, margin: '0 0 6px' }}>6-digit code</label>
               <input
+                id="signin-code"
                 type="text"
                 inputMode="numeric"
                 autoComplete="one-time-code"
@@ -108,9 +112,10 @@ export function AuthGate({ children }: Props) {
                 className="admin-input"
                 style={{ letterSpacing: '0.4em', textAlign: 'center', fontSize: 18 }}
               />
+              </>
             )}
             {error && (
-              <p style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--sd-danger)' }}>{error}</p>
+              <p role="alert" style={{ margin: '10px 0 0', fontSize: 14, color: /paused/i.test(error) ? 'var(--sd-ink)' : 'var(--sd-danger)' }}>{error}</p>
             )}
             <button type="submit" disabled={busy} className="admin-btn-primary" style={{ marginTop: 18, width: '100%', justifyContent: 'center' }}>
               {busy ? (mfaStep ? 'Verifying…' : 'Signing in…') : (mfaStep ? 'Verify' : 'Continue')}

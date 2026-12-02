@@ -6,6 +6,7 @@
 // get it for free.
 
 import type { ReactNode } from 'react';
+import { IconChevronRight } from './sage';
 
 interface Props {
   title: string;
@@ -20,7 +21,7 @@ export function DtDisclosure({ title, sub, children, defaultOpen = false, id }: 
     <details className="dt-more" id={id} open={defaultOpen}>
       <summary className="dt-more-head">
         <span className="dt-more-txt"><b>{title}</b><span>{sub}</span></span>
-        <span className="dt-more-chev" aria-hidden>▾</span>
+        <span className="dt-more-chev" aria-hidden><IconChevronRight /></span>
       </summary>
       <div className="dt-more-body">{children}</div>
     </details>

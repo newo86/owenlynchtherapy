@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     .limit(50);
 
   if (error) {
-    console.error('[submissions list]', error);
+    console.error('[submissions list]', { code: error.code, message: error.message });
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 

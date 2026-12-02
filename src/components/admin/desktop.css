@@ -89,6 +89,33 @@
 .admin-root .dt-card[hidden] { display: none; }
 .admin-root .nd-sub { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--sd-ink); }
 .admin-root .dt-nd .admin-banner { margin: 0 0 12px; }
+/* One-line rows: "Aoife E. · Tue 24 Nov · €50 ›", the whole row a 44px+ button. */
+.admin-root .nd-group + .nd-group, .admin-root .dt-nd > * + .nd-group { margin-top: 14px; }
+.admin-root .nd-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.admin-root .nd-li { list-style: none; margin: 0; padding: 0; }
+.admin-root .nd-li + .nd-li { border-top: 1px solid var(--sd-line); }
+.admin-root .nd-row { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 4px; border: 0; background: transparent; color: var(--sd-ink); font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+.admin-root .nd-row:hover { background: color-mix(in srgb, var(--sd-action) 22%, transparent); }
+.admin-root .nd-row:focus-visible { outline: 2px solid var(--sd-ink); outline-offset: 1px; }
+.admin-root .nd-main { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.admin-root .nd-main b { font-weight: 600; }
+.admin-root .nd-chev { color: var(--sd-ink-soft); font-size: 22px; line-height: 1; flex: none; }
+.admin-root .nd-more { padding: 4px 4px 0; }
+.admin-root .nd-more .drift-actions { margin-bottom: 6px; }
+.admin-root .dt-nd .drift-list { gap: 0; }
+.admin-root .dt-nd .nd-group > .is-bare { margin: 0; }
+.admin-root .dt-nd .nd-group .dt-link { margin-top: 2px; }
+/* Session panel: the quiet Ask me tomorrow, the forms checkboxes, the "Fix a mistake" group. */
+.admin-root .dt-quiet-btn { align-self: flex-start; color: var(--sd-ink-soft); }
+.admin-root .dt-quiet-line { margin: 0 4px; }
+.admin-root .dt-check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.admin-root .dt-check input { width: 20px; height: 20px; accent-color: var(--sd-ink); }
+.admin-root .dt-chip[aria-pressed="true"] { background: var(--sd-pill); border-color: var(--sd-ink); }
+.admin-root .dt-btn.is-danger { background: var(--sd-danger); color: #fff; }
+.admin-root .dt-btn.is-danger:hover:not(:disabled) { background: #8f1f19; }
+.admin-root .dt-fix { display: flex; flex-direction: column; gap: 10px; padding: 0 12px 12px; }
+.admin-root .dt-fix .dt-opt { background: var(--sd-page); }
+
 /* Notices, as in the prototype: a yellow dot, one line, a quiet hint, one grey button. */
 .admin-root .dt-ndot { width: 10px; height: 10px; border-radius: 50%; background: var(--sd-art-yellow); margin-top: 8px; flex: none; }
 .admin-root .dt-notice-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -96,9 +123,11 @@
 .admin-root .dt-notice-hint { margin: 0; font-size: 14px; color: var(--sd-ink-soft); }
 .admin-root .dt-notice-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
 .admin-root .dt-nd .pp-list, .admin-root .dt-nd .drift-list { gap: 14px; display: flex; flex-direction: column; }
+.admin-root .dt-nd .drift-list:has(> .nd-li) { gap: 0; }
 .admin-root .dt-nd .pp-row, .admin-root .dt-nd .pp-row:first-child { border-top: 0; padding-top: 0; }
 .admin-root .dt-nd .pp-row.is-notice, .admin-root .dt-nd .drift-item.is-notice { display: flex; gap: 12px; align-items: flex-start; }
-.admin-root .dt-nd .drift-item { border-top: 0; padding: 0; }
+.admin-root .dt-nd .drift-item:not(.nd-li) { border-top: 0; padding: 0; }
+.admin-root .dt-nd .drift-item.nd-li { padding: 0; }
 .admin-root .dt-nd .drift-line { margin: 0 0 4px; font-size: 16px; color: var(--sd-ink); }
 .admin-root .dt-nd .drift-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .admin-root .dt-fg-line { margin: 0 2px; font-size: 14px; color: var(--sd-ink-soft); }
@@ -228,8 +257,12 @@
 .admin-root .dt-more-txt { flex: 1; display: flex; flex-direction: column; }
 .admin-root .dt-more-txt b { font-weight: 600; }
 .admin-root .dt-more-txt > span { font-size: 14px; color: var(--sd-ink-soft); }
-.admin-root .dt-more-chev { transition: transform 150ms; color: var(--sd-ink-soft); }
-.admin-root .dt-more[open] .dt-more-chev { transform: rotate(180deg); }
+.admin-root .dt-more-chev { transition: transform 150ms; color: var(--sd-ink-soft); display: grid; place-items: center; }
+.admin-root .dt-more-chev svg { width: 20px; height: 20px; }
+.admin-root .dt-more[open] .dt-more-chev { transform: rotate(90deg); }
+.admin-root .dt-opt-chev { color: var(--sd-ink-soft); display: grid; place-items: center; flex: none; transition: transform 150ms; }
+.admin-root .dt-opt-chev svg { width: 20px; height: 20px; }
+.admin-root .dt-opt.is-open .dt-opt-chev { transform: rotate(90deg); }
 .admin-root .dt-more-body { padding: 8px 16px 20px; }
 /* The old calendar's own yellow "schedule" button: the band already has the one primary. */
 .admin-root .dt-more-body .admin-cal-actions { display: none !important; }
@@ -237,8 +270,11 @@
 .admin-root .dt-qa .admin-qa-clientpick { display: none; }
 /* Client page: section titles at the prototype's heading size, dates as quiet pill chips. */
 .admin-root .dt-qa .admin-qa-detail .admin-h2 { font-size: 16px; font-weight: 700; }
-.admin-root .dt-qa .admin-qa-chips button { background: var(--sd-pill); color: var(--sd-ink); border: 0; }
-.admin-root .dt-qa .admin-qa-chips button.is-on { background: var(--sd-pill); color: var(--sd-ink); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--sd-ink); }
+.admin-root .dt-qa .admin-qa-chips button { background: var(--sd-pill); }
+.admin-root .dt-qa .admin-qa-detail .admin-h3 { font-size: 15px; font-weight: 700; color: var(--sd-ink); }
+@media (max-width: 768px) {
+  .admin-root .dt-qa .admin-qa-detail .admin-h2 { font-size: 15px; }
+}
 .admin-root .dt-qa .dt-more { background: var(--sd-page); }
 .admin-root .dt-chev { color: var(--sd-ink-soft); font-size: 22px; line-height: 1; flex: none; }
 .admin-root .dt-lrow-forms { display: grid; grid-template-columns: 1fr 210px 150px; align-items: center; }
@@ -368,3 +404,79 @@
   .admin-root .m-scrim:has(.ag-sheet) { align-items: center; justify-content: center; padding: 16px; }
   .admin-root .ag-sheet { max-width: 520px; border-radius: 22px; }
 }
+/* Delete this session: quiet danger, never a loud button until it is the confirm. */
+.admin-root .ds-confirm { display: flex; flex-direction: column; gap: 10px; }
+.admin-root .ds-h { margin: 0; color: var(--sd-ink); }
+.admin-root .oc-btns .ds-danger, .admin-root .ds-danger { background: var(--sd-danger); color: var(--sd-card); }
+.admin-root .oc-btns .ds-danger:hover:not(:disabled), .admin-root .ds-danger:hover:not(:disabled) { background: var(--sd-danger); filter: brightness(0.92); }
+.admin-root .dt-opt.is-danger .dt-opt-txt b { color: var(--sd-danger); }
+.admin-root .dt-opt.is-danger .dt-opt-head:hover { background: var(--sd-danger-soft); }
+.admin-root .dt-opt.is-danger .dt-opt-head:hover .dt-opt-ic { background: var(--sd-danger); color: var(--sd-card); }
+
+/* ── Session editor (SessionEditModal): centred dialog; full-screen sheet on a phone ── */
+.admin-root .sem { position: fixed; z-index: 21; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(540px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
+  display: flex; flex-direction: column; background: var(--sd-page); color: var(--sd-ink); border-radius: 22px; overflow: hidden; line-height: 1.45; font-size: 16px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.18); }
+.admin-root .sem-grab { display: none; }
+.admin-root .sem-head { background: var(--sd-header); color: var(--sd-on-header); padding: 24px 24px 20px; display: flex; justify-content: space-between; gap: 12px; }
+.admin-root .sem-head h2 { margin: 0; font-size: 26px; font-weight: 700; color: var(--sd-on-header); }
+.admin-root .sem-head p { margin: 4px 0 0; font-size: 19px; font-weight: 700; color: var(--sd-on-header); }
+.admin-root .sem-body { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.admin-root .sem-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+.admin-root .sem-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.admin-root .sem-field label, .admin-root .sd-seg-label { font-size: 14px; font-weight: 600; color: var(--sd-ink); margin: 0; }
+.admin-root .sem-input { min-height: 48px; border: 0; border-radius: 12px; padding: 0 12px; background: var(--sd-card); color: var(--sd-ink); font: inherit; font-size: 16px; box-sizing: border-box; width: 100%; box-shadow: inset 0 0 0 1px var(--sd-line); }
+.admin-root .sem-notes { padding: 10px 12px; resize: vertical; min-height: 88px; }
+.admin-root .sem-input:focus-visible { outline: 2px solid var(--sd-ink); outline-offset: 2px; }
+.admin-root .sem-input[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--sd-danger); }
+.admin-root .sem-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; cursor: pointer; }
+.admin-root .sem-check input { width: 22px; height: 22px; flex: none; accent-color: var(--sd-ink); }
+.admin-root .sem-lowcost { align-self: end; }
+.admin-root .sem-warn { margin: 6px 0 0; font-size: 14px; font-weight: 600; color: var(--sd-danger); }
+.admin-root .sem-err { margin: 0; font-size: 14px; color: var(--sd-danger); }
+.admin-root .sem-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-root .sem-chips button { min-height: 44px; min-width: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--sd-card); color: var(--sd-ink); font: inherit; font-weight: 600; cursor: pointer; box-shadow: inset 0 0 0 1px var(--sd-line); }
+.admin-root .sem-chips button[aria-pressed="true"] { background: var(--sd-pill); box-shadow: inset 0 0 0 2px var(--sd-ink); }
+.admin-root .sem-delete { color: var(--sd-danger); }
+.admin-root .sem-foot { display: flex; gap: 10px; flex-wrap: wrap; position: sticky; bottom: 0; background: var(--sd-page); padding: 12px 0 max(12px, env(safe-area-inset-bottom, 0px)); margin-top: auto; }
+.admin-root .sem-body .dt-more { margin-top: 0; }
+@media (max-width: 768px) {
+  .admin-root .sem { top: 0; left: 0; transform: none; width: 100vw; height: 100dvh; max-height: none; border-radius: 0; }
+  .admin-root .sem-grab { display: block; margin: 8px auto 0; }
+  .admin-root .sem-head { padding-top: max(20px, env(safe-area-inset-top, 0px)); }
+  .admin-root .sem-row { grid-template-columns: 1fr; }
+  .admin-root .sem-foot { position: sticky; bottom: 0; background: var(--sd-page); padding: 10px 0 max(10px, env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ── "Before this session" card (BeforeSession.tsx): phone and desktop panel ── */
+.admin-root .bs-card { background: var(--sd-card); border-radius: var(--sd-radius-card); padding: 4px 16px 8px; color: var(--sd-ink); box-shadow: 0 1px 2px rgba(31, 43, 36, 0.04); }
+.admin-root .bs-card[hidden] { display: none; }
+.admin-root .bs-head { margin: 0; }
+.admin-root .bs-toggle { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; background: transparent; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; border-radius: 12px; }
+.admin-root .bs-toggle:focus-visible, .admin-root .bs-link:focus-visible, .admin-root .bs-more:focus-visible { outline: 2px solid var(--sd-ink); outline-offset: 2px; }
+.admin-root .bs-title { flex: 1; margin: 0; font-size: 17px; font-weight: 700; color: var(--sd-ink); }
+.admin-root .bs-card > .bs-title { display: block; padding: 14px 0 0; }
+.admin-root .bs-tap { font-size: 15px; color: var(--sd-ink-soft); }
+.admin-root .bs-chev { flex: none; color: var(--sd-ink-soft); }
+.admin-root .bs-body { display: flex; flex-direction: column; gap: 0; padding-bottom: 4px; }
+.admin-root .bs-context { margin: 0 0 12px; font-size: 15px; line-height: 1.45; color: var(--sd-ink-soft); }
+.admin-root .bs-context b { color: var(--sd-ink); font-weight: 600; }
+.admin-root .bs-sec { border-top: 1px solid var(--sd-line); padding: 12px 0; display: flex; flex-direction: column; gap: 8px; }
+.admin-root .bs-sechead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.admin-root .bs-sechead h4 { margin: 0; font-size: 16px; font-weight: 700; }
+.admin-root .bs-sechead span { font-size: 14px; color: var(--sd-ink-soft); white-space: nowrap; }
+.admin-root .bs-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-root .bs-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 14px; border-radius: 999px; background: var(--sd-pill); color: var(--sd-ink); font-size: 15px; line-height: 1.25; border: 0; font-family: inherit; }
+.admin-root .bs-more { min-height: 44px; cursor: pointer; background: var(--sd-card); border: 1.5px solid var(--sd-ink); font-weight: 600; }
+.admin-root .bs-new { flex: none; white-space: nowrap; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--sd-action); color: var(--sd-on-action); }
+.admin-root .bs-rank { width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--sd-rail); color: #fff; font-size: 13px; font-weight: 600; display: inline-grid; place-items: center; }
+.admin-root .bs-line { margin: 0; font-size: 15px; line-height: 1.45; }
+.admin-root .bs-quiet { margin: 0; font-size: 15px; line-height: 1.45; color: var(--sd-ink-soft); }
+.admin-root .bs-card > .bs-quiet { padding: 4px 0 14px; }
+.admin-root .bs-flag { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--sd-danger-soft); color: var(--sd-danger); font-size: 15px; line-height: 1.4; }
+.admin-root .bs-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; width: 100%; background: transparent; border: 0; border-top: 1px solid var(--sd-line); padding: 0; font: inherit; font-size: 16px; font-weight: 600; color: var(--sd-ink); cursor: pointer; text-align: left; }
+.admin-root .bs-link:hover { background: var(--sd-action-soft); }
+.admin-root .bs-card.is-phone .bs-chip { font-size: 15px; }
+.admin-root #client-results { scroll-margin-top: 24px; }
+
+.admin-root .dt-panel .dt-chip { background: var(--sd-page); }
+.admin-root .dt-panel .dt-chip[aria-pressed="true"] { background: var(--sd-pill); }

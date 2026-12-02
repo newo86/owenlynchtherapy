@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { moneySummary } from './moneySummary';
+import { cancelledYearLine, moneySummary } from './moneySummary';
 import type { ClientRow, SessionRow } from './types';
 
 // Made-up client. "Now" is Wednesday 2 Dec 2026.
@@ -40,5 +40,15 @@ describe('moneySummary: cancelled and missed', () => {
     const paid = moneySummary([client([sess('p', { session_date: d(5), status: 'cancelled', cancellation_notice: 'late', cancelled_by: 'client', payment_status: 'paid' })])], new Date('2026-11-20T12:00:00Z'));
     expect(paid.paidNow.map(r => r.s.id)).toEqual(['p']);
     expect(paid.paidCents).toBe(8000);
+  });
+});
+
+describe('cancelledYearLine', () => {
+  it('lists what there is and leaves out zeros, with a non-breaking hyphen', () => {
+    expect(cancelledYearLine({ late: 2, free: 2, byYou: 1, noShow: 1, notRecorded: 0 })).toBe('Cancelled this year: 2 late, 2 in time, 1 by you · 1\u00a0no\u2011show');
+    expect(cancelledYearLine({ late: 0, free: 3, byYou: 0, noShow: 2, notRecorded: 1 })).toBe('Cancelled this year: 3 in time · 2\u00a0no\u2011shows');
+  });
+  it('says so when there is nothing', () => {
+    expect(cancelledYearLine({ late: 0, free: 0, byYou: 0, noShow: 0, notRecorded: 0 })).toBe('Cancelled this year: none');
   });
 });

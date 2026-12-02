@@ -41,6 +41,8 @@ interface Props {
   ariaLabel?: string;
   /** Sheet heading on a phone. */
   sheetTitle?: string;
+  /** The button's visible words (default "Actions"); name the actions when there are only a couple. */
+  triggerLabel?: string;
   /** Under the sheet heading on a phone (the client and day; wrap names in .pii). */
   sheetSub?: ReactNode;
   /** Lets the row find its button again: data-row-actions. */
@@ -54,7 +56,7 @@ function StepBody({ view, api }: { view: (api: RowActionApi) => ReactNode; api: 
 
 const ITEM = '[data-ra-item]:not(:disabled)';
 
-export function RowActionsMenu({ actions, ariaLabel = 'Actions for this row', sheetTitle = 'Actions', sheetSub, rowId, disabled }: Props) {
+export function RowActionsMenu({ actions, ariaLabel = 'Actions for this row', sheetTitle = 'Actions', triggerLabel = 'Actions', sheetSub, rowId, disabled }: Props) {
   const phone = useIsPhone();
   const uid = useId();
   const [open, setOpen] = useState(false);
@@ -199,7 +201,7 @@ export function RowActionsMenu({ actions, ariaLabel = 'Actions for this row', sh
         aria-expanded={open} aria-label={ariaLabel} disabled={disabled} data-row-actions={rowId}
         onClick={() => (open ? close() : openMenu())}
         onKeyDown={e => { if (e.key === 'ArrowDown' && !open) { e.preventDefault(); openMenu(); } }}>
-        Actions <ChevronDown size={14} aria-hidden />
+        {triggerLabel} <ChevronDown size={14} aria-hidden />
       </button>
 
       {open && !phone && (

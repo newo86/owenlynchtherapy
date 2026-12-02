@@ -1,3 +1,4 @@
+import { withOptionalColumns } from '@/lib/optionalColumns';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { getResend } from '@/lib/resend';
 import { EMAIL_FROM, CONTACT_EMAIL } from '@/lib/emailTemplates';
@@ -88,9 +89,8 @@ export const supabaseFollowStore: FollowStore = {
     for (const id of ids) {
       const restore = (p: Record<string, unknown>) => supabaseAdmin.from('sessions').update(p)
         .eq('id', id).eq('status', 'cancelled').select('id');
-      let { data, error } = await restore({ status: 'scheduled', free_pass_used: false });
-      // Free-pass column not there yet: restore as before.
-      if (error && (error.message ?? '').includes('free_pass_used')) ({ data, error } = await restore({ status: 'scheduled' }));
+      // free_pass_used / deleted_at are optional columns: a live session is neither.
+      const { data, error } = await withOptionalColumns({ status: 'scheduled', free_pass_used: false, deleted_at: null }, ['free_pass_used', 'deleted_at'], restore);
       if (!error && data?.length) out.push(id);
     }
     return out;

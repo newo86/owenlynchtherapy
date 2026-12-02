@@ -99,7 +99,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
-  // Heads-up to the practitioner (best-effort; respects the kill switch).
+  // Heads-up to the practitioner (best-effort; respects the kill switch). Name
+  // and a dashboard link only: nothing the visitor typed freely (reason, notes,
+  // contact details) goes into an email; it stays in the dashboard.
   try {
     await getResend().emails.send({
       from: EMAIL_FROM,
@@ -107,10 +109,7 @@ export async function POST(req: NextRequest) {
       subject: 'New waiting-list signup',
       html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#333;line-height:1.7;max-width:560px;">
         <p><strong>${escapeHtml(fullName)}</strong> joined the waiting list.</p>
-        <p>Email: ${escapeHtml(email)}${phone ? `<br/>Phone: ${escapeHtml(phone)}` : ''}</p>
-        ${formatPreference ? `<p>Would like: <strong>${FORMATS[formatPreference]}</strong></p>` : ''}
-        ${reason ? `<p style="margin-top:12px"><strong>What brings them to therapy:</strong><br/>${escapeHtml(reason).replace(/\n/g, '<br/>')}</p>` : ''}
-        <p>View the list in the <a href="${SITE_URL}/admin/intake">dashboard</a> → Waitlist.</p>
+        <p>Details are in the <a href="${SITE_URL}/admin/intake">dashboard</a> → Waitlist.</p>
       </div>`,
     });
   } catch (err) {

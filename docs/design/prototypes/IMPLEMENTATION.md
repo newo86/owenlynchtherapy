@@ -214,3 +214,27 @@ quiet line.
 See docs/OPERATIONS.md ("How a client paid", "Times are 24-hour"). New
 migration `payments_paid_via.sql` (not applied; the app works without it).
 
+
+## Wordiness pass (Dec 2026: "a lot of info, a bit wordy")
+- **Needs a decision** (`NeedsDecision.tsx`) is short groups of one-line rows:
+  heading with a count ("Not paid yet · 3"), rows "Aoife E. · Tue 24 Nov · €50 ›"
+  as 44px+ buttons. Payment rows open the session (panel / session page); Google
+  differences open their explanation and two choices in place (`CalendarDriftCard
+  oneLine`); the old counts are one "To check" group (`needsAttention` `short`).
+  Desktop shows 3 rows per group then "Show all (n)". The email deep link
+  (`?payprompt=`) still opens its confirm (`PaymentPromptsPanel render`).
+- **Phone Today** shows one quiet line ("3 not paid · 1 calendar difference ·
+  Review ›") that pushes a "Needs a decision" sub-page. "Free this week" is now
+  "Free soon" (it spans into next week).
+- **Ask me tomorrow** moved to the session panel / page, beside Mark as paid, only
+  when the session is in Did-they-pay (`usePaymentPrompt.ts`).
+- **Session panel and page**: Session done, Mark as paid, (receipt, cancelled or
+  missed), Reschedule, Send forms, Send reminder, the client's page, then a closed
+  "Fix a mistake" (Edit, Cancel session with a calendar-x icon, Delete, No receipt
+  needed). Desktop gained Reschedule and Send forms (`SessionPanelExtras.tsx`). A
+  `{/* BeforeSession goes here */}` marker sits above the status card in both.
+- **Phone Money**: Not paid yet rows have one action (Mark paid); the row opens the
+  session. Cancelled and missed is one line (`cancelledYearLine`); "Paid recently"
+  is the last five, one line each.
+- **Book sheet** starts on the client's rhythm and the first free time that fits it
+  (`firstFittingSlot`). Free times skip Irish public holidays (`lib/irishHolidays.ts`).

@@ -37,6 +37,8 @@ const btnMuted: React.CSSProperties = {
  */
 export function SessionDoneOptions({ session, client, busy, onChoose, onCancel, variant, quiet }: Props) {
   const isPaid = session.payment_status === 'paid';
+  // A waived fee is not charged: no "paid" choices, only Done.
+  const waived = Boolean(session.fee_waived_at);
   const hasReceipt = Boolean(session.receipt_sent_at);
   const isLowCost = Boolean(client.is_low_cost);
   const fee = displayFee(session.fee);
@@ -70,6 +72,14 @@ export function SessionDoneOptions({ session, client, busy, onChoose, onCancel, 
             {hasReceipt ? 'Mark attended (paid ✓ · receipt sent ✓)' : 'Mark attended only'}
           </button>
         </>
+      ) : waived ? (
+        <button
+          {...look(false)}
+          disabled={busy}
+          onClick={() => onChoose({ record_payment: false, send_receipt: false })}
+        >
+          Done, not charged
+        </button>
       ) : (
         <>
           <button

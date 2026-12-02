@@ -1,5 +1,5 @@
 import { google } from 'googleapis';
-import { supabaseAdmin } from './supabase';
+import { supabaseAdmin, dbError } from './supabase';
 
 const OWNER = 'admin';
 const SCOPES = [
@@ -45,7 +45,7 @@ export async function loadStoredTokens(): Promise<StoredTokens | null> {
     .eq('owner', OWNER)
     .maybeSingle();
   if (error) {
-    console.error('[googleOAuth] loadStoredTokens error:', error);
+    console.error('[googleOAuth] loadStoredTokens error:', dbError(error));
     return null;
   }
   return data as StoredTokens | null;
@@ -77,7 +77,7 @@ export async function saveTokens(tokens: {
     .upsert(payload, { onConflict: 'owner' });
 
   if (error) {
-    console.error('[googleOAuth] saveTokens error:', error);
+    console.error('[googleOAuth] saveTokens error:', dbError(error));
     throw error;
   }
 }
@@ -87,7 +87,7 @@ export async function clearTokens() {
     .from('google_oauth_tokens')
     .delete()
     .eq('owner', OWNER);
-  if (error) console.error('[googleOAuth] clearTokens error:', error);
+  if (error) console.error('[googleOAuth] clearTokens error:', dbError(error));
 }
 
 /** Returns an OAuth2 client with tokens applied and auto-refresh enabled.
@@ -127,7 +127,7 @@ export async function getConnectedEmail(): Promise<string | null> {
     const { data } = await oauth2.userinfo.get();
     return data.email ?? null;
   } catch (err) {
-    console.error('[googleOAuth] getConnectedEmail error:', err);
+    console.error('[googleOAuth] getConnectedEmail error:', err instanceof Error ? err.message : 'unknown');
     return null;
   }
 }

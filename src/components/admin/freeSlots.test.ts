@@ -114,3 +114,16 @@ describe('checkTime (Other time, e.g. a lunchtime one-off)', () => {
     expect(checkTime('2026-11-18T13:00', input)).toBeNull();
   });
 });
+
+describe('public holidays', () => {
+  it('never offers a free time on an Irish public holiday', () => {
+    // Fri 25 Dec 2026 is Christmas Day; Tue 22 Dec and Fri 18 Dec are ordinary.
+    const slots = findFreeSlots({
+      hours, sessionMinutes: 50, now: new Date('2026-12-15T00:10:00Z'), knownUntil: new Date('2027-03-01T00:00:00Z'),
+      days: 14, sessions: [], events: [],
+    });
+    expect(slots.some(s => s.local.startsWith('2026-12-25'))).toBe(false);
+    expect(slots.some(s => s.local.startsWith('2026-12-22'))).toBe(true);
+    expect(slots.some(s => s.local.startsWith('2026-12-18'))).toBe(true);
+  });
+});

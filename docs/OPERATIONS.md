@@ -215,7 +215,11 @@ Owen can ask existing clients (for example after a move to a new room) to read a
 
 ## Dashboard password: change and "Forgot password?"
 
-Optional migration `supabase/migrations/admin_credentials.sql`. Until it is applied the dashboard password is the `INTAKE_ADMIN_SECRET` env var as always, and "Forgot password?" says it isn't set up yet. Once Owen changes the password (Settings, Account, Change password) or resets it, the password lives as a scrypt hash in `admin_credentials` (one row) and the env value stops working for sign-in (it is still needed on the server: it keys the session cookie). **Reset needs two-factor on**: "Forgot password?" and the reset page refuse while two-factor is off (turn it on in Settings, Account first), and only one link is out at a time (a new request is ignored until the 30 minutes pass). The password routes only work on the live site (`VERCEL_ENV=production`) or a local dev server, never on a preview. Changing or resetting the password first ends every session; if that can't be done nothing is changed. A two-factor code can be used once (`admin_mfa.last_step`). The reset link carries its token in the `#fragment`. **Break-glass:** delete the row in `admin_credentials` in Supabase and the env password works again; if an authenticator you don't recognise may have been enrolled, also delete the `admin_mfa` row (two-factor is then off until you set it up again). After the first password change, rotate `INTAKE_ADMIN_SECRET` in Vercel to a fresh random value and redeploy: it is no longer your sign-in password, and rotating it only signs every dashboard session out (it keys the session cookie). Unsubscribe links in reminder emails are not affected: they are signed with a key from the server-only secret (`optOutSigningKey`, `src/lib/signingKeys.ts`), not from `INTAKE_ADMIN_SECRET`. "Forgot password?" (sign-in screen) emails a 30-minute single-use link to the practice address only (`/admin/reset#t=...`), through `getResend()` so the email kill switch applies: with `EMAILS_ENABLED` off no link is sent. Reset always needs the 6-digit code (two-factor must be on); change needs it when two-factor is on. Both end every session (change keeps the current browser signed in), and send a "password was changed" notice. Code: `src/lib/adminPassword.ts`, `src/app/api/admin/password/*`, `ResetPasswordForm.tsx`, `ChangePasswordRow.tsx`.
+Optional migration `supabase/migrations/admin_credentials.sql`. Until it is applied the dashboard password is the `INTAKE_ADMIN_SECRET` env var as always, and "Forgot password?" says it isn't set up yet. Once Owen changes the password (Settings, Account, Change password) or resets it, the password lives as a scrypt hash in `admin_credentials` (one row) and the env value stops working for sign-in (it is still needed on the server: it keys the session cookie). **Reset needs two-factor on**: "Forgot password?" gives the same answer whether two-factor is on or off ("If two-factor sign-in is on, a reset link is on its way...") but sends nothing when it is off, and the reset page refuses while two-factor is off (turn it on in Settings, Account first), and only one link is out at a time (a new request is ignored until the 30 minutes pass). The password routes only work on the live site (`VERCEL_ENV=production`) or a local dev server, never on a preview. Changing or resetting the password first ends every session; if that can't be done nothing is changed. A two-factor code can be used once (`admin_mfa.last_step`). The reset link carries its token in the `#fragment`. **Break-glass:** delete the row in `admin_credentials` in Supabase and the env password works again; if an authenticator you don't recognise may have been enrolled, also delete the `admin_mfa` row (two-factor is then off until you set it up again). If the account-wide wrong-password lock (30 wrong passwords an hour) is tripped, sign-in is refused until the hour ends, except with two-factor on and the right password plus a valid code. A persistent attacker can keep the account paused. Break-glass: delete the `rate_limits` rows `admin-login-fail:all`, `admin-login-locked:admin` and `admin-login-mfa:admin` in Supabase, then redeploy (clears the in-memory copy). While paused the reply is identical whatever is typed and whether or not two-factor is on. After the first password change, rotate `INTAKE_ADMIN_SECRET` in Vercel to a fresh random value and redeploy: it is no longer your sign-in password, and rotating it only signs every dashboard session out (it keys the session cookie). New unsubscribe links in reminder emails are signed with a key from the server-only secret (`optOutSigningKey`, `src/lib/signingKeys.ts`), not from `INTAKE_ADMIN_SECRET`. But old links already in clients' inboxes were signed with `INTAKE_ADMIN_SECRET`, and are still accepted until the hard end date `LEGACY_OPTOUT_END` (31 Dec 2026, `src/lib/reminderOptOut.ts`); rotating `INTAKE_ADMIN_SECRET` before then makes those old links stop working (the client can still opt out via a newer email or by asking Owen). After that date the legacy signature is never accepted and the code can be deleted. "Forgot password?" (sign-in screen) emails a 30-minute single-use link to the practice address only (`/admin/reset#t=...`), through `getResend()` so the email kill switch applies: with `EMAILS_ENABLED` off no link is sent. Reset always needs the 6-digit code (two-factor must be on); change needs it when two-factor is on. Both end every session (change keeps the current browser signed in), and send a "password was changed" notice. Code: `src/lib/adminPassword.ts`, `src/app/api/admin/password/*`, `ResetPasswordForm.tsx`, `ChangePasswordRow.tsx`.
+
+## Edit and Delete on a session
+
+The session panel (desktop) and session page (phone) end with **Edit** (time, format, fee and notes; opens `SessionEditModal`, a Sage Diary dialog, full screen on a phone) and **Delete** (last, quiet danger, always asks first). Delete means "booked by mistake": `POST /api/admin/sessions/delete` removes only that occurrence's Google event, cancels twins and tombstones the row as `cancelled` (so Google sync can't bring it back) and also sets `sessions.deleted_at`. `cancelKind()` returns null for a deleted session, so it never appears in Cancelled and missed, a client's cancellation history, Money, prompts or income. Sessions that were cancelled by the client use Cancelled or missed instead. Migration `supabase/migrations/sessions_deleted_at.sql` (optional): without it Delete works as before and the session may show as "Not recorded". Client name, email and phone are edited on the client page, not in the session editor.
 
 ## Times are 24-hour
 
@@ -307,7 +311,7 @@ Everything Owen reads (the dashboard on desktop and phone, the "Did they pay?" d
 `INTAKE_ADMIN_SECRET` (admin login password only — never used as a signing
 key), optional `SESSION_SIGNING_KEY` (server-only secret for signing admin
 cookies/opt-out links; falls back to the Supabase service-role key — rotating
-either signs everyone out), `CRON_SECRET`, `SCHEDULE_READ_TOKEN` (bearer
+either signs everyone out), `CRON_SECRET` (recommended 32+ characters, not enforced: a shorter one still works but logs a warning: `openssl rand -base64 32`), `SCHEDULE_READ_TOKEN` (bearer
 token for the read-only `/api/admin/schedule-snapshot`; 32+ characters from `openssl rand -base64 32`; unset or shorter = route returns 503),
 `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`, Google OAuth creds, Supabase
 service-role key. (The `NEXT_PUBLIC_SANITY_*` vars and the Sanity integration
@@ -319,7 +323,7 @@ Applied in the Supabase SQL editor. Notably: `session_reminders.sql` +
 `session_reminders_unique.sql` (the one-per-session UNIQUE constraint),
 `clients_reminders_opt_out.sql` (`reminders_opted_out` column), `payments.sql`,
 `rate_limits.sql`, `admin_mfa.sql`, `practice_settings.sql` (dashboard Settings
-page storage), `admin_credentials.sql` (changeable dashboard password and "Forgot password?"; **optional**, without it the env password is used), `admin_session_state.sql` (server-side sign-out: "Sign out"
+page storage), `sessions_deleted_at.sql` (`sessions.deleted_at`: Delete = booked by mistake, not a cancellation; **optional**), `admin_credentials.sql` (changeable dashboard password and "Forgot password?"; **optional**, without it the env password is used), `admin_session_state.sql` (server-side sign-out: "Sign out"
 voids every admin session issued before it, on all devices — until this table
 exists, signing out only clears the current browser's cookie), `questionnaires.sql`
 (Analytics page: values worksheet and C–NIP–2 links and results), `payment_prompts.sql` ("Did they pay?" prompts; without it nothing is prompted), `calendar_followed_changes.sql` (following Google deletions / repeat changes; without it nothing is followed), `session_series_change.sql` ("How often" lock + one-transaction change; without it "How often" refuses), `sessions_cancellations.sql` (`sessions.cancelled_at / cancelled_by / cancellation_notice / fee_waived_at / free_pass_used`: cancelled and missed tracking; **optional**), `sessions_receipt_not_needed.sql` (`sessions.receipt_not_needed_at`: "No receipt needed"; **optional**, the buttons say a one-off update is needed until it is applied), `payments_paid_via.sql` (`payments.paid_via`: how a client paid, Revolut / Cash / Card; **optional**: without it the app records payments as before and Money falls back to its old derivation, so it can ship before the migration is applied). If a feature
@@ -387,10 +391,34 @@ clones work with no database. Consumers migrate onto `getPractice()`
 incrementally; anything still reading `practice.config.ts` directly only
 changes via code.
 
-The Settings page also has **Download backup** — `/api/admin/backup` exports
+The Settings page also has **Download backup** — `POST /api/admin/backup` exports
 every business table (clients, sessions, payments, intake, waitlist…) as one
-JSON file for offline safekeeping. OAuth/MFA secret tables are deliberately
-excluded; a missing table is reported in the file, never fatal.
+JSON file for offline safekeeping. It asks for the dashboard password again
+(and the 6-digit code when two-factor is on) in a small dialog, and emails a
+"Practice backup downloaded" notice to the practice address every time. Live
+intake and questionnaire link tokens are blanked in the file. OAuth/MFA secret
+tables are deliberately excluded; a missing table is reported in the file,
+never fatal.
+
+## Lost or stolen phone
+
+1. **From another device** (laptop, a family member's phone): sign in, then
+   Settings, Account, **Sign out on all devices**. That ends every signed-in
+   session, including the lost phone's.
+2. **If you can't sign in anywhere:** in Supabase, set
+   `admin_session_state.valid_after` to now (this ends every session), or
+   rotate `INTAKE_ADMIN_SECRET` in Vercel and redeploy (it keys the session
+   cookie, so every session stops working).
+3. **Then change your password** (Settings, Account, Change password). If the
+   phone held your authenticator app, turn two-factor off with a recovery
+   route you control (delete the `admin_mfa` row in Supabase) and set it up
+   again on a new device straight away.
+4. **Lock or wipe the phone** with Find My (Apple) or Find Hub (Google).
+5. **Remember what else lives on the phone:** receipt and statement PDFs in
+   Files, Google Calendar (client names in event titles), and email. Change
+   the Google and email passwords too, and sign those out on all devices.
+6. Every sign-in emails the practice address ("New sign-in to your
+   dashboard"); check those for any you don't recognise.
 
 ## Known latent bugs (not yet fixed)
 

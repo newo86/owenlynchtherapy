@@ -169,14 +169,18 @@ export async function POST(request: NextRequest) {
   if (shortPaid) {
     console.warn(`[stripe-webhook] Short payment for session ${session.id}: paid ${amountPaid}, fee ${session.fee} — not auto-marking paid`);
   } else if (!alreadyPaid) {
-    const { error: updateErr } = await supabaseAdmin
+    const { data: updatedRows, error: updateErr } = await supabaseAdmin
       .from('sessions')
       .update({
         payment_status: 'paid',
         paid_at: new Date().toISOString(),
         ...(paymentIntentId ? { stripe_payment_intent_id: paymentIntentId } : {}),
       })
-      .eq('id', session.id);
+      .eq('id', session.id)
+      // Never overwrite a session someone marked paid in the meantime (paid_at,
+      // how they paid): only a not-yet-paid row is updated.
+      .neq('payment_status', 'paid')
+      .select('id');
 
     if (updateErr) {
       console.error('[stripe-webhook] Supabase update failed for session', session.id, dbError(updateErr));
@@ -185,7 +189,11 @@ export async function POST(request: NextRequest) {
       // with nothing to pick it up. Every step below is idempotent.
       return new Response('Database update failed', { status: 500 });
     }
-    console.log(`[stripe-webhook] Session ${session.id} marked paid (payment_intent=${paymentIntentId ?? 'none'})`);
+    if (!updatedRows || updatedRows.length === 0) {
+      console.log(`[stripe-webhook] Session ${session.id} already marked paid by hand — left as it was`);
+    } else {
+      console.log(`[stripe-webhook] Session ${session.id} marked paid (payment_intent=${paymentIntentId ?? 'none'})`);
+    }
   } else {
     console.log(`[stripe-webhook] Session ${session.id} already marked paid — skipping update`);
   }
@@ -285,7 +293,7 @@ async function matchSession(checkout: Stripe.Checkout.Session): Promise<SessionR
       if (link.url === STRIPE_LINK_ONLINE) format = 'online';
       else if (link.url === STRIPE_LINK_IN_PERSON) format = 'in_person';
     } catch (err) {
-      console.warn('[stripe-webhook] Could not retrieve payment link', paymentLinkId, err);
+      console.warn('[stripe-webhook] Could not retrieve payment link', paymentLinkId, err instanceof Error ? err.message : 'unknown');
     }
   }
 

@@ -75,12 +75,16 @@ export async function checkSession(): Promise<boolean> {
   }
 }
 
-/** Clear the session cookie. */
-export async function logout(): Promise<void> {
+export const SIGN_OUT_ERROR = 'Could not sign out on all devices. Nothing was changed; try again.';
+
+/** Sign out on every device and clear this browser's cookie. Returns false when
+ *  the server could not end the other sessions (the cookie here is still cleared). */
+export async function logout(): Promise<boolean> {
   try {
-    await fetch('/api/admin/session', { method: 'DELETE', cache: 'no-store' });
+    const res = await fetch('/api/admin/session', { method: 'DELETE', cache: 'no-store' });
+    return res.ok;
   } catch {
-    /* best-effort */
+    return false;
   }
 }
 
