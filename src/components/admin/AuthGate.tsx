@@ -116,7 +116,7 @@ export function AuthGate({ children }: Props) {
               <p className="admin-subline">{kind === 'device' ? 'Use this device to continue.' : `Use ${words} to continue.`}</p>
               {optsState === 'failed' ? (
                 <div style={{ marginTop: 22 }}>
-                  <p role="alert" style={{ margin: '0 0 10px', fontSize: 14, color: 'var(--sd-ink)' }}>{optsError || 'Could not get ready.'} You can try again or use your password.</p>
+                  <p role="alert" style={{ margin: '0 0 10px', fontSize: 14, color: 'var(--sd-ink)' }}>{optsError || 'Could not get ready. You can try again or use your password.'}</p>
                   <button type="button" className="admin-btn-primary" style={{ width: '100%', justifyContent: 'center', minHeight: 44 }} onClick={() => { void prefetch(); }}>Try again</button>
                 </div>
               ) : (
