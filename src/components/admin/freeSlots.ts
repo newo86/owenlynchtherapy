@@ -36,7 +36,7 @@ export interface SlotInputs {
   /** `name` (client first name) is only used to say what is in the way. */
   sessions: Array<{ session_date: string; status: string; name?: string }>;
   /** `title` is only used to say what is in the way. */
-  events: Array<{ start: string; end: string; allDay?: boolean; free?: boolean; title?: string }>;
+  events: Array<{ id?: string; start: string; end: string; allDay?: boolean; free?: boolean; title?: string }>;
   now: Date;
   /** Calendar data is complete up to here. */
   knownUntil: Date;
@@ -128,7 +128,7 @@ export function whatsAt(local: string, input: CheckInput): string | undefined {
 export interface HourState {
   local: string;
   free: boolean;
-  /** Why it can't be chosen: what is there, or "Not checked yet" beyond the calendar data. */
+  /** Why it can't be chosen: what is there, or "Calendar not checked this far ahead" beyond the calendar data. */
   what?: string;
 }
 
@@ -150,18 +150,35 @@ export function dayHours(ymd: string, input: CheckInput & { hours: OpeningHours[
       if (start <= now.getTime()) continue;
       const what = whatsAt(local, input);
       if (what) out.push({ local, free: false, what });
-      else if (start + sessionMinutes * 60_000 > knownUntil.getTime()) out.push({ local, free: false, what: 'Not checked yet' });
+      else if (start + sessionMinutes * 60_000 > knownUntil.getTime()) out.push({ local, free: false, what: 'Calendar not checked this far ahead' });
       else out.push({ local, free: true });
     }
   }
   return { working: rows.length > 0, hours: out.sort((a, b) => a.local.localeCompare(b.local)) };
 }
 
-/** Google events on a Dublin day whose title mentions `first` (case-insensitive). */
-export function eventsMentioning(ymd: string, first: string, events: CheckInput['events']): Array<{ title: string; time: string }> {
+/**
+ * Is this Google event one of the app's own sessions? Same rule as
+ * calendarDrift: its id is a session's Google id, or it belongs to the same
+ * recurring series (the part before "_") as one.
+ */
+export function isLinkedEvent(eventId: string | undefined, linkedIds: ReadonlySet<string>): boolean {
+  if (!eventId) return false;
+  if (linkedIds.has(eventId)) return true;
+  const base = eventId.split('_')[0];
+  for (const g of linkedIds) if (g.split('_')[0] === base) return true;
+  return false;
+}
+
+/**
+ * Google events on a Dublin day whose title mentions `first` (case-insensitive)
+ * and that are NOT already one of the app's sessions (`linkedIds`).
+ */
+export function eventsMentioning(ymd: string, first: string, events: CheckInput['events'], linkedIds: ReadonlySet<string> = new Set()): Array<{ title: string; time: string }> {
   const f = first.trim().toLowerCase();
   if (!f) return [];
   return events
+    .filter(e => !isLinkedEvent(e.id, linkedIds))
     .filter(e => !e.allDay && e.title && e.title.toLowerCase().includes(f) && utcToDublinLocal(new Date(e.start).toISOString()).slice(0, 10) === ymd)
     .map(e => ({ title: e.title as string, time: utcToDublinLocal(new Date(e.start).toISOString()).slice(11, 16) }));
 }

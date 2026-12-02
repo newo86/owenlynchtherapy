@@ -161,3 +161,18 @@ describe('whatsAt / eventsMentioning', () => {
     expect(eventsMentioning('2026-12-11', 'Aoife', ev)).toEqual([]);
   });
 });
+
+describe('eventsMentioning with linked sessions', () => {
+  const evs = [
+    { id: 'abc_20261211T160000Z', start: '2026-12-11T16:00:00Z', end: '2026-12-11T16:50:00Z', title: 'Session \u2014 Aoife Example' },
+    { id: 'xyz', start: '2026-12-11T17:00:00Z', end: '2026-12-11T17:50:00Z', title: 'Aoife online' },
+  ];
+  it('gives no hint for an event linked to a session (exact id or same series)', () => {
+    expect(eventsMentioning('2026-12-11', 'Aoife', evs, new Set(['abc_20261211T160000Z']))).toEqual([{ title: 'Aoife online', time: '17:00' }]);
+    expect(eventsMentioning('2026-12-11', 'Aoife', evs, new Set(['abc']))).toEqual([{ title: 'Aoife online', time: '17:00' }]);
+  });
+  it('still hints for an unlinked event', () => {
+    expect(eventsMentioning('2026-12-11', 'Aoife', evs)).toHaveLength(2);
+    expect(eventsMentioning('2026-12-11', 'Aoife', evs, new Set(['other']))).toHaveLength(2);
+  });
+});

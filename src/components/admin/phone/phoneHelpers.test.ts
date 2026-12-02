@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cancelSentence, clampSwipe, nextScheduled, repeatClashes, repeatFor, settlesOpen, usualRepeat, startSlotFor, clashMessage } from './phoneHelpers';
+import { cancelSentence, clampSwipe, nextScheduled, repeatClashes, repeatFor, settlesOpen, usualRepeat, startSlotFor, clashMessage, clashParts, slotAfterDateChange } from './phoneHelpers';
 import type { FreeSlot } from '../freeSlots';
 import type { ClientRow, SessionRow } from '../types';
 
@@ -77,5 +77,25 @@ describe('clashMessage', () => {
     expect(clashMessage('Jake')).toBe('That time clashes with Jake\u2019s session.');
     expect(clashMessage('A session')).toBe('That time clashes with another session.');
     expect(clashMessage(undefined)).toContain('clashes with something');
+  });
+});
+
+describe('slotAfterDateChange', () => {
+  const slot = { local: '2026-12-15T19:00' };
+  it('clears a time that is not on the new date', () => {
+    expect(slotAfterDateChange(slot, '2026-12-11')).toBeUndefined();
+  });
+  it('keeps a time on the new date, or when the date is cleared', () => {
+    expect(slotAfterDateChange(slot, '2026-12-15')).toBe(slot);
+    expect(slotAfterDateChange(slot, '')).toBe(slot);
+    expect(slotAfterDateChange(undefined, '2026-12-15')).toBeUndefined();
+  });
+});
+
+describe('clashParts', () => {
+  it('separates the name so it can be blurred', () => {
+    expect(clashParts('Jake')).toEqual({ before: 'That time clashes with ', name: 'Jake', after: '\u2019s session.' });
+    expect(clashParts('Ronan online (Google)').name).toBe('Ronan online');
+    expect(clashParts('A session').name).toBeUndefined();
   });
 });
