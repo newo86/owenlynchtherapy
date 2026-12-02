@@ -1,7 +1,8 @@
 import type { ReactNode, ButtonHTMLAttributes } from 'react';
 import { PRACTICE } from '@/practice.config';
+import { LINK_TTL_DAYS } from '@/lib/questionnaires/linkTtl';
 
-// Shared pieces for the client questionnaires (/values, /preferences).
+// Shared pieces for the client questionnaires (/values, /preferences, /checkin).
 // Same ground, card and button language as the intake form.
 
 export function OLMark({ size = 48 }: { size?: number }) {
@@ -94,7 +95,7 @@ export type InvalidReason = 'invalid' | 'expired' | 'used';
 
 const INVALID: Record<InvalidReason, { heading: string; body: string }> = {
   invalid: { heading: 'Link not recognised', body: 'This link doesn’t seem to be valid. Please check the link you were sent, or get in touch for a new one.' },
-  expired: { heading: 'This link has expired', body: 'Links stay open for 14 days. Get in touch and I’ll send you a new one.' },
+  expired: { heading: 'This link has expired', body: `Links stay open for ${LINK_TTL_DAYS} days. Get in touch and I’ll send you a new one.` },
   used: { heading: 'Already completed', body: 'This link has already been used, so your answers are safely with me. If you’d like to change anything, we can talk about it in a session.' },
 };
 

@@ -277,8 +277,7 @@
 }
 .admin-root .dt-qa .dt-more { background: var(--sd-page); }
 .admin-root .dt-chev { color: var(--sd-ink-soft); font-size: 22px; line-height: 1; flex: none; }
-.admin-root .dt-lrow-forms { display: grid; grid-template-columns: 1fr 210px 150px; align-items: center; }
-.admin-root .dt-lrow-forms > :nth-child(2), .admin-root .dt-lrow-forms > :nth-child(3) { justify-self: end; }
+.admin-root .dt-lrow-forms { display: grid; grid-template-columns: 1fr 96px 96px; gap: 10px; align-items: center; }
 
 /* ── Settings: tabs (desktop only; the phone's More menu opens each page) ─ */
 .admin-root .sd-settings-tabs { display: inline-flex; background: var(--sd-card); border-radius: 12px; padding: 3px; margin-bottom: 20px; gap: 2px; flex-wrap: wrap; }

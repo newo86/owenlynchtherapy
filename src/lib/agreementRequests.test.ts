@@ -102,7 +102,7 @@ describe('the email', () => {
     expect(mail.html).toContain('Aoife&lt;script&gt;');
     expect(mail.html).not.toContain('"onmouseover="x');
     expect(mail.html).toContain('Read and agree');
-    expect(mail.html).toContain("I&#39;ve updated my therapeutic agreement and privacy policy");
+    expect(mail.html).toContain("I’ve updated my therapeutic agreement and privacy policy");
     expect(mail.html).toContain('30 days');
     expect(mail.html + mail.text).not.toContain('—');
     expect(mail.text).toContain('Hi Aoife<script>,');

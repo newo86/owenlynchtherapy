@@ -1,25 +1,28 @@
 import { randomUUID, randomBytes } from 'node:crypto';
 import { supabaseAdmin } from '@/lib/supabase';
 import { PRACTICE } from '@/practice.config';
+import { LINK_TTL_DAYS } from './linkTtl';
 
 // Server-only. Private single-use links for the client questionnaires
 // (supabase/migrations/questionnaires.sql). Same token shape as intake links.
 
-export type QuestionnaireKind = 'values' | 'cnip';
-export const QUESTIONNAIRE_KINDS: QuestionnaireKind[] = ['values', 'cnip'];
+export type QuestionnaireKind = 'values' | 'cnip' | 'ocir';
+export const QUESTIONNAIRE_KINDS: QuestionnaireKind[] = ['values', 'cnip', 'ocir'];
 
 export const KIND_LABELS: Record<QuestionnaireKind, string> = {
   values: 'Finding your values',
   cnip: 'Therapy preferences (C–NIP–2)',
+  ocir: 'Everyday experiences (OCI-R)',
 };
 
 /** Public page path for each questionnaire. */
 export const KIND_PATHS: Record<QuestionnaireKind, string> = {
   values: '/values',
   cnip: '/preferences',
+  ocir: '/checkin',
 };
 
-export const LINK_TTL_DAYS = 14;
+export { LINK_TTL_DAYS };
 
 export const TOKEN_FORMAT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}-[0-9a-f]{32}$/;
 

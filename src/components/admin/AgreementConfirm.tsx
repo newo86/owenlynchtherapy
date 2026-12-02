@@ -135,14 +135,13 @@ export function AgreementConfirm({ recipients, onClose, onSent, fallbackFocusId 
           </div>
         ) : (
           <div className="ag-body">
-            <p>This emails each person below their own private link. Nothing is sent until you press Send.</p>
+            <p>This emails each person below their own private link to read and agree, with both the therapeutic agreement and the privacy policy attached. Nothing is sent until you press Send.</p>
             <ul className="ag-list" aria-label="Who will be emailed">
               {recipients.map(r => <li key={r.id}><span className="pii">{r.name}</span>{r.status ? ` · ${r.status.charAt(0).toLowerCase()}${r.status.slice(1)}` : ''}</li>)}
             </ul>
             <div className="ag-preview">
               <p className="ag-sub"><b>Subject:</b> {SUBJECT}</p>
-              <p>{lines[0]}</p>
-              <p>{lines[1]}</p>
+              {lines.map((l, i) => <p key={i}>{l}</p>)}
               <p className="ag-sub">Then a &ldquo;Read and agree&rdquo; button, and the agreement and privacy policy attached as PDFs.</p>
             </div>
             {error && <p role="alert" className="ag-error">{error}</p>}

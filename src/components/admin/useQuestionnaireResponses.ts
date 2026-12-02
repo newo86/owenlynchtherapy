@@ -9,11 +9,11 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { adminFetch } from './api';
 import type { QuestionnaireResponse } from '@/lib/questionnaires/beforeSession';
 
-export type ResponseRow = QuestionnaireResponse & { kind: 'values' | 'cnip' };
+export type ResponseRow = QuestionnaireResponse & { kind: 'values' | 'cnip' | 'ocir' };
 export interface PendingRow {
   id: string;
   client_id: string;
-  kind: 'values' | 'cnip';
+  kind: 'values' | 'cnip' | 'ocir';
   created_at: string;
   expires_at: string;
   emailed_at: string | null;

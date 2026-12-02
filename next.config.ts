@@ -86,7 +86,7 @@ const nextConfig: NextConfig = {
       // new tab would otherwise hand a token URL to analytics as page_referrer).
       // Listed AFTER the global rule so this one wins.
       ...[
-        '/intake', '/values', '/preferences', '/unsubscribe', '/payment-confirmed',
+        '/intake', '/values', '/preferences', '/checkin', '/unsubscribe', '/payment-confirmed',
         '/waitlist/:path*', '/agreement/:path*', '/admin/:path*', '/admin-demo/:path*',
       ].map(source => ({
         source,

@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/adminAuth';
 import { generateTherapeuticAgreementPDF } from '@/lib/pdf/generateTherapeuticAgreementPDF';
 import { generatePrivacyPolicyPDF } from '@/lib/pdf/generatePrivacyPolicyPDF';
+import { generateValuesBlankPDF, generateCnipBlankPDF, generateOcirBlankPDF } from '@/lib/pdf/generateQuestionnairePDFs';
 import { generateIntakePDF, type SubmissionData } from '@/lib/generateIntakePDF';
 
 // Form library: blank copies of the documents clients receive, for the
@@ -46,6 +47,9 @@ const FORMS = {
   agreement: { file: 'therapeutic-agreement.pdf', make: generateTherapeuticAgreementPDF },
   privacy: { file: 'privacy-policy.pdf', make: generatePrivacyPolicyPDF },
   intake: { file: 'intake-form-blank.pdf', make: () => generateIntakePDF(blankIntake()) },
+  values: { file: 'values-questionnaire-blank.pdf', make: generateValuesBlankPDF },
+  cnip: { file: 'therapy-preferences-cnip2-blank.pdf', make: generateCnipBlankPDF },
+  ocir: { file: 'everyday-experiences-blank.pdf', make: generateOcirBlankPDF },
 } as const;
 
 export async function GET(req: NextRequest) {
@@ -53,7 +57,7 @@ export async function GET(req: NextRequest) {
   if (denied) return denied;
 
   const key = req.nextUrl.searchParams.get('form') as keyof typeof FORMS | null;
-  const form = key && key in FORMS ? FORMS[key] : null;
+  const form = key && Object.hasOwn(FORMS, key) ? FORMS[key] : null;
   if (!form) {
     return new Response(JSON.stringify({ error: 'Unknown form' }), {
       status: 400, headers: { 'Content-Type': 'application/json' },

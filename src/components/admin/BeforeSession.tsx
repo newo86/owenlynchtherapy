@@ -10,7 +10,7 @@
 //     link at the bottom, and is blurred like every other name.
 //   - Phone: top 3 values and "+3 more"; desktop shows all six.
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { beforeSessionSummary, type SummarySession } from '@/lib/questionnaires/beforeSession';
+import { beforeSessionSummary, fmtMean, type SummarySession } from '@/lib/questionnaires/beforeSession';
 import { useQuestionnaireResponses } from './useQuestionnaireResponses';
 import { dublinYmd, shortDay } from './desktopToday';
 import type { ClientRow, SessionRow } from './types';
@@ -103,7 +103,7 @@ export function BeforeSession({ session, client, sessions, phone = false, onOpen
   }
 
   const bodyId = `bs-body-${session.id}`;
-  const { cnip, values } = summary;
+  const { cnip, values, ocir } = summary;
   const topShown = values ? (phone && !moreValues ? values.top.slice(0, 3) : values.top) : [];
   const moreCount = values ? values.top.length - topShown.length : 0;
 
@@ -137,6 +137,14 @@ export function BeforeSession({ session, client, sessions, phone = false, onOpen
               )}
               {cnip.talkAbout.length > 0 && <p className="bs-line">They would like to talk about {cnip.talkAbout.join(', ')}.</p>}
               {cnip.dislike && <p className="bs-flag">They ticked “something I’d dislike happening in therapy”. Worth asking.</p>}
+            </div>
+          )}
+
+          {ocir && (
+            <div className="bs-sec">
+              <p className="bs-line">
+                <b>OCI-R {monthDay(ocir.date)}:</b> total {ocir.total}{ocir.flagged ? ' (flagged)' : ''} · highest: {ocir.highest.name} {fmtMean(ocir.highest.mean)}
+              </p>
             </div>
           )}
 

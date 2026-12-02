@@ -12,7 +12,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /**
  * POST /api/admin/questionnaires/send
- * body: { client_id, kind: 'values' | 'cnip' | 'both', email?: boolean }
+ * body: { client_id, kind: 'values' | 'cnip' | 'ocir' | 'both', email?: boolean }
  *
  * client_id 'test' makes test links for the practitioner: no client record,
  * emails (the links and, for values, the results copy) go to CONTACT_EMAIL.
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json(
-    { urls: r.urls, url: r.urls.values ?? r.urls.cnip, expires_at: r.expiresAt, emailed: r.emailed, email_error: r.emailError },
+    { urls: r.urls, url: r.urls.values ?? r.urls.cnip ?? r.urls.ocir, expires_at: r.expiresAt, emailed: r.emailed, email_error: r.emailError },
     { headers: noCache },
   );
 }
