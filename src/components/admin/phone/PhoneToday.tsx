@@ -10,7 +10,9 @@
 
 import { Fragment, useEffect, useMemo, useRef } from 'react';
 import { dedupeSessions } from '../api';
-import { dublinYmd, longDay, shortDay, slotsNextWeek } from '../desktopToday';
+import { dublinYmd, freeChipHow, longDay, shortDay, slotsNextWeek } from '../desktopToday';
+import { suggestChange } from '../suggestChange';
+import { SuggestedChange } from '../SuggestedChange';
 import { reminderStripState } from '../Dashboard';
 import { attentionNotices } from '../needsAttention';
 import { useFollowedCount, usePromptCounts } from '../usePaymentPrompt';
@@ -59,6 +61,7 @@ export function PhoneToday({
     return out.sort((a, b) => new Date(a.s.session_date).getTime() - new Date(b.s.session_date).getTime());
   }, [clients, todayYmd]);
   const weekSlots = useMemo(() => slotsNextWeek(free.slots, todayYmd).slice(0, 6), [free.slots, todayYmd]);
+  const suggestion = useMemo(() => suggestChange(clients, free.hours, free.checkInput), [clients, free.hours, free.checkInput]);
   const strip = reminderStripState(reminderHealth);
   const pay = usePromptCounts(clients);
   const followed = useFollowedCount(clients);
@@ -129,12 +132,13 @@ export function PhoneToday({
           ) : weekSlots.length === 0 ? (
             <p className="ph-hint">Nothing free in the next few days.</p>
           ) : (
-            <div className="ph-chips">
+            <div className="ph-chips ph-free-grid">
               {weekSlots.map(f => (
-                <button key={f.local} type="button" className="ph-chip"
-                  aria-label={`Book ${shortDay(f.local)}, ${f.local.slice(11, 16)}`}
+                <button key={f.local} type="button" className="ph-chip ph-free"
+                  aria-label={`Book ${shortDay(f.local)}, ${f.local.slice(11, 16)}. ${freeChipHow(f, true)}`}
                   onClick={() => onBook(f.local)}>
-                  {shortDay(f.local)}, {f.local.slice(11, 16)}
+                  <b>{shortDay(f.local).replace(',', '')} · {f.local.slice(11, 16)}</b>
+                  <span>{freeChipHow(f)}</span>
                 </button>
               ))}
             </div>
@@ -147,6 +151,7 @@ export function PhoneToday({
             <span className="ph-nd-go">Review <span aria-hidden>›</span></span>
           </button>
         )}
+        <SuggestedChange phone suggestion={suggestion} />
       </div>
     </>
   );

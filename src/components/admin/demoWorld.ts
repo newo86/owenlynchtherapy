@@ -32,6 +32,8 @@ const SPECS: Spec[] = [
   { id: 'demo-c6', name: 'Orla Fictional', email: 'orla@example.com', day: 'fri', time: '17:00', every: 1, fee: 8000, format: 'online', status: 'active', unpaidWeeks: [-2], from: -6, to: 5 },
   { id: 'demo-c7', name: 'Jamie Demo', email: 'jamie@example.com', day: 'fri', time: '18:00', every: 1, fee: 8000, format: 'in_person', status: 'active', from: -5, to: 5 },
   { id: 'demo-c8', name: 'Niamh Pretend', email: 'niamh@example.com', day: 'tue', time: '19:00', every: 1, fee: 8000, format: 'in_person', status: 'new', from: 1, to: 1 },
+  // Every 2 weeks on Tom's off weeks, an hour later: shows the "Suggested change" card.
+  { id: 'demo-c10', name: 'Ben Example', email: 'ben@example.com', day: 'tue', time: '19:00', every: 2, fee: 8000, format: 'online', status: 'active', from: 3, to: 7 },
   { id: 'demo-c9', name: 'Declan Sample', email: 'declan@example.com', day: 'fri', time: '19:00', every: 1, fee: 8000, format: 'online', status: 'completed', from: -6, to: -3 },
 ];
 
@@ -130,7 +132,7 @@ export function buildDemoWorld(nowMs: number, opts: { calendarConnected?: boolea
   for (const spec of SPECS) {
     const own: SessionRow[] = [];
     for (let w = spec.from; w <= spec.to; w++) {
-      if (spec.every === 2 && w % 2 !== 0) continue;
+      if (spec.every === 2 && (w - spec.from) % 2 !== 0) continue;   // every other week, counted from the first
       const when = isoAt(nowMs, w, spec.day, spec.time);
       const past = new Date(when).getTime() < nowMs;
       const unpaid = past && (spec.unpaidWeeks ?? []).includes(w);
