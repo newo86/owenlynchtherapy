@@ -141,8 +141,7 @@ export function AgreementConfirm({ recipients, onClose, onSent, fallbackFocusId 
             </ul>
             <div className="ag-preview">
               <p className="ag-sub"><b>Subject:</b> {SUBJECT}</p>
-              <p>{lines[0]}</p>
-              <p>{lines[1]}</p>
+              {lines.map((l, i) => <p key={i}>{l}</p>)}
               <p className="ag-sub">Then a &ldquo;Read and agree&rdquo; button, and the agreement and privacy policy attached as PDFs.</p>
             </div>
             {error && <p role="alert" className="ag-error">{error}</p>}

@@ -25,6 +25,8 @@ describe('GET /api/admin/forms/blank', () => {
   it('refuses an unknown form', async () => {
     expect((await get('?form=nope')).status).toBe(400);
     expect((await get('')).status).toBe(400);
+    expect((await get('?form=constructor')).status).toBe(400);
+    expect((await get('?form=toString')).status).toBe(400);
   });
 
   it.each([
@@ -40,5 +42,10 @@ describe('GET /api/admin/forms/blank', () => {
     const bytes = new Uint8Array(await res.arrayBuffer());
     expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe('%PDF-');
     expect(bytes.length).toBeGreaterThan(2000);
+    if (form === 'ocir') {
+      // All 18 statements fit on one A4 page.
+      const pages = (new TextDecoder('latin1').decode(bytes).match(/\/Type \/Page\b(?!s)/g) ?? []).length;
+      expect(pages).toBe(1);
+    }
   }, 30_000);
 });

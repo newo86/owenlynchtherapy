@@ -6,7 +6,7 @@ import { escapeHtml } from '@/lib/sanitise';
 import { getResend } from '@/lib/resend';
 import { EMAIL_FROM, CONTACT_EMAIL, buildValuesResultsHtml } from '@/lib/emailTemplates';
 import { SITE_URL } from '@/practice.config';
-import { checkQuestionnaireToken, QUESTIONNAIRE_KINDS, KIND_LABELS, type QuestionnaireKind } from '@/lib/questionnaires/tokens';
+import { checkQuestionnaireToken, QUESTIONNAIRE_KINDS, type QuestionnaireKind } from '@/lib/questionnaires/tokens';
 import { parseCnipAnswers, scoreCnip } from '@/lib/questionnaires/cnip';
 import { parseOcirAnswers, scoreOcir } from '@/lib/questionnaires/ocir';
 import { parseValuesAnswers, areaGaps, valueName, valueDesc, LIFE_AREAS, type ValuesAnswers } from '@/lib/questionnaires/values';
@@ -117,9 +117,9 @@ export async function POST(req: NextRequest) {
     await getResend().emails.send({
       from: EMAIL_FROM,
       to: CONTACT_EMAIL,
-      subject: `${tok.isTest ? '[Test] ' : ''}${KIND_LABELS[kind]} completed`,
+      subject: `${tok.isTest ? '[Test] ' : ''}A questionnaire was completed`,
       html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#333;line-height:1.7;max-width:560px;">
-        <p><strong>${name}</strong> has completed <em>${escapeHtml(KIND_LABELS[kind])}</em>.</p>
+        <p><strong>${name}</strong> has completed a questionnaire.</p>
         <p>See the results in the <a href="${SITE_URL}/admin/intake" style="color:#c85a1a">dashboard</a> → Analytics.</p>
         <p style="font-size:12px;color:#888">For privacy, the answers are not included in this email.</p>
       </div>`,

@@ -16,12 +16,13 @@ import { owedLabel } from '@/lib/cancellations';
 import { promptLabel } from '@/lib/paymentPrompts';
 import { IconChevronRight, IconCog, IconForms, IconMoney, IconWait } from '../sage';
 import type { ClientRow } from '../types';
+import { FORM_ROW_COUNT } from '../DesktopForms';
 import { PhoneBand } from './PhoneBand';
 
 export type MorePage = 'money' | 'forms' | 'waitlist' | 'settings';
 
 const eur = (cents: number) => `€${Math.round(cents / 100).toLocaleString('en-IE')}`;
-const FORM_COUNT = 5;
+const FORM_COUNT = FORM_ROW_COUNT;
 
 interface Props {
   clients: ClientRow[];

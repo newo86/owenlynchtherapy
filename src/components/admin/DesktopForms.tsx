@@ -47,6 +47,8 @@ const ROWS: Row[] = [
   { id: 'ocir', title: 'Everyday experiences (OCI-R)', desc: 'How much some experiences have bothered them', send: 'ocir', pdf: { form: 'ocir', file: 'oci-r-blank.pdf' } },
 ];
 
+export const FORM_ROW_COUNT = ROWS.length;
+
 export function DesktopForms({ clients, submissions, tokens, formsTab, onNewClient }: Props) {
   return (
     <DesktopPage title="Forms" subtitle="Send to a client, or download a PDF">
@@ -61,12 +63,13 @@ export function FormsBody({ clients, submissions, tokens, formsTab, onNewClient 
   const [preset, setPreset] = useState<{ kind: 'values' | 'cnip' | 'ocir'; n: number } | undefined>();
   // "Send" on the agreement / privacy rows: pick a client, then the existing confirm.
   const [picking, setPicking] = useState<Row | null>(null);
+  const [pickedRow, setPickedRow] = useState('agreement');
   const [confirming, setConfirming] = useState<Recipient[] | null>(null);
 
   function send(row: Row) {
     const kind = row.send;
     if (kind === 'intake') { onNewClient(); return; }
-    if (kind === 'agreement') { setPicking(row); return; }
+    if (kind === 'agreement') { setPickedRow(row.id); setPicking(row); return; }
     setPreset(p => ({ kind, n: (p?.n ?? 0) + 1 }));
     window.setTimeout(() => {
       const select = document.querySelector<HTMLElement>('.admin-qa-send select');
@@ -101,7 +104,7 @@ export function FormsBody({ clients, submissions, tokens, formsTab, onNewClient 
       {confirming && (
         <AgreementConfirm
           recipients={confirming}
-          fallbackFocusId="form-send-agreement"
+          fallbackFocusId={`form-send-${pickedRow}`}
           onClose={() => setConfirming(null)}
           onSent={() => { /* the Sign-again card reloads its own statuses when it next opens */ }}
         />

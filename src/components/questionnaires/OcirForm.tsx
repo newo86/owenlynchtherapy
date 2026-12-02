@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { OCIR_ITEMS, OCIR_RESPONSES, OCIR_INSTRUCTION, OCIR_COPYRIGHT, type OcirResponse } from '@/lib/questionnaires/ocir';
 import { QShell, QCard, QHeading, PrimaryButton, QInvalid, QMessage } from './ui';
 
-// The OCI-R wording, order and 0 to 4 scale are shown exactly as published.
+// The OCI-R items and 0 to 4 scale are shown exactly as published; the
+// instruction says "Choose" rather than "Circle" because this is a screen.
 // One short page: all 18 statements, every one required. Clients don't see
 // their scores (the results are for the therapist).
 
@@ -17,7 +18,7 @@ export default function OcirForm({ token, firstName }: { token: string; firstNam
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  const [linkProblem, setLinkProblem] = useState<'expired' | 'invalid' | null>(null);
+  const [linkProblem, setLinkProblem] = useState<'expired' | 'invalid' | 'used' | null>(null);
 
   // A refresh keeps the answers for this tab only; nothing lingers once it is closed.
   useEffect(() => {
@@ -55,7 +56,10 @@ export default function OcirForm({ token, firstName }: { token: string; firstNam
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (json.reason === 'expired' || json.reason === 'invalid') setLinkProblem(json.reason);
+        if (json.reason === 'expired' || json.reason === 'invalid' || json.reason === 'used') {
+          setLinkProblem(json.reason);
+          try { sessionStorage.removeItem(draftKey(token)); } catch { /* ignore */ }
+        }
         setError(json.error ?? 'Something went wrong. Please try again.');
         return;
       }
@@ -73,7 +77,7 @@ export default function OcirForm({ token, firstName }: { token: string; firstNam
     return (
       <QMessage
         heading={firstName ? `Thank you, ${firstName}` : 'Thank you'}
-        body={<>Your answers have been sent securely. We’ll talk through them together, so there’s nothing more you need to do.</>}
+        body={<>Your answers have been sent securely. There’s nothing more you need to do for now.</>}
       />
     );
   }
@@ -84,7 +88,7 @@ export default function OcirForm({ token, firstName }: { token: string; firstNam
         <>
           <QHeading title="A short questionnaire" lead={firstName ? `Hi ${firstName}.` : undefined} />
           <QCard className="flex flex-col gap-4 text-base leading-relaxed text-forest/90">
-            <p>This short questionnaire asks how much some everyday experiences have bothered you in the past month. There are no right or wrong answers. It takes about 5 minutes.</p>
+            <p>It asks how much some everyday experiences have bothered you in the past month. There are no right or wrong answers. It takes about five minutes.</p>
             <p>{OCIR_INSTRUCTION}</p>
           </QCard>
           <div className="flex justify-end"><PrimaryButton onClick={() => setStarted(true)}>Begin</PrimaryButton></div>
@@ -95,25 +99,20 @@ export default function OcirForm({ token, firstName }: { token: string; firstNam
           <ol className="flex flex-col gap-4">
             {OCIR_ITEMS.map((text, i) => (
               <li key={i}>
-                <fieldset className="bg-white rounded-lg border border-[#E9E2D6] px-4 py-5 md:px-6 flex flex-col gap-4">
-                  <legend className="sr-only">{i + 1}. {text}</legend>
-                  <p aria-hidden className="text-base font-medium text-forest [text-wrap:pretty]"><span className="tabular-nums text-ink-soft">{i + 1}.</span> {text}</p>
-                  <div role="radiogroup" aria-label={`Answer for statement ${i + 1}`} className="grid grid-cols-5 gap-1.5 md:gap-2">
+                <fieldset className="bg-white rounded-lg border border-[#E9E2D6] px-4 py-5 md:px-6 flex flex-col gap-4 min-w-0">
+                  <legend className="text-base font-medium text-forest [text-wrap:pretty]"><span className="tabular-nums text-ink-soft">{i + 1}.</span> {text}</legend>
+                  <div className="grid grid-cols-1 sm:grid-cols-5 gap-1.5 md:gap-2">
                     {OCIR_RESPONSES.map(r => {
                       const on = answers[i] === r.value;
                       return (
-                        <button
+                        <label
                           key={r.value}
-                          type="button"
-                          role="radio"
-                          aria-checked={on}
-                          aria-label={`${r.value}, ${r.label}`}
-                          onClick={() => choose(i, r.value)}
-                          className={`min-h-14 rounded-md border px-0.5 flex flex-col items-center justify-center gap-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${on ? 'bg-forest text-white border-forest' : 'bg-white text-forest border-[#D9D0C2]'}`}
+                          className={`relative min-h-11 sm:min-h-14 rounded-md border px-3 sm:px-0.5 flex flex-row sm:flex-col items-center justify-start sm:justify-center gap-3 sm:gap-0.5 cursor-pointer transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-forest ${on ? 'bg-forest text-white border-forest' : 'bg-white text-forest border-[#D9D0C2]'}`}
                         >
-                          <span className="text-base tabular-nums">{r.value}</span>
-                          <span className="text-xs leading-tight">{r.label}</span>
-                        </button>
+                          <input type="radio" name={`ocir-${i}`} value={r.value} checked={on} onChange={() => choose(i, r.value)} className="sr-only" />
+                          <span className="text-base tabular-nums w-4 sm:w-auto">{r.value}</span>
+                          <span className="text-base sm:text-xs leading-tight">{r.label}</span>
+                        </label>
                       );
                     })}
                   </div>

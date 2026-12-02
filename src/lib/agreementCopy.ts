@@ -10,7 +10,7 @@ export const MAX_PER_CALL = 25;
 export function agreementEmailLines(firstName: string, practitionerName: string): string[] {
   return [
     `Hi ${firstName},`,
-    "I've updated my therapeutic agreement and privacy policy, and I'd ask you to read both and confirm you agree using the button below. Both are attached too.",
+    "I’ve updated my therapeutic agreement and privacy policy, and I’d ask you to read both and confirm you agree using the button below. Both are attached too.",
     `The link works for ${LINK_VALID_DAYS} days. If you have any questions, just reply to this email.`,
     'Thank you, and take care,',
     practitionerName,

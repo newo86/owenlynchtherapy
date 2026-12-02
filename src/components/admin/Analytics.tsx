@@ -137,18 +137,18 @@ export function Analytics({ clients, embedded = false, sendPreset }: { clients: 
 // ── Sending ────────────────────────────────────────────────────────────────
 
 type SendChoice = Kind | 'both';
-const CHOICE_LABEL: Record<SendChoice, string> = { both: 'Both', cnip: 'C–NIP–2', values: 'Values', ocir: 'OCI-R' };
+const CHOICE_LABEL: Record<SendChoice, string> = { both: 'Values + C–NIP–2', cnip: 'C–NIP–2', values: 'Values', ocir: 'OCI-R' };
 const CHOICE_TEXT: Record<SendChoice, string> = {
-  both: 'both questionnaires',
+  both: 'the values and preferences questionnaires',
   cnip: KIND_LABEL.cnip,
   values: KIND_LABEL.values,
   ocir: KIND_LABEL.ocir,
 };
 
-function ChoiceSeg({ value, onChange, labelId }: { value: SendChoice; onChange: (c: SendChoice) => void; labelId: string }) {
+function ChoiceSeg({ value, onChange, labelId, bulk = false }: { value: SendChoice; onChange: (c: SendChoice) => void; labelId: string; /** The OCI-R is only ever sent one client at a time. */ bulk?: boolean }) {
   return (
     <div className="admin-qa-seg" role="radiogroup" aria-labelledby={labelId}>
-      {(['both', 'values', 'cnip', 'ocir'] as SendChoice[]).map(k => (
+      {((bulk ? ['both', 'values', 'cnip'] : ['both', 'values', 'cnip', 'ocir']) as SendChoice[]).map(k => (
         <button key={k} type="button" role="radio" aria-checked={value === k} className={value === k ? 'is-on' : ''} onClick={() => onChange(k)}>
           {CHOICE_LABEL[k]}
         </button>
@@ -361,7 +361,7 @@ function BulkSend({ clients, onSent }: { clients: ClientRow[]; onSent: () => voi
         <>
           <div className="admin-qa-field">
             <span id="qa-bulk-kind-l">Questionnaire</span>
-            <ChoiceSeg value={kind} onChange={setKind} labelId="qa-bulk-kind-l" />
+            <ChoiceSeg value={kind} onChange={setKind} labelId="qa-bulk-kind-l" bulk />
           </div>
           <div className="admin-qa-bulkpick">
             <span>{picked.size} of {eligible.length} selected</span>
@@ -445,9 +445,9 @@ function scoresOf(r: ResponseRow): CnipScaleScore[] {
 }
 
 /** On a client's page (`compact`) the long parts sit under "Full results". */
-function FullResults({ compact, children }: { compact?: boolean; children: React.ReactNode }) {
+function FullResults({ compact, sub = 'The sliders, every item answered and the rest', children }: { compact?: boolean; sub?: string; children: React.ReactNode }) {
   return compact
-    ? <DtDisclosure title="Full results" sub="The sliders, every item answered and the rest">{children}</DtDisclosure>
+    ? <DtDisclosure title="Full results" sub={sub}>{children}</DtDisclosure>
     : <>{children}</>;
 }
 
@@ -615,7 +615,7 @@ function OcirSection({ responses, nameOf, compact }: { responses: ResponseRow[];
           : <p className="admin-qa-quiet">Below the cut-offs (total under 18 and every subscale mean under 2.5).</p>}
       </div>
 
-      <FullResults compact={compact}>
+      <FullResults compact={compact} sub="Subscales, every answer and how it’s scored">
         <h3 className="admin-h3 admin-qa-resultshead">Subscales</h3>
         <ul className="admin-qa-areas">
           {OCIR_SUBSCALES.map((sc, i) => {
@@ -628,7 +628,7 @@ function OcirSection({ responses, nameOf, compact }: { responses: ResponseRow[];
                   {s.mean >= 2.5 && <span className="admin-qa-gap">At or above 2.5</span>}
                 </div>
                 <div className="admin-qa-bars" role="img" aria-label={`${sc.name}: mean ${s.mean.toFixed(2)} out of 4`}>
-                  <div className="admin-qa-bar"><div className="admin-qa-bartrack"><i style={{ width: `${(s.mean / 4) * 100}%` }} /></div><span>{s.mean.toFixed(2)}</span></div>
+                  <div className="admin-qa-bar is-mean"><div className="admin-qa-bartrack"><i style={{ width: `${(s.mean / 4) * 100}%` }} /></div><span>{s.mean.toFixed(2)}</span></div>
                 </div>
                 {d !== null && <p className="admin-qa-muted">Since {formatDate(prev!.submitted_at)}: {fmtChange(d, 2)}</p>}
               </li>

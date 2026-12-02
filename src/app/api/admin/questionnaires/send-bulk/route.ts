@@ -49,7 +49,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
   const choice = body.kind as SendChoice;
-  if (!SEND_CHOICES.includes(choice)) return NextResponse.json({ error: 'Unknown questionnaire' }, { status: 400 });
+  // The OCI-R is sent one client at a time, never in bulk.
+  if (!SEND_CHOICES.includes(choice) || choice === 'ocir') return NextResponse.json({ error: 'Unknown questionnaire' }, { status: 400 });
   if (!Array.isArray(body.client_ids) || body.client_ids.length === 0) {
     return NextResponse.json({ error: 'Choose at least one client' }, { status: 400 });
   }

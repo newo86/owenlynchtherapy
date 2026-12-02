@@ -1,8 +1,9 @@
 /**
  * Obsessive-Compulsive Inventory – Revised (OCI-R), Foa et al. 2002.
- * "Copyright Edna B. Foa 2002". Item wording, the 0 to 4 response scale and
- * the instruction are verbatim from the published inventory (including its
- * US spelling): do not reword, reorder or drop items.
+ * "Copyright Edna B. Foa 2002". Item wording and the 0 to 4 response scale
+ * are verbatim from the published inventory: do not reword, reorder or drop
+ * items. The instruction is the published one, adapted for screens ("Choose
+ * the number"); the printed PDF uses the published "Circle the number".
  *
  * Scoring (per the manual): total 0–72; six subscales of three items each.
  * Each subscale is reported as a MEAN out of 4 (two decimals), plus the
@@ -13,6 +14,10 @@
 
 export const OCIR_COPYRIGHT = 'Copyright Edna B. Foa 2002';
 
+export const OCIR_INSTRUCTION_PRINT =
+  'The following statements refer to experiences that many people have in their everyday lives. Circle the number that best describes how much that experience has distressed or bothered you during the past month.';
+
+/** On-screen wording ("Choose" for "Circle"). */
 export const OCIR_INSTRUCTION =
   'The following statements refer to experiences that many people have in their everyday lives. Choose the number that best describes how much that experience has distressed or bothered you during the past month.';
 
@@ -33,7 +38,7 @@ export const OCIR_ITEMS: readonly string[] = [
   'I feel compelled to count while I am doing things.',
   'I find it difficult to touch an object when I know it has been touched by strangers or certain people.',
   'I find it difficult to control my own thoughts.',
-  "I collect things I don't need.",
+  'I collect things I don’t need.',
   'I repeatedly check doors, windows, drawers, etc.',
   'I get upset if others change the way I have arranged things.',
   'I feel I have to repeat certain numbers.',

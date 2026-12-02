@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
   if (denied) return denied;
 
   const key = req.nextUrl.searchParams.get('form') as keyof typeof FORMS | null;
-  const form = key && key in FORMS ? FORMS[key] : null;
+  const form = key && Object.hasOwn(FORMS, key) ? FORMS[key] : null;
   if (!form) {
     return new Response(JSON.stringify({ error: 'Unknown form' }), {
       status: 400, headers: { 'Content-Type': 'application/json' },

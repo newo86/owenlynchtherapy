@@ -5,7 +5,7 @@ import { colors, fonts } from './pdfBrand';
 import { PRACTICE } from '@/practice.config';
 import { VALUES, LIFE_AREAS, RATING_LABELS, VALUE_RATINGS, TOP_COUNT, NEGLECTED_MAX } from '@/lib/questionnaires/values';
 import { CNIP_SCALES, CNIP_ADDITIONAL, CNIP_RESPONSES } from '@/lib/questionnaires/cnip';
-import { OCIR_ITEMS, OCIR_RESPONSES, OCIR_INSTRUCTION, OCIR_COPYRIGHT } from '@/lib/questionnaires/ocir';
+import { OCIR_ITEMS, OCIR_RESPONSES, OCIR_INSTRUCTION_PRINT, OCIR_COPYRIGHT } from '@/lib/questionnaires/ocir';
 
 // Blank, printable copies of the three client questionnaires, for the
 // practitioner to print or hand over. No client data is involved. The PDF
@@ -14,10 +14,10 @@ import { OCIR_ITEMS, OCIR_RESPONSES, OCIR_INSTRUCTION, OCIR_COPYRIGHT } from '@/
 const fmt = (n: number) => String(n);
 
 /** A small empty box to tick or circle, optionally labelled underneath. */
-function Box({ label, sub, width = 34 }: { label?: string; sub?: string; width?: number }) {
+function Box({ label, sub, width = 34, size = 15 }: { label?: string; sub?: string; width?: number; size?: number }) {
   return (
     <View style={{ width, alignItems: 'center' }}>
-      <View style={{ width: 15, height: 15, borderWidth: 0.9, borderColor: colors.deepForest, borderRadius: 2 }} />
+      <View style={{ width: size, height: size, borderWidth: 0.9, borderColor: colors.deepForest, borderRadius: 2 }} />
       {label !== undefined && <Text style={{ fontSize: 8.5, marginTop: 2, color: colors.bodyText }}>{label}</Text>}
       {sub && <Text style={{ fontSize: 6.5, color: colors.mutedText, textAlign: 'center' }}>{sub}</Text>}
     </View>
@@ -33,11 +33,12 @@ function Lines({ n, gap }: { n: number; gap?: number }) {
   return <View>{Array.from({ length: n }, (_, i) => <Line key={i} gap={gap} />)}</View>;
 }
 
-function NameDate() {
+function NameDate({ compact = false }: { compact?: boolean }) {
+  const g = compact ? 10 : 18;
   return (
-    <View style={{ flexDirection: 'row', gap: 20, marginBottom: 12 }}>
-      <View style={{ flex: 2 }}><Text style={{ fontSize: 9, color: colors.mutedText }}>Name</Text><Line /></View>
-      <View style={{ flex: 1 }}><Text style={{ fontSize: 9, color: colors.mutedText }}>Date</Text><Line /></View>
+    <View style={{ flexDirection: 'row', gap: 20, marginBottom: compact ? 6 : 12 }}>
+      <View style={{ flex: 2 }}><Text style={{ fontSize: 9, color: colors.mutedText }}>Name</Text><Line gap={g} /></View>
+      <View style={{ flex: 1 }}><Text style={{ fontSize: 9, color: colors.mutedText }}>Date</Text><Line gap={g} /></View>
     </View>
   );
 }
@@ -179,31 +180,30 @@ export async function generateCnipBlankPDF(): Promise<Buffer> {
 // ── OCI-R ───────────────────────────────────────────────────────────────────
 
 export async function generateOcirBlankPDF(): Promise<Buffer> {
-  return render('Obsessive-Compulsive Inventory - Revised', (
+  return render('OCI-R', (
     <>
-      <Text style={pdfStyles.title}>Obsessive-Compulsive Inventory – Revised</Text>
-      <Text style={[pdfStyles.subtitle, { marginTop: 4 }]}>OCI-R</Text>
-      <NameDate />
-      <Text style={pdfStyles.intro}>{OCIR_INSTRUCTION}</Text>
+      <Text style={pdfStyles.title}>OCI-R</Text>
+      <NameDate compact />
+      <Text style={[pdfStyles.intro, { fontSize: 9.5, lineHeight: 1.4, marginBottom: 6 }]}>{OCIR_INSTRUCTION_PRINT}</Text>
 
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', paddingBottom: 4 }} fixed>
         <View style={{ flex: 1 }} />
         {OCIR_RESPONSES.map(r => (
-          <View key={r.value} style={{ width: 52, alignItems: 'center' }}>
+          <View key={r.value} style={{ width: 46, alignItems: 'center' }}>
             <Text style={{ fontSize: 10, fontFamily: fonts.heading, color: colors.deepForest }}>{r.value}</Text>
-            <Text style={{ fontSize: 7, color: colors.mutedText }}>{r.label}</Text>
+            <Text style={{ fontSize: 8.5, color: colors.mutedText }}>{r.label}</Text>
           </View>
         ))}
       </View>
       {OCIR_ITEMS.map((text, i) => (
-        <View key={i} wrap={false} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4, borderBottomWidth: 0.4, borderBottomColor: '#ddd6c8' }}>
-          <Text style={{ width: 20, fontSize: 9.5, color: colors.mutedText }}>{i + 1}.</Text>
-          <Text style={{ flex: 1, fontSize: 9.5, paddingRight: 8 }}>{text}</Text>
-          {OCIR_RESPONSES.map(r => <Box key={r.value} width={52} />)}
+        <View key={i} wrap={false} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5, borderBottomWidth: 0.4, borderBottomColor: '#ddd6c8' }}>
+          <Text style={{ width: 20, fontSize: 9, lineHeight: 1.25, color: colors.mutedText }}>{i + 1}.</Text>
+          <Text style={{ flex: 1, fontSize: 9, lineHeight: 1.25, paddingRight: 8 }}>{text}</Text>
+          {OCIR_RESPONSES.map(r => <Box key={r.value} width={46} size={13} />)}
         </View>
       ))}
 
-      <Text style={{ fontSize: 8.5, color: colors.mutedText, marginTop: 14 }}>{OCIR_COPYRIGHT}</Text>
+      <Text style={{ fontSize: 8.5, color: colors.mutedText, marginTop: 8 }}>{OCIR_COPYRIGHT}</Text>
     </>
   ));
 }

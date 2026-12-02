@@ -68,7 +68,9 @@ describe('POST /api/questionnaires/submit (ocir)', () => {
     // Only the notice to the practice (no answers in it); nothing to the client address.
     expect(send).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(send.mock.calls[0][0])).not.toContain('aoife@example.com');
-    expect(JSON.stringify(send.mock.calls[0][0])).not.toMatch(/total|OCI-R: \d/i);
+    expect(JSON.stringify(send.mock.calls[0][0])).not.toMatch(/total|OCI-R|everyday/i);
+    expect(send.mock.calls[0][0].subject).toBe('A questionnaire was completed');
+    expect(send.mock.calls[0][0].html).toContain('has completed a questionnaire.');
   });
 
   it('refuses incomplete or out-of-range answers and stores nothing', async () => {
