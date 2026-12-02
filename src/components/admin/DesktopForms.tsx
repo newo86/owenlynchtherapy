@@ -44,7 +44,7 @@ const ROWS: Row[] = [
   { id: 'privacy', title: 'Privacy policy', desc: 'How client information is kept and deleted', send: 'agreement', pdf: { form: 'privacy', file: 'privacy-policy.pdf' } },
   { id: 'values', title: 'Values questionnaire', desc: 'What matters to them, at the start', send: 'values', pdf: { form: 'values', file: 'values-questionnaire-blank.pdf' } },
   { id: 'cnip', title: 'Therapy preferences (C–NIP–2)', desc: 'What they want from therapy', send: 'cnip', pdf: { form: 'cnip', file: 'therapy-preferences-cnip2-blank.pdf' } },
-  { id: 'ocir', title: 'Everyday experiences (OCI-R)', desc: 'How much some experiences have bothered them', send: 'ocir', pdf: { form: 'ocir', file: 'oci-r-blank.pdf' } },
+  { id: 'ocir', title: 'Everyday experiences (OCI-R)', desc: 'How much some experiences have bothered them', send: 'ocir', pdf: { form: 'ocir', file: 'everyday-experiences-blank.pdf' } },
 ];
 
 export const FORM_ROW_COUNT = ROWS.length;

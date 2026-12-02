@@ -183,9 +183,9 @@ export async function generateCnipBlankPDF(): Promise<Buffer> {
 // ── OCI-R ───────────────────────────────────────────────────────────────────
 
 export async function generateOcirBlankPDF(): Promise<Buffer> {
-  return render('OCI-R', (
+  return render('Everyday experiences', (
     <>
-      <Text style={[pdfStyles.title, { marginBottom: 12 }]}>OCI-R</Text>
+      <Text style={[pdfStyles.title, { marginBottom: 12 }]}>Everyday experiences</Text>
       <NameDate compact />
       <Text style={[pdfStyles.intro, { fontSize: 9.5, lineHeight: 1.4, marginBottom: 6 }]}>{OCIR_INSTRUCTION_PRINT}</Text>
 

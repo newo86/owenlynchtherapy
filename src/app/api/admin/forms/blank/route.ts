@@ -49,7 +49,7 @@ const FORMS = {
   intake: { file: 'intake-form-blank.pdf', make: () => generateIntakePDF(blankIntake()) },
   values: { file: 'values-questionnaire-blank.pdf', make: generateValuesBlankPDF },
   cnip: { file: 'therapy-preferences-cnip2-blank.pdf', make: generateCnipBlankPDF },
-  ocir: { file: 'oci-r-blank.pdf', make: generateOcirBlankPDF },
+  ocir: { file: 'everyday-experiences-blank.pdf', make: generateOcirBlankPDF },
 } as const;
 
 export async function GET(req: NextRequest) {

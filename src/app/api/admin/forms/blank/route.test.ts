@@ -32,7 +32,7 @@ describe('GET /api/admin/forms/blank', () => {
   it.each([
     ['values', 'values-questionnaire-blank.pdf'],
     ['cnip', 'therapy-preferences-cnip2-blank.pdf'],
-    ['ocir', 'oci-r-blank.pdf'],
+    ['ocir', 'everyday-experiences-blank.pdf'],
   ])('renders the blank %s PDF', async (form, file) => {
     const res = await get(`?form=${form}`);
     expect(res.status).toBe(200);
