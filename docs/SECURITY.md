@@ -345,10 +345,12 @@ Check these on every security review; each has a test or a place to look.
   **Why a passkey sign-in ignores the wrong-password lock:** that lock stops
   password guessing; a passkey can't be guessed (it needs the device's private
   key and Owen's face or finger), and honouring the lock would let a stranger
-  lock Owen out of his own phone. **Platform authenticators only:** sign-in
-  and registration require `authenticatorAttachment: 'platform'` (Face ID /
-  Touch ID on the device in hand), with hints `client-device`; a phone or key
-  used through a QR code or cable from elsewhere is refused. **Register
+  lock Owen out of his own phone. **No cross-platform authenticators:** sign-in
+  and registration refuse `authenticatorAttachment: 'cross-platform'` (a phone
+  or key used through a QR code or cable) and send hints `client-device`; a
+  missing value is accepted, because older Safari may omit it and the field is
+  unsigned, so refusing it would add no security. The real protection is the
+  registered key plus required user verification. **Register
   challenge is bound to the browser:** register/options sets an httpOnly,
   SameSite=Strict nonce cookie (path `/api/admin/passkey/register`, 5 minutes)
   and stores only its SHA-256 on the challenge row; register/verify must send

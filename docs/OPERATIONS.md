@@ -415,7 +415,7 @@ any other device uses the password and Authenticator code exactly as before.
   code again). Removing does not end a session already open on it; for a lost
   device also use **Sign out on all devices** (see "Lost or stolen phone").
 - **Only the device in your hand:** a passkey used from another computer via
-  a QR code or cable is refused (platform authenticators only).
+  a QR code or cable is refused when the browser reports it as cross-platform.
 - **Recovery removes them:** "Forgot password" removes every device;
   Change password and **Sign out everywhere** have an "Also remove all Face
   ID / Touch ID devices" tick (off for change, on for sign-out everywhere).

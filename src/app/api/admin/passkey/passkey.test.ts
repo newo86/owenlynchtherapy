@@ -308,17 +308,16 @@ describe('sign in', () => {
     expect(h.sent[0].text).not.toContain('Test iPhone');
     expect(h.db.tables.admin_passkeys[0].backed_up).toBe(true);
   });
-  it('refuses anything that is not a platform authenticator, with the same generic reply', async () => {
+  it('refuses cross-platform, accepts platform and a missing attachment', async () => {
     h.db.tables.admin_passkey_challenges.push(challengeRow({ challenge: 'a' }), challengeRow({ challenge: 'b' }), challengeRow({ challenge: 'c' }));
-    const replies = [];
-    for (const [c, att] of [['a', 'cross-platform'], ['b', 'none']] as const) {
-      const r = await loginVerify(post('login/verify', authBody(c, 'cred-1', att)));
-      expect(r.status).toBe(401); replies.push(await r.text());
-    }
-    expect((await loginVerify(post('login/verify', authBody('c', 'nobody')))).status).toBe(401);
-    expect(new Set(replies).size).toBe(1);
+    const cross = await loginVerify(post('login/verify', authBody('a', 'cred-1', 'cross-platform')));
+    expect(cross.status).toBe(401);
     expect(h.verifyAuth).toHaveLength(0);
     expect(h.issued).toHaveLength(0);
+    expect((await loginVerify(post('login/verify', authBody('b', 'cred-1', 'platform')))).status).toBe(200);
+    const none = authBody('c');
+    delete (none.response as { authenticatorAttachment?: string }).authenticatorAttachment;
+    expect((await loginVerify(post('login/verify', none))).status).toBe(200);
   });
   it('works while the wrong-password lock is tripped', async () => {
     h.db.tables.rate_limits.push({ bucket: 'admin-login-fail:all', count: 99, reset_at: new Date(Date.now() + 3600_000).toISOString() });

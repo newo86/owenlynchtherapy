@@ -60,9 +60,10 @@ export async function POST(req: NextRequest) {
     .is('revoked_at', null)
     .maybeSingle();
   if (error || !row) return fail();
-  // Platform authenticators only (Face ID / Touch ID on this device): a phone or
-  // key used through a QR code or cable from another computer is cross-platform.
-  if (response?.authenticatorAttachment !== 'platform') return fail();
+  // Refuse cross-platform (a phone or key used through a QR code or cable). A
+  // missing value is accepted: older Safari may omit it, and the field is
+  // unsigned, so refusing null would add no security.
+  if (response?.authenticatorAttachment === 'cross-platform') return fail();
   const storedCounter = Number(row.counter);
 
   let result;
