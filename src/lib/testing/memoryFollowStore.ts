@@ -12,6 +12,8 @@ export class MemoryFollowStore implements FollowStore {
   series: FollowSeries[] = [];
   changes: FollowedChangeRow[] = [];
   clients: FollowClient[] = [];
+  /** Which optional session columns exist. */
+  columns = { updated_at: true, cancelled_at: true, deleted_at: true };
   tableExists = true;
   /** False = the database does not accept the 3 Dec 2026 kinds yet. */
   newKinds = true;
@@ -45,6 +47,7 @@ export class MemoryFollowStore implements FollowStore {
       clients: this.clients.map(c => ({ ...c })),
       allSessions: this.sessions.filter(s => new Date(s.session_date).getTime() >= nowMs).map(s => ({ ...s })),
       followedCancelled: followedCancelledIds(this.changes),
+      columns: this.columns,
     };
   }
 
@@ -52,7 +55,7 @@ export class MemoryFollowStore implements FollowStore {
 
   async moveSession(id: string, to: { session_date: string; gcal_event_id: string | null; location: string | null }, expect: { session_date: string; gcal_event_id: string | null }) {
     const s = this.session(id);
-    if (!s || s.status !== 'scheduled') return false;
+    if (!s || s.status !== 'scheduled' || s.payment_status === 'paid' || s.payment_status === 'refunded' || s.deleted_at) return false;
     if (new Date(s.session_date).getTime() !== new Date(expect.session_date).getTime() || (s.gcal_event_id ?? null) !== expect.gcal_event_id) return false;
     const clash = this.sessions.some(o => o.id !== id && o.status !== 'cancelled' && o.client_id === s.client_id
       && new Date(o.session_date).getTime() === new Date(to.session_date).getTime());
@@ -63,27 +66,35 @@ export class MemoryFollowStore implements FollowStore {
 
   async reinstateSession(id: string, gcalEventId: string) {
     const s = this.session(id);
-    if (!s || s.status !== 'cancelled' || s.deleted_at) return false;
+    if (!s || s.status !== 'cancelled' || s.deleted_at || s.payment_status === 'paid' || s.payment_status === 'refunded') return false;
     const clash = this.sessions.some(o => o.id !== id && o.status !== 'cancelled' && o.client_id === s.client_id
       && new Date(o.session_date).getTime() === new Date(s.session_date).getTime());
     if (clash) return false;
-    Object.assign(s, { status: 'scheduled', gcal_event_id: gcalEventId, cancelled_at: null, cancelled_by: null, cancellation_notice: null, fee_waived_at: null });
+    Object.assign(s, { status: 'scheduled', gcal_event_id: gcalEventId, cancelled_at: null, cancelled_by: null, cancellation_notice: null, fee_waived_at: null, format_confirmed: false });
     return true;
   }
 
-  async unreinstateSession(id: string, before: { gcal_event_id: string | null; cancelled_at: string | null; cancelled_by: string | null; cancellation_notice: string | null; fee_waived_at: string | null }, expectGcal: string) {
+  async unreinstateSession(id: string, before: { gcal_event_id: string | null; cancelled_at: string | null; cancelled_by: string | null; cancellation_notice: string | null; fee_waived_at: string | null; format_confirmed: boolean | null }, expectGcal: string) {
     const s = this.session(id);
     if (!s || s.status !== 'scheduled' || s.gcal_event_id !== expectGcal || s.payment_status === 'paid') return false;
-    Object.assign(s, { status: 'cancelled', ...before });
+    Object.assign(s, { status: 'cancelled', ...before, format_confirmed: before.format_confirmed ?? s.format_confirmed });
     return true;
   }
 
-  async discardSession(id: string, now: Date) {
+  async discardSession(id: string, now: Date, tombstone = true) {
     const s = this.session(id);
     if (!s || s.status !== 'scheduled' || (s.payment_status ?? 'unpaid') !== 'unpaid') return false;
     s.status = 'cancelled';
-    s.deleted_at = now.toISOString();
+    if (tombstone) s.deleted_at = now.toISOString();
     return true;
+  }
+
+  async newKindsLast24h(now: Date) {
+    const rows = this.changes.filter(c => !c.undone_at && new Date(c.applied_at).getTime() >= now.getTime() - 86_400_000);
+    return {
+      addedReinstated: rows.filter(c => c.kind === 'added' || c.kind === 'reinstated').length,
+      moved: rows.filter(c => c.kind === 'moved').length,
+    };
   }
 
   async cancelledLast24h(now: Date) {
@@ -99,9 +110,13 @@ export class MemoryFollowStore implements FollowStore {
     return out;
   }
 
-  async cancelSessions(ids: string[]) {
+  async cancelSessions(ids: string[], now?: Date) {
     const out: string[] = [];
-    for (const s of this.sessions) if (ids.includes(s.id) && s.status === 'scheduled') { s.status = 'cancelled'; out.push(s.id); }
+    for (const s of this.sessions) {
+      if (ids.includes(s.id) && s.status === 'scheduled') {
+        s.status = 'cancelled'; s.cancelled_at = (now ?? new Date(this.nowMs())).toISOString(); out.push(s.id);
+      }
+    }
     return out;
   }
 
@@ -113,6 +128,7 @@ export class MemoryFollowStore implements FollowStore {
         && new Date(o.session_date).getTime() === new Date(s.session_date).getTime());
       if (clash) continue;
       s.status = 'scheduled';
+      s.cancelled_at = null;
       out.push(s.id);
     }
     return out;

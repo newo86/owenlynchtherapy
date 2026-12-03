@@ -28,7 +28,7 @@ let sid = 0;
 function session(client_id: string, local: string, gcal_event_id: string | null, over: Partial<FollowSession> = {}): FollowSession {
   return {
     id: `s${++sid}`, client_id, session_date: localDublinToUtcIso(local), status: 'scheduled', gcal_event_id,
-    session_format: 'in_person', location: 'Test Rooms', fee: 8000, format_confirmed: true, payment_status: 'unpaid', ...over,
+    session_format: 'in_person', location: 'Test Rooms', fee: 8000, format_confirmed: true, payment_status: 'unpaid', updated_at: '2026-11-01T00:00:00.000Z', ...over,
   };
 }
 
@@ -43,13 +43,14 @@ function book(cal: FakeGoogleCalendar, client: FollowClient, firstLocal: string,
 async function run(cal: FakeGoogleCalendar, store: MemoryFollowStore, now = NOW) {
   const windowEnd = new Date(now.getTime() + 70 * DAY);
   const alerts: number[] = [];
+  const reasons: string[] = [];
   const { events, truncated } = await listCalendarEvents(cal.api, new Date(now.getTime() - 7 * DAY).toISOString(), windowEnd.toISOString());
   const outcome = await followGoogle({
     cal: cal.api, events, truncated, now, windowEnd, store,
-    alert: async p => { alerts.push(p.wouldCancel); },
-    addressFor: iso => `Venue for ${new Date(iso).getUTCDay()}`, onlineLocation: 'Online (test)',
+    alert: async p => { alerts.push(p.wouldCancel); reasons.push(p.reason); },
+    addressFor: iso => `Venue for ${new Date(iso).getUTCDay()}`, onlineLocation: 'Online (test)', practitionerName: 'Owen Lynch',
   });
-  return { outcome, alerts, events, windowEnd };
+  return { outcome, alerts, reasons, events, windowEnd };
 }
 
 const live = (store: MemoryFollowStore, clientId: string) =>
@@ -198,7 +199,7 @@ describe('one occurrence or one-off moved in Google', () => {
     expect(utcToDublinLocal(s.session_date)).toBe('2026-12-10T19:00');
     expect(s).toMatchObject({ session_format: 'online', fee: 7500, location: 'Online (test)', gcal_event_id: b.gid });
     expect(store.changes[0]).toMatchObject({ kind: 'moved', session_id: s.id });
-    expect(followedLine(store.changes[0], 'Aoife E.')).toBe('Moved Aoife E. to Thu 10 Dec 19:00. Moved in Google.');
+    expect(followedLine(store.changes[0], 'Aoife E.')).toBe('Moved Aoife E.’s session from Tue 8 Dec, 16:00 to Thu 10 Dec, 19:00. Changed in Google.');
     expect(googleWrites(cal)).toEqual([]);
     expect((await run(cal, store)).outcome.status).toBe('nothing');
     expect(noTwins(store)).toBe(true);
@@ -236,7 +237,7 @@ describe('one occurrence or one-off moved in Google', () => {
 });
 
 describe('a new event in Google becomes a session', () => {
-  it('format rules: Format line, "online" in the title, otherwise in person and unconfirmed', async () => {
+  it('format hints: Format line, "online" in the title, otherwise in person; every import is unconfirmed', async () => {
     const cal = new FakeGoogleCalendar();
     cal.addOneOff({ summary: 'Session — Aoife Example', startLocal: '2026-12-09T10:00', description: 'Client: Aoife Example\nFormat: Online\nFee: €80' });
     cal.addOneOff({ summary: 'Session — Test Client', startLocal: '2026-12-09T11:00', description: 'Format: In Person' });
@@ -246,13 +247,13 @@ describe('a new event in Google becomes a session', () => {
     const { outcome } = await run(cal, store);
     expect(outcome.status).toBe('applied');
     const by = (id: string) => store.sessions.find(s => s.client_id === id)!;
-    expect(by(AOIFE.id)).toMatchObject({ session_format: 'online', format_confirmed: true, location: 'Online (test)', fee: 8000, status: 'scheduled' });
-    expect(by(TEST.id)).toMatchObject({ session_format: 'in_person', format_confirmed: true, fee: 9000, location: 'Venue for 3' });
-    expect(by(ORLA.id)).toMatchObject({ session_format: 'online', format_confirmed: true, fee: 7000 });
+    expect(by(AOIFE.id)).toMatchObject({ session_format: 'online', format_confirmed: false, location: 'Online (test)', fee: 8000, status: 'scheduled' });
+    expect(by(TEST.id)).toMatchObject({ session_format: 'in_person', format_confirmed: false, fee: 9000, location: 'Venue for 3' });
+    expect(by(ORLA.id)).toMatchObject({ session_format: 'online', format_confirmed: false, fee: 7000 });
     expect(by(KATE.id)).toMatchObject({ session_format: 'in_person', format_confirmed: false, fee: 6000 });
     expect(by(KATE.id).gcal_event_id).toBeTruthy();
     expect(store.changes.map(c => c.kind)).toEqual(['added', 'added', 'added', 'added']);
-    expect(followedLine(store.changes[0], 'Aoife E.')).toBe('Added Wed 9 Dec 10:00 for Aoife E. (new in Google).');
+    expect(followedLine(store.changes[0], 'Aoife E.')).toBe('Added Aoife E.’s session on Wed 9 Dec, 10:00. New in Google.');
     expect(googleWrites(cal)).toEqual([]);
     expect((await run(cal, store)).outcome.status).toBe('nothing');   // claimed by id now: no twin
     expect(store.sessions).toHaveLength(4);
@@ -360,7 +361,7 @@ describe('cancelled in the app, present in Google', () => {
     const { outcome } = await run(cal, store);
     expect(outcome).toMatchObject({ status: 'nothing', googleDeleted: 1 });
     expect(store.statusOf(b.sessions[2].id)).toBe('cancelled');
-    expect(store.changes).toEqual([]);
+    expect(store.changes.map(c => c.kind)).toEqual(['google_deleted']);   // logged, not undoable
     const deletes = cal.calls.filter(c => c.op === 'delete');
     expect(deletes).toHaveLength(1);
     expect(deletes[0].eventId).toBe(cal.instanceId(b.gid, '2026-12-15T16:00'));   // one occurrence, never the series
@@ -369,24 +370,69 @@ describe('cancelled in the app, present in Google', () => {
     expect(cal.calls.filter(c => c.op === 'delete')).toHaveLength(1);
   });
 
-  it('an older cancellation: Google wins and it is reinstated, linked, with the cancellation cleared; undo cancels it again', async () => {
+  it('an app cancellation older than 7 days stays cancelled: its own Google event is deleted again, never reinstated', async () => {
     const cal = new FakeGoogleCalendar();
+    cal.setClock('2026-11-10T09:00:00Z');                            // the event has not been touched since before the cancellation
     const b = book(cal, AOIFE, '2026-12-01T16:00', 11);
+    Object.assign(b.sessions[2], { status: 'cancelled', cancelled_at: new Date(NOW.getTime() - 10 * DAY).toISOString(), cancelled_by: 'therapist' });
+    const store = new MemoryFollowStore({ sessions: b.sessions, series: [b.series], clients: CLIENTS });
+    const { outcome } = await run(cal, store);
+    expect(outcome).toMatchObject({ googleDeleted: 1 });
+    expect(store.statusOf(b.sessions[2].id)).toBe('cancelled');
+    expect(cal.calls.filter(c => c.op === 'delete').map(c => c.eventId)).toEqual([cal.instanceId(b.gid, '2026-12-15T16:00')]);
+  });
+
+  it('Google edited AFTER the app cancelled it: Google wins, reinstated unconfirmed (no reminder), linked, cancellation cleared; undo cancels it again', async () => {
+    const cal = new FakeGoogleCalendar();
+    const b = book(cal, AOIFE, '2026-12-01T16:00', 11);               // event stamped 2 Dec 10:00, after the 23 Nov cancellation
     const old = b.sessions[2];
     Object.assign(old, { status: 'cancelled', cancelled_at: new Date(NOW.getTime() - 10 * DAY).toISOString(), cancelled_by: 'therapist', cancellation_notice: 'early' });
     const store = new MemoryFollowStore({ sessions: b.sessions, series: [b.series], clients: CLIENTS });
     const { outcome } = await run(cal, store);
     expect(outcome.status).toBe('applied');
-    expect(store.session(old.id)).toMatchObject({ status: 'scheduled', cancelled_at: null, cancelled_by: null, cancellation_notice: null });
+    expect(store.session(old.id)).toMatchObject({ status: 'scheduled', cancelled_at: null, cancelled_by: null, cancellation_notice: null, format_confirmed: false });
     expect(store.changes.map(c => c.kind)).toEqual(['reinstated']);
     expect(googleWrites(cal)).toEqual([]);
-    expect(followedLine(store.changes[0], 'Aoife E.')).toBe('Brought back Aoife E.’s Tue 15 Dec 16:00 session. It is in Google Calendar again.');
+    expect(followedLine(store.changes[0], 'Aoife E.')).toBe('Brought back Aoife E.’s session on Tue 15 Dec, 16:00. Changed in Google.');
 
     const res = await undoFollowedChange(store, store.changes[0].id, NOW);
     expect(res.ok).toBe(true);
-    expect(store.session(old.id)).toMatchObject({ status: 'cancelled', cancelled_by: 'therapist', cancellation_notice: 'early' });
+    expect(store.session(old.id)).toMatchObject({ status: 'cancelled', cancelled_by: 'therapist', cancellation_notice: 'early', format_confirmed: true });
     expect((await run(cal, store)).outcome.status).toBe('nothing');   // not reinstated again for the same Google state
     expect(store.statusOf(old.id)).toBe('cancelled');
+
+    // Edited in Google again later: a different state, so it IS followed.
+    cal.setClock('2026-12-03T08:00:00Z');
+    cal.moveOccurrence(b.gid, '2026-12-15T16:00', '2026-12-15T16:00');
+    await run(cal, store, new Date('2026-12-03T12:30:00Z'));
+    expect(store.statusOf(old.id)).toBe('scheduled');
+  });
+
+  it('only the session\'s OWN event is deleted again, never one Owen made for that slot', async () => {
+    // Own event gone from Google; Owen made a NEW one at the same time after cancelling here: it wins, nothing is deleted.
+    const cal = new FakeGoogleCalendar();
+    cal.setClock('2026-11-10T09:00:00Z');
+    const old = cal.addOneOff({ summary: 'Session — Test Client', startLocal: '2026-12-09T13:00' });
+    const s = session(TEST.id, '2026-12-09T13:00', old, { status: 'cancelled', cancelled_at: '2026-11-20T10:00:00.000Z' });
+    const store = new MemoryFollowStore({ sessions: [s], clients: CLIENTS });
+    cal.deleteEvent(old);
+    cal.setClock('2026-12-02T09:00:00Z');
+    cal.addOneOff({ summary: 'Session — Test Client', startLocal: '2026-12-09T13:00' });
+    cal.calls.length = 0;
+    await run(cal, store);
+    expect(cal.calls.filter(c => c.op === 'delete')).toEqual([]);
+    expect(store.statusOf(s.id)).toBe('scheduled');
+    expect(store.session(s.id)!.format_confirmed).toBe(false);
+
+    // An unrelated event at that slot that predates the cancellation is not the session's own: left on the card.
+    const cal2 = new FakeGoogleCalendar();
+    cal2.setClock('2026-11-10T09:00:00Z');
+    cal2.addOneOff({ summary: 'Session — Test Client', startLocal: '2026-12-09T13:00' });
+    const s2 = session(TEST.id, '2026-12-09T13:00', 'some-old-id', { status: 'cancelled', cancelled_at: '2026-11-20T10:00:00.000Z' });
+    const store2 = new MemoryFollowStore({ sessions: [s2], clients: CLIENTS });
+    await run(cal2, store2);
+    expect(cal2.calls.filter(c => c.op === 'delete')).toEqual([]);
+    expect(store2.statusOf(s2.id)).toBe('cancelled');
   });
 
   it('cancelled here because Google deleted it, then Owen puts the event back in Google: it comes back', async () => {
@@ -465,16 +511,32 @@ describe('paid sessions are never changed automatically', () => {
 });
 
 describe('safety rails', () => {
-  it('more than the cap of new events: the first 40 now, the rest next run', async () => {
+  it('more than the per-run cap of new events: the first 40 now; the daily cap then holds the rest with one alert, until 24 hours pass', async () => {
     const cal = new FakeGoogleCalendar();
     for (let k = 0; k < 45; k++) cal.addOneOff({ summary: 'Session — Aoife Example', startLocal: `${addDaysLocal('2026-12-04T09:00', k).slice(0, 10)}T09:00` });
     const store = new MemoryFollowStore({ clients: CLIENTS });
     const first = await run(cal, store);
     expect(first.outcome.status).toBe('applied');
     expect(store.sessions).toHaveLength(MAX_ADD_MOVE_PER_RUN);
-    await run(cal, store);
+    const second = await run(cal, store);                            // same day: 40 + 5 is over the daily limit
+    expect(second.outcome).toMatchObject({ status: 'held', reason: 'additions' });
+    expect(second.reasons).toEqual(['additions']);
+    expect(store.sessions).toHaveLength(MAX_ADD_MOVE_PER_RUN);
+    await run(cal, store, new Date(NOW.getTime() + 25 * 3600_000));
     expect(store.sessions).toHaveLength(45);
     expect(noTwins(store)).toBe(true);
+  });
+
+  it('moves have a daily cap too: held with an alert, nothing moved', async () => {
+    const cal = new FakeGoogleCalendar();
+    const b = book(cal, AOIFE, '2026-12-01T16:00', 11);
+    const store = new MemoryFollowStore({ sessions: b.sessions, series: [b.series], clients: CLIENTS });
+    for (let k = 0; k < 60; k++) store.changes.push({ id: `old${k}`, kind: 'moved', client_id: AOIFE.id, session_id: null, series_id: null, before: {}, after: {}, applied_at: new Date(NOW.getTime() - 3600_000).toISOString(), undone_at: null });
+    cal.moveOccurrence(b.gid, '2026-12-08T16:00', '2026-12-09T17:00');
+    const { outcome, reasons } = await run(cal, store);
+    expect(outcome).toMatchObject({ status: 'held', reason: 'moves' });
+    expect(reasons).toEqual(['moves']);
+    expect(utcToDublinLocal(store.session(b.sessions[1].id)!.session_date)).toBe('2026-12-08T16:00');
   });
 
   it('a truncated Google read does nothing', async () => {
@@ -631,15 +693,106 @@ describe('dashboard pieces', () => {
     const store = new MemoryFollowStore({ clients: CLIENTS });
     const { events, windowEnd } = await run(cal, store);
     const items = toFollowedItems(store.changes, () => 'Aoife E.', NOW);
-    expect(items.map(i => i.line)).toEqual(['Added Wed 9 Dec 10:00 for Aoife E. (new in Google).']);
+    expect(items.map(i => i.line)).toEqual(['Added Aoife E.’s session on Wed 9 Dec, 10:00. New in Google.']);
     expect(items[0].canUndo).toBe(true);
     const drift = findCalendarDrift({ sessions: [], events, clients: CLIENTS, now: NOW, timeMax: windowEnd });
     expect(drift.map(d => d.kind)).toEqual(['only_in_google']);
     expect(hideFollowedDrift(drift, store.changes)).toEqual([]);
   });
 
-  it('Google leads: the daily top-up is off the schedule', () => {
+  it('the daily top-up cron stays: ongoing clients keep being booked ahead from their series', () => {
     const crons = (vercelJson as { crons: { path: string }[] }).crons;
-    expect(crons.some(c => c.path === '/api/admin/sessions/extend')).toBe(false);
+    expect(crons.some(c => c.path === '/api/admin/sessions/extend')).toBe(true);
+  });
+});
+
+
+describe('Google-side evidence rules', () => {
+  it('a failed app move is never reverted: Google\'s edit is older than the session\'s last change', async () => {
+    const cal = new FakeGoogleCalendar();
+    const b = book(cal, AOIFE, '2026-12-01T16:00', 11);
+    cal.moveOccurrence(b.gid, '2026-12-08T16:00', '2026-12-09T17:00');      // Google edit: 2 Dec 10:00
+    b.sessions[1].updated_at = '2026-12-02T11:00:00.000Z';                 // the app changed the session afterwards
+    const store = new MemoryFollowStore({ sessions: b.sessions, series: [b.series], clients: CLIENTS });
+    const { outcome } = await run(cal, store);
+    expect(outcome.status).toBe('nothing');
+    expect(utcToDublinLocal(store.session(b.sessions[1].id)!.session_date)).toBe('2026-12-08T16:00');
+  });
+
+  it('without updated_at (migration not applied) no session is moved automatically', async () => {
+    const cal = new FakeGoogleCalendar();
+    const b = book(cal, AOIFE, '2026-12-01T16:00', 11);
+    b.sessions.forEach(s => { delete s.updated_at; });
+    const store = new MemoryFollowStore({ sessions: b.sessions, series: [b.series], clients: CLIENTS });
+    store.columns.updated_at = false;
+    cal.moveOccurrence(b.gid, '2026-12-08T16:00', '2026-12-09T17:00');
+    expect((await run(cal, store)).outcome.status).toBe('nothing');
+  });
+
+  it('without deleted_at known, no new kind is decided', async () => {
+    const cal = new FakeGoogleCalendar();
+    cal.addOneOff({ summary: 'Session — Aoife Example', startLocal: '2026-12-09T10:00' });
+    const store = new MemoryFollowStore({ clients: CLIENTS });
+    store.columns.deleted_at = false;
+    expect((await run(cal, store)).outcome.status).toBe('nothing');
+    expect(store.sessions).toEqual([]);
+  });
+
+  it('undo, then the SAME Google state is left alone; a later DIFFERENT edit is followed', async () => {
+    const cal = new FakeGoogleCalendar();
+    const b = book(cal, AOIFE, '2026-12-01T16:00', 11);
+    const store = new MemoryFollowStore({ sessions: b.sessions, series: [b.series], clients: CLIENTS });
+    cal.moveOccurrence(b.gid, '2026-12-08T16:00', '2026-12-09T17:00');
+    await run(cal, store);
+    await undoFollowedChange(store, store.changes[0].id, NOW);
+    expect(utcToDublinLocal(store.session(b.sessions[1].id)!.session_date)).toBe('2026-12-08T16:00');
+    store.session(b.sessions[1].id)!.updated_at = '2026-12-02T09:00:00.000Z';     // the undo's own write
+    await run(cal, store);
+    expect(utcToDublinLocal(store.session(b.sessions[1].id)!.session_date)).toBe('2026-12-08T16:00');
+    cal.setClock('2026-12-03T08:00:00Z');
+    cal.moveOccurrence(b.gid, '2026-12-08T16:00', '2026-12-10T11:00');
+    await run(cal, store, new Date('2026-12-03T12:30:00Z'));
+    expect(utcToDublinLocal(store.session(b.sessions[1].id)!.session_date)).toBe('2026-12-10T11:00');
+  });
+
+  it('a practitioner-name event is never imported; a client who shares a first name with Owen still can be by full name + session', async () => {
+    const cal = new FakeGoogleCalendar();
+    const OWEN_C: FollowClient = { id: 'c-owen', full_name: 'Owen Brady', session_fee: 6500 };
+    cal.addOneOff({ summary: 'Owen session prep', startLocal: '2026-12-09T09:00' });         // the practitioner's own
+    cal.addOneOff({ summary: 'Lynch session notes', startLocal: '2026-12-09T10:00' });
+    const store = new MemoryFollowStore({ clients: [...CLIENTS, OWEN_C, { id: 'c-lynch', full_name: 'Ciara Lynch', session_fee: 6000 }] });
+    await run(cal, store);
+    expect(store.sessions).toEqual([]);
+    cal.addOneOff({ summary: 'Session — Owen Brady', startLocal: '2026-12-09T11:00' });
+    await run(cal, store);
+    expect(store.sessions.map(s => s.client_id)).toEqual(['c-owen']);
+  });
+
+  it('special event types, guests-can-modify moves and invitations are left alone', async () => {
+    const cal = new FakeGoogleCalendar();
+    cal.addOneOff({ summary: 'Session — Aoife Example', startLocal: '2026-12-09T10:00', eventType: 'outOfOffice' });
+    const b = book(cal, TEST, '2026-12-01T17:00', 11);
+    const store = new MemoryFollowStore({ sessions: b.sessions, series: [b.series], clients: CLIENTS });
+    cal.moveOccurrence(b.gid, '2026-12-08T17:00', '2026-12-09T18:00');
+    cal.rawEvent(b.gid)!.guestsCanModify = true;
+    await run(cal, store);
+    expect(store.sessions).toHaveLength(11);
+    expect(utcToDublinLocal(store.session(b.sessions[1].id)!.session_date)).toBe('2026-12-08T17:00');
+  });
+
+  it('an event with no organiser is treated as someone else\'s', async () => {
+    const raw = { id: 'x1', summary: 'Session — Aoife Example', start: { dateTime: '2026-12-09T10:00:00Z' }, end: { dateTime: '2026-12-09T10:50:00Z' }, creator: { self: true } };
+    const { events } = await listCalendarEvents({ events: { list: async () => ({ data: { items: [raw] } }) } } as never, '2026-12-01T00:00:00Z', '2027-01-01T00:00:00Z');
+    expect(events[0].foreign).toBe(true);
+  });
+
+  it('a series row with several new series matching by part-name is left off (full name only)', async () => {
+    const cal = new FakeGoogleCalendar();
+    const b = book(cal, AOIFE, '2026-12-01T18:00', 4);
+    const store = new MemoryFollowStore({ sessions: b.sessions, series: [b.series], clients: CLIENTS });
+    cal.endBefore(b.gid, '2026-12-08T18:00');
+    cal.addSeries({ summary: 'Aoife session', startLocal: '2026-12-07T18:00', rrule: 'RRULE:FREQ=WEEKLY' });
+    await run(cal, store);
+    expect(store.series[0].active).toBe(false);
   });
 });

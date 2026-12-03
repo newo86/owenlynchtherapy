@@ -83,6 +83,8 @@ export function SessionEditModal({ session, client, onClose, onSuccess }: Props)
   const [followUpCadence, setFollowUpCadence] = useState<FollowUpCadence>('none');
   const [followUpCount, setFollowUpCount] = useState(6);
   const [followUpContinuous, setFollowUpContinuous] = useState(true);   // Ongoing is the default
+  // Ongoing is for weekly and fortnightly only; monthly always has a number.
+  const ongoing = followUpCadence !== 'none' && followUpCadence !== 'monthly' && followUpContinuous;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [invalid, setInvalid] = useState<Field | null>(null);
@@ -170,8 +172,8 @@ export function SessionEditModal({ session, client, onClose, onSuccess }: Props)
             session_format: format,
             fee: Number(fee) * 100, // sessions (create) expects CENTS
             recurrence: followUpCadence === 'fortnightly' ? 'biweekly' : followUpCadence,
-            occurrence_count: followUpContinuous ? 52 : followUpCount,
-            continuous: followUpContinuous,
+            occurrence_count: ongoing ? 52 : followUpCount,
+            continuous: ongoing,
           }),
         });
         if (!fuRes.ok) {
@@ -265,12 +267,11 @@ export function SessionEditModal({ session, client, onClose, onSuccess }: Props)
               { id: 'none', label: 'None' }, { id: 'weekly', label: 'Weekly' }, { id: 'fortnightly', label: 'Fortnightly' }, { id: 'monthly', label: 'Monthly' }]} />
             {followUpCadence !== 'none' && (
               <div className="sem-field">
-                <label id={`${uid}-len`}>How long</label>
-                <div className="sem-chips" role="group" aria-labelledby={`${uid}-len`}>
-                  <button type="button" aria-pressed={followUpContinuous} onClick={() => setFollowUpContinuous(true)}>Ongoing (no end date)</button>
-                  <button type="button" aria-pressed={!followUpContinuous} onClick={() => setFollowUpContinuous(false)}>Set number…</button>
-                </div>
-                {!followUpContinuous && (
+                {followUpCadence !== 'monthly' && (
+                  <Seg label="How long" value={followUpContinuous ? 'ongoing' : 'number'} onChange={v => setFollowUpContinuous(v === 'ongoing')}
+                    options={[{ id: 'ongoing', label: 'Ongoing' }, { id: 'number', label: 'Set number' }]} />
+                )}
+                {!ongoing && (
                   <>
                     <div className="sem-chips">
                       {COUNT_PRESETS.map(n => (
@@ -283,8 +284,8 @@ export function SessionEditModal({ session, client, onClose, onSuccess }: Props)
                   </>
                 )}
                 <p className="dt-soft">
-                  {followUpContinuous
-                    ? 'Ongoing: books ahead automatically. Cancel any time.'
+                  {ongoing
+                    ? 'Books a year ahead and keeps going. Ends when you mark the client Completed.'
                     : `Creates ${followUpCount} ${followUpCadence} sessions from the ${followUpCadence === 'weekly' ? 'next week' : followUpCadence === 'fortnightly' ? 'next fortnight' : 'next month'}.`}
                 </p>
               </div>

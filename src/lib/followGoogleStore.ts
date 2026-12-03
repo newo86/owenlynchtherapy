@@ -3,8 +3,10 @@ import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { getResend } from '@/lib/resend';
 import { EMAIL_FROM, CONTACT_EMAIL } from '@/lib/emailTemplates';
 import { SITE_URL } from '@/practice.config';
+import { promptLabel } from '@/lib/paymentPrompts';
+import { escapeHtml } from '@/lib/sanitise';
 import {
-  undoneMarks, cancelledInWindow, followedCancelledIds, UNDO_DAYS, MAX_CANCEL_PER_RUN, MAX_CANCEL_PER_DAY,
+  undoneMarks, cancelledInWindow, followedCancelledIds, followedLine, UNDO_DAYS, MAX_CANCEL_PER_RUN, MAX_CANCEL_PER_DAY, MAX_ADDED_PER_DAY, MAX_MOVED_PER_DAY,
   type FollowStore, type FollowSession, type FollowSeries, type FollowClient, type FollowedChangeRow, type NewFollowedChange,
   type NewSessionRow, type SeriesPatch, type SessionRef,
 } from '@/lib/followGoogle';
@@ -17,7 +19,6 @@ const TABLE = 'calendar_followed_changes';
 const COLS = 'id, client_id, session_date, status, gcal_event_id, session_format, location, fee, format_confirmed, payment_status';
 // Optional columns (migrations sessions_cancellations / sessions_deleted_at):
 // read when they exist, never required.
-const WIDE_COLS = `${COLS}, cancelled_at, cancelled_by, cancellation_notice, fee_waived_at, deleted_at`;
 const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
 let newKindsOk = false;
 const LIMIT = 2000;
@@ -39,13 +40,14 @@ export const supabaseFollowStore: FollowStore = {
       // nothing breaks before.
       supabaseAdmin.from('session_series').select('*').eq('active', true),
       supabaseAdmin.from(TABLE).select('kind, session_id, series_id, before, after, undone_at')
-        .not('undone_at', 'is', null).gte('applied_at', new Date(now.getTime() - 180 * DAY).toISOString()),
+        .not('undone_at', 'is', null).gte('applied_at', new Date(now.getTime() - 30 * DAY).toISOString()),
     ]);
     // Any read failing → no action (a missing series row would make a series
     // look like a plain repeat).
     if (e1 || e2 || e3 || !sessions || !series || !changes) return null;
-    const wide = await loadWide(now);
-    if (!wide) return null;
+    const loadedWide = await loadWide(now);
+    if (!loadedWide) return null;
+    const { rows: wide, columns } = loadedWide;
     const { data: clients, error: e4 } = await supabaseAdmin.from('clients').select('id, full_name, session_fee').eq('status', 'active');
     const since = new Date(now.getTime() - 60 * DAY).toISOString();
     const { data: live, error: e5 } = await supabaseAdmin.from(TABLE).select('kind, session_id, before, undone_at')
@@ -68,6 +70,7 @@ export const supabaseFollowStore: FollowStore = {
       undone: undoneMarks(changes as FollowedChangeRow[]),
       clients: clients as FollowClient[],
       allSessions: wide,
+      columns,
       followedCancelled: followedCancelledIds(live as FollowedChangeRow[]),
     };
   },
@@ -85,39 +88,68 @@ export const supabaseFollowStore: FollowStore = {
   },
 
   async moveSession(id, to, expect) {
-    let q = supabaseAdmin.from('sessions').update(to).eq('id', id).eq('status', 'scheduled').eq('session_date', expect.session_date);
-    q = expect.gcal_event_id === null ? q.is('gcal_event_id', null) : q.eq('gcal_event_id', expect.gcal_event_id);
-    const { data, error } = await q.select('id');
+    // Never a paid or refunded session, never one "booked by mistake" (deleted_at is optional).
+    const run = (withDeleted: boolean) => {
+      let q = supabaseAdmin.from('sessions').update(to).eq('id', id).eq('status', 'scheduled').eq('payment_status', 'unpaid').eq('session_date', expect.session_date);
+      q = expect.gcal_event_id === null ? q.is('gcal_event_id', null) : q.eq('gcal_event_id', expect.gcal_event_id);
+      if (withDeleted) q = q.is('deleted_at', null);
+      return q.select('id');
+    };
+    let { data, error } = await run(true);
+    if (error && (error.message ?? '').includes('deleted_at')) ({ data, error } = await run(false));
     if (error) { console.warn('[followGoogle] move skipped:', dbError(error).message); return false; }
     return !!data?.length;
   },
 
   async reinstateSession(id, gcalEventId) {
-    const write = (p: Record<string, unknown>) => supabaseAdmin.from('sessions').update(p)
-      .eq('id', id).eq('status', 'cancelled').select('id');
-    const full = { status: 'scheduled', gcal_event_id: gcalEventId, cancelled_at: null, cancelled_by: null, cancellation_notice: null, fee_waived_at: null, free_pass_used: false };
-    const { data, error } = await withOptionalColumns(full, ['cancelled_at', 'cancelled_by', 'cancellation_notice', 'fee_waived_at', 'free_pass_used'], write);
-    if (error) { console.warn('[followGoogle] reinstate skipped:', dbError(error).message); return false; }
-    return !!data?.length;
+    const write = (withDeleted: boolean) => (p: Record<string, unknown>) => {
+      let q = supabaseAdmin.from('sessions').update(p).eq('id', id).eq('status', 'cancelled').eq('payment_status', 'unpaid');
+      if (withDeleted) q = q.is('deleted_at', null);
+      return q.select('id');
+    };
+    // format_confirmed false: a brought-back session sends no reminder until Owen confirms it.
+    const full = { status: 'scheduled', gcal_event_id: gcalEventId, format_confirmed: false, cancelled_at: null, cancelled_by: null, cancellation_notice: null, fee_waived_at: null, free_pass_used: false };
+    const opt = ['cancelled_at', 'cancelled_by', 'cancellation_notice', 'fee_waived_at', 'free_pass_used'];
+    let res = await withOptionalColumns(full, opt, write(true));
+    if (res.error && (res.error.message ?? '').includes('deleted_at')) res = await withOptionalColumns(full, opt, write(false));
+    if (res.error) { console.warn('[followGoogle] reinstate skipped:', dbError(res.error).message); return false; }
+    return !!res.data?.length;
   },
 
   async unreinstateSession(id, before, expectGcal) {
     const write = (p: Record<string, unknown>) => supabaseAdmin.from('sessions').update(p)
-      .eq('id', id).eq('status', 'scheduled').eq('gcal_event_id', expectGcal).neq('payment_status', 'paid').select('id');
-    const { data, error } = await withOptionalColumns({ status: 'cancelled', ...before }, ['cancelled_at', 'cancelled_by', 'cancellation_notice', 'fee_waived_at'], write);
+      .eq('id', id).eq('status', 'scheduled').eq('gcal_event_id', expectGcal).eq('payment_status', 'unpaid').select('id');
+    const patch: Record<string, unknown> = { status: 'cancelled', ...before };
+    if (before.format_confirmed === null) delete patch.format_confirmed;
+    const { data, error } = await withOptionalColumns(patch, ['cancelled_at', 'cancelled_by', 'cancellation_notice', 'fee_waived_at'], write);
     if (error) return false;
     return !!data?.length;
   },
 
-  async discardSession(id, now) {
+  async discardSession(id, now, tombstone = true) {
     // Never had any activity (no notes, unpaid): a "booked by mistake" tombstone.
-    const tomb = (p: Record<string, unknown>) => supabaseAdmin.from('sessions').update(p)
-      .eq('id', id).eq('status', 'scheduled').eq('payment_status', 'unpaid').is('notes', null).select('id');
-    const first = await withOptionalColumns({ status: 'cancelled', deleted_at: now.toISOString() }, ['deleted_at'], tomb);
-    if (!first.error && first.data?.length) return true;
-    const plain = await supabaseAdmin.from('sessions').update({ status: 'cancelled' })
+    if (tombstone) {
+      const tomb = (p: Record<string, unknown>) => supabaseAdmin.from('sessions').update(p)
+        .eq('id', id).eq('status', 'scheduled').eq('payment_status', 'unpaid').is('notes', null).select('id');
+      const first = await withOptionalColumns({ status: 'cancelled', deleted_at: now.toISOString(), cancelled_at: now.toISOString() }, ['deleted_at', 'cancelled_at'], tomb);
+      if (!first.error && first.data?.length) return true;
+    }
+    // Plain cancel: no tombstone, so a later run does not read it as "booked by mistake".
+    const plain = (p: Record<string, unknown>) => supabaseAdmin.from('sessions').update(p)
       .eq('id', id).eq('status', 'scheduled').eq('payment_status', 'unpaid').select('id');
-    return !plain.error && !!plain.data?.length;
+    const res = await withOptionalColumns({ status: 'cancelled', cancelled_at: now.toISOString() }, ['cancelled_at'], plain);
+    return !res.error && !!res.data?.length;
+  },
+
+  async newKindsLast24h(now) {
+    const { data, error } = await supabaseAdmin.from(TABLE).select('kind')
+      .in('kind', ['added', 'reinstated', 'moved']).is('undone_at', null)
+      .gte('applied_at', new Date(now.getTime() - DAY).toISOString());
+    if (error || !data) return null;
+    return {
+      addedReinstated: data.filter(r => r.kind === 'added' || r.kind === 'reinstated').length,
+      moved: data.filter(r => r.kind === 'moved').length,
+    };
   },
 
   async cancelledLast24h(now) {
@@ -137,10 +169,12 @@ export const supabaseFollowStore: FollowStore = {
     return out;
   },
 
-  async cancelSessions(ids) {
+  async cancelSessions(ids, now) {
     if (!ids.length) return [];
-    const { data, error } = await supabaseAdmin.from('sessions').update({ status: 'cancelled' })
-      .in('id', ids).eq('status', 'scheduled').select('id');
+    // cancelled_at (optional column) says WHEN, so a later Google event can be
+    // told apart from the app's own cancellation.
+    const { data, error } = await withOptionalColumns({ status: 'cancelled', cancelled_at: (now ?? new Date()).toISOString() }, ['cancelled_at'],
+      p => supabaseAdmin.from('sessions').update(p).in('id', ids).eq('status', 'scheduled').select('id'));
     if (error) { console.error('[followGoogle] cancel failed:', dbError(error)); return []; }
     return (data ?? []).map(r => r.id as string);
   },
@@ -153,7 +187,7 @@ export const supabaseFollowStore: FollowStore = {
       const restore = (p: Record<string, unknown>) => supabaseAdmin.from('sessions').update(p)
         .eq('id', id).eq('status', 'cancelled').select('id');
       // free_pass_used / deleted_at are optional columns: a live session is neither.
-      const { data, error } = await withOptionalColumns({ status: 'scheduled', free_pass_used: false, deleted_at: null }, ['free_pass_used', 'deleted_at'], restore);
+      const { data, error } = await withOptionalColumns({ status: 'scheduled', free_pass_used: false, deleted_at: null, cancelled_at: null }, ['free_pass_used', 'deleted_at', 'cancelled_at'], restore);
       if (!error && data?.length) out.push(id);
     }
     return out;
@@ -191,6 +225,7 @@ export const supabaseFollowStore: FollowStore = {
     }
   },
 
+
   async recordChange(c: NewFollowedChange, now) {
     const { error } = await supabaseAdmin.from(TABLE).insert({ ...c, applied_at: now.toISOString() });
     if (error) console.error('[followGoogle] could not record a change:', dbError(error));
@@ -216,15 +251,31 @@ export const supabaseFollowStore: FollowStore = {
   },
 };
 
-/** Every session from now on, any status, with how a cancellation was recorded
- *  when those optional columns exist. Null when unreadable or too many to judge. */
-async function loadWide(now: Date): Promise<FollowSession[] | null> {
+/** Every session from now on, any status, with the optional columns read ONE
+ *  AT A TIME, so a partly applied set of migrations can't hide one of them (a
+ *  missing deleted_at must never look like "not deleted"). Null when
+ *  unreadable or too many to judge. `columns` says which exist. */
+async function loadWide(now: Date): Promise<{ rows: FollowSession[]; columns: { updated_at: boolean; cancelled_at: boolean; deleted_at: boolean } } | null> {
   const read = (cols: string) => supabaseAdmin.from('sessions').select(cols)
-    .gte('session_date', now.toISOString()).order('session_date').limit(LIMIT);
-  let res = await read(WIDE_COLS);
-  if (res.error) res = await read(COLS);
-  if (res.error || !res.data || res.data.length >= LIMIT) return null;
-  return res.data as unknown as FollowSession[];
+    .gte('session_date', now.toISOString()).order('id').limit(LIMIT);
+  const base = await read(COLS);
+  if (base.error || !base.data || base.data.length >= LIMIT) return null;
+  const rows = base.data as unknown as FollowSession[];
+  const byId = new Map(rows.map(r => [r.id, r]));
+  const columns = { updated_at: false, cancelled_at: false, deleted_at: false };
+  const groups: { key: keyof typeof columns | null; cols: string[] }[] = [
+    { key: 'deleted_at', cols: ['deleted_at'] },
+    { key: 'updated_at', cols: ['updated_at'] },
+    { key: 'cancelled_at', cols: ['cancelled_at'] },
+    { key: null, cols: ['cancelled_by'] }, { key: null, cols: ['cancellation_notice'] }, { key: null, cols: ['fee_waived_at'] },
+  ];
+  for (const g of groups) {
+    const res = await read(`id, ${g.cols.join(', ')}`);
+    if (res.error || !res.data) continue;                      // column not there (yet)
+    if (g.key) columns[g.key] = true;
+    for (const r of res.data as unknown as Record<string, unknown>[]) Object.assign(byId.get(r.id as string) ?? {}, r);
+  }
+  return { rows, columns };
 }
 
 let lockColumn: boolean | null = null;
@@ -242,27 +293,69 @@ export async function recentFollowedChanges(now: Date): Promise<FollowedChangeRo
   return (await supabaseFollowStore.listChanges(new Date(now.getTime() - UNDO_DAYS * DAY))) ?? [];
 }
 
+const wrap = (inner: string) => `<div style="font-family:Arial,sans-serif;font-size:14px;color:#333;line-height:1.7;max-width:560px;">${inner}</div>`;
+
+async function sendToPractice(subject: string, html: string, key: string, what: string): Promise<void> {
+  try {
+    const result = await getResend().emails.send({ from: EMAIL_FROM, to: CONTACT_EMAIL, subject, html }, { idempotencyKey: key });
+    const err = result.error as { statusCode?: number | null } | null;
+    if (err && err.statusCode !== 409) console.error(`[followGoogle] ${what} was rejected:`, JSON.stringify(result.error));
+  } catch (err) {
+    console.error(`[followGoogle] failed to send ${what}:`, err instanceof Error ? err.message : String(err));
+  }
+}
+
+const dublinDay = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Europe/Dublin' });
+
 /**
  * "Held back" alert to the practice address only (never a client). Through
- * getResend(), so the kill switch applies; at most one per Dublin day via the
- * idempotency key, however many 5-minute runs hit the cap. No names in it.
+ * getResend(), so the kill switch applies; at most one per Dublin day and
+ * reason via the idempotency key, however many 5-minute runs hit the cap. No
+ * names in it.
  */
-export async function sendFollowHeldAlert(p: { wouldCancel: number; touched: number; last24h: number; now: Date }): Promise<void> {
-  const day = p.now.toLocaleDateString('en-CA', { timeZone: 'Europe/Dublin' });
-  try {
-    const result = await getResend().emails.send({
-      from: EMAIL_FROM,
-      to: CONTACT_EMAIL,
-      subject: 'Heads-up: Google Calendar changes held back',
-      html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#333;line-height:1.7;max-width:560px;">
-        <p>Following your latest Google Calendar changes would have cancelled ${p.wouldCancel} session${p.wouldCancel === 1 ? '' : 's'} in the next ten weeks${p.touched > p.wouldCancel ? ` (${p.touched} in all)` : ''}${p.last24h ? `, on top of ${p.last24h} already cancelled this way in the last 24 hours` : ''}. That is more than the safety limit (${MAX_CANCEL_PER_RUN} at once, ${MAX_CANCEL_PER_DAY} a day), so the app changed nothing.</p>
+export async function sendFollowHeldAlert(p: { wouldCancel: number; touched: number; last24h: number; now: Date; reason?: 'cancellations' | 'additions' | 'moves' }): Promise<void> {
+  const reason = p.reason ?? 'cancellations';
+  const what = reason === 'cancellations'
+    ? `Following your latest Google Calendar changes would have cancelled ${p.wouldCancel} session${p.wouldCancel === 1 ? '' : 's'} in the next ten weeks${p.touched > p.wouldCancel ? ` (${p.touched} in all)` : ''}${p.last24h ? `, on top of ${p.last24h} already cancelled this way in the last 24 hours` : ''}. That is more than the safety limit (${MAX_CANCEL_PER_RUN} at once, ${MAX_CANCEL_PER_DAY} a day)`
+    : reason === 'additions'
+      ? `Following your latest Google Calendar changes would have added or brought back more than the daily safety limit (${MAX_ADDED_PER_DAY} in 24 hours; ${p.last24h} already today)`
+      : `Following your latest Google Calendar changes would have moved more than the daily safety limit (${MAX_MOVED_PER_DAY} in 24 hours; ${p.last24h} already today)`;
+  await sendToPractice('Heads-up: Google Calendar changes held back', wrap(`
+        <p>${what}, so the app changed nothing.</p>
         <p>They are listed on the dashboard under "Google Calendar doesn't match the app", where you can choose for each one: <a href="${SITE_URL}/admin/intake">${SITE_URL.replace('https://', '')}/admin/intake</a></p>
-        <p>No client has been emailed.</p>
-      </div>`,
-    }, { idempotencyKey: `follow-google-held:${day}` });
-    const err = result.error as { statusCode?: number | null } | null;
-    if (err && err.statusCode !== 409) console.error('[followGoogle] held-back alert was rejected:', JSON.stringify(result.error));
-  } catch (err) {
-    console.error('[followGoogle] failed to send held-back alert:', err instanceof Error ? err.message : String(err));
-  }
+        <p>No client has been emailed.</p>`), `follow-google-held:${reason}:${dublinDay(p.now)}`, 'held-back alert');
+}
+
+/** A Google delete (for a session cancelled in the app) has failed for over a day. */
+export async function sendFollowDeleteStuckAlert(p: { now: Date }): Promise<void> {
+  await sendToPractice('Heads-up: a cancelled session is still in Google Calendar', wrap(`
+        <p>A session you cancelled in the dashboard is still in your Google Calendar, and the app has not managed to remove it for over a day. Please delete it in Google Calendar, or check that Google is still connected: <a href="${SITE_URL}/admin/intake">${SITE_URL.replace('https://', '')}/admin/intake</a></p>
+        <p>No client has been emailed.</p>`), `follow-google-delete-stuck:${dublinDay(p.now)}`, 'stuck-delete alert');
+}
+
+/**
+ * Once a day (the first run after 08:00 Dublin), one email to the practice
+ * address listing what the calendar job added, moved, brought back, cancelled
+ * and removed in Google the day before. Nothing happened = nothing sent.
+ * First name + initial only; never a client; the idempotency key is the date.
+ */
+export async function sendFollowDailySummary(now: Date): Promise<void> {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Dublin', hour: '2-digit', hourCycle: 'h23' }).format(now));
+  if (hour < 8 || hour >= 10) return;                           // cheap: only two hours a day look
+  const rows = await supabaseFollowStore.listChanges(new Date(now.getTime() - 2 * DAY));
+  if (!rows) return;
+  const yesterday = new Date(now.getTime() - DAY).toLocaleDateString('en-CA', { timeZone: 'Europe/Dublin' });
+  const mine = rows.filter(r => dublinDay(new Date(r.applied_at)) === yesterday);
+  if (!mine.length) return;
+  const ids = [...new Set(mine.map(r => r.client_id))];
+  const { data: clients } = await supabaseAdmin.from('clients').select('id, full_name').in('id', ids);
+  const names = new Map((clients ?? []).map(c => [c.id as string, c.full_name as string]));
+  const lines = mine.slice().sort((a, b) => a.applied_at.localeCompare(b.applied_at)).map(r => {
+    const label = promptLabel({ full_name: names.get(r.client_id) ?? '' });
+    return `<li>${escapeHtml(followedLine(r, label))}${r.undone_at ? ' (undone)' : ''}</li>`;
+  });
+  await sendToPractice(`Google Calendar changes yesterday: ${mine.length}`, wrap(`
+        <p>The app copied these changes from your Google Calendar yesterday (${yesterday}). You can undo each for 7 days under "Followed from Google": <a href="${SITE_URL}/admin/intake">${SITE_URL.replace('https://', '')}/admin/intake</a></p>
+        <ul>${lines.join('')}</ul>
+        <p>No client has been emailed.</p>`), `follow-google-summary:${yesterday}`, 'daily summary');
 }

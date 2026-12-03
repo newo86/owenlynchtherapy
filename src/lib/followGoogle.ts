@@ -45,19 +45,24 @@ import { feeForNewSession } from '@/lib/sessionFee';
  *                                                weeks are added
  *
  * The rules that keep it safe:
- *   - Only sessions tied to Google BY ID (their own event id, or the series id
- *     resolved to that slot's occurrence). Never by title or client name, so a
- *     personal event like "Walk Orla" can never touch a session.
- *   - Only events Owen organised: an invitation from someone else is never
- *     acted on.
- *   - Only future (start > now) sessions with status 'scheduled'.
+ *   - Deletions and moves act only on sessions tied to Google BY ID (their own
+ *     event id, or the series id resolved to that slot's occurrence). Only a
+ *     NEW session is ever created from a title, by the strict matcher, and
+ *     never for a bare first name or the practitioner's own name.
+ *   - Only events Owen organised (a missing organiser counts as someone
+ *     else's), created by his own account, of the ordinary type.
+ *   - Only future (start > now) sessions with status 'scheduled', never paid,
+ *     refunded or deleted ones.
  *   - A deletion counts only on explicit evidence: Google reports the event or
  *     occurrence as cancelled (or 410 Gone). An occurrence missing from the
- *     list is looked up by its id: live means it was moved (not followed),
- *     cancelled means deleted, 404 means unknown (not followed). Any error, a
+ *     list is looked up by its id: live means it was moved (followed only when
+ *     Google's edit is newer than the session's last change), cancelled means
+ *     deleted, 404 means unknown (not followed). Any error, a
  *     truncated read or "not connected" → no action at all.
- *   - A moved occurrence is NOT followed: it stays a difference on the
- *     dashboard for a tap (calendarDrift.ts).
+ *   - A cancellation made in the app is never undone by this job: a session is
+ *     brought back only if this job cancelled it, or Google's event was edited
+ *     or re-created AFTER the app cancelled it. Otherwise the app's own event
+ *     is deleted in Google again (logged), never anyone else's.
  *   - Anything the rule can't read (monthly, several weekdays, a new weekday
  *     or time, every 5+ weeks) → only explicit deletions are followed; the
  *     difference card shows the rest.
@@ -68,8 +73,10 @@ import { feeForNewSession } from '@/lib/sessionFee';
  *     on the card.
  *   - A series being changed from the app (change_lock_until in the future)
  *     is left alone until that change finishes.
- *   - The apply step never writes to Google, never emails a client and never
- *     sends a reminder. Every change is recorded in calendar_followed_changes
+ *   - The apply step never writes to Google (its one write, deleting an
+ *     occurrence again, is in followGoogle()), never emails a client and never
+ *     sends a reminder; added and brought-back sessions are unconfirmed, so no
+ *     reminder goes out until Owen confirms the format. Every change is recorded in calendar_followed_changes
  *     and can be undone for UNDO_DAYS; an undone change is not re-applied for
  *     the same Google state.
  *
@@ -88,7 +95,11 @@ export const MAX_ADD_MOVE_PER_RUN = 40;
 /** Most Google deletes retried (an app cancellation whose Google delete failed) in one run. */
 export const MAX_GOOGLE_DELETES_PER_RUN = 10;
 /** An app cancellation this recent is the app's own change, never undone by Google. */
-export const RECENT_APP_CANCEL_DAYS = 7;
+/** Rolling 24 hours, counted from calendar_followed_changes: additions +
+ *  reinstatements, and moves (on top of the per-run cap). Above them nothing
+ *  is applied, a line is logged and the practice address is alerted once a day. */
+export const MAX_ADDED_PER_DAY = 40;
+export const MAX_MOVED_PER_DAY = 60;
 /** A series that ends in Google is only believed ended once its last date is
  *  this far inside the read window, so a "this and following" continuation
  *  (which would show in the window) can't be missed. */
@@ -103,9 +114,9 @@ const DAY = 86_400_000;
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
-export type FollowedKind = 'cancelled_occurrence' | 'series_ended' | 'interval_changed' | 'moved' | 'added' | 'reinstated';
+export type FollowedKind = 'cancelled_occurrence' | 'series_ended' | 'interval_changed' | 'moved' | 'added' | 'reinstated' | 'google_deleted';
 /** Kinds added on 3 Dec 2026: they need migration calendar_followed_kinds.sql. */
-export const NEW_FOLLOWED_KINDS: FollowedKind[] = ['moved', 'added', 'reinstated'];
+export const NEW_FOLLOWED_KINDS: FollowedKind[] = ['moved', 'added', 'reinstated', 'google_deleted'];
 
 export interface FollowSession {
   id: string;
@@ -125,6 +136,8 @@ export interface FollowSession {
   cancellation_notice?: string | null;
   fee_waived_at?: string | null;
   deleted_at?: string | null;
+  /** Last write to the row (migration calendar_followed_kinds.sql). */
+  updated_at?: string | null;
 }
 
 export interface FollowClient { id: string; full_name: string; session_fee: number | null }
@@ -156,6 +169,10 @@ export interface GMaster {
   /** Repeats on Irish wall-clock time (Europe/Dublin or London: same rules).
    *  Only then can "a date the rule generates" be worked out exactly. */
   dublinZone: boolean;
+  /** Last change in Google (ms), when it said. */
+  updatedMs?: number | null;
+  /** Anyone invited may edit it: a move proves nothing about Owen. */
+  guestsCanModify?: boolean;
 }
 
 export interface GInstance {
@@ -164,6 +181,8 @@ export interface GInstance {
   cancelled: boolean;
   startMs: number | null;
   originalMs: number | null;
+  updatedMs?: number | null;
+  guestsCanModify?: boolean;
 }
 
 export interface GFamily { base: string; masters: GMaster[]; instances: GInstance[] }
@@ -181,7 +200,7 @@ export interface UndoneMarks {
   intervalSeries: Set<string>;
   /** Google events whose session was undone (a move or an addition): never
    *  added again as a new session. */
-  events: Set<string>;
+  states: Set<string>;
 }
 
 export interface FollowInput {
@@ -199,6 +218,11 @@ export interface FollowInput {
   undone: UndoneMarks;
   /** The calendar window as read (all events, singleEvents). */
   events?: MappedEvent[];
+  /** Which optional session columns exist (a missing one means "unknown", and
+   *  unknown never lets the job change a session). */
+  columns?: { updated_at: boolean; cancelled_at: boolean; deleted_at: boolean };
+  /** The practitioner's own name: its parts never identify a client. */
+  practitionerName?: string;
   /** Active clients (for the strict name match and the fee of a new session). */
   clients?: FollowClient[];
   /** Every session from now on, any status (what "a session claims this
@@ -239,16 +263,18 @@ export type FollowAction =
       format: string | null; locationBefore: string | null;
       /** 'moved' = Google moved that event; 'replaced' = its old event ended and a new one took its place. */
       how: 'moved' | 'replaced';
+      googleUpdated: string | null;
     }
   | {
       kind: 'added'; clientId: string; base: string; eventId: string; startIso: string;
-      format: 'online' | 'in_person'; confirmed: boolean; fee: number;
+      format: 'online' | 'in_person'; confirmed: boolean; fee: number; googleUpdated: string | null;
     }
   | {
       kind: 'reinstated'; clientId: string; base: string; session: SessionRef; gcalTo: string;
       gcalBefore: string | null;
       /** What the cancellation had recorded, for Undo (cancel again). */
-      cancelBefore: { cancelled_at: string | null; cancelled_by: string | null; cancellation_notice: string | null; fee_waived_at: string | null };
+      cancelBefore: { cancelled_at: string | null; cancelled_by: string | null; cancellation_notice: string | null; fee_waived_at: string | null; format_confirmed: boolean | null };
+      googleUpdated: string | null;
     };
 
 export interface FollowPlan {
@@ -268,9 +294,12 @@ export interface FollowPlan {
   /** App cancellations (under 7 days old) whose Google occurrence is still
    *  there: delete exactly that occurrence again. Only the caller with a
    *  calendar client can do it; never recorded (it is the app's own change). */
-  googleDeletes: { sessionId: string; clientId: string; eventId: string }[];
+  googleDeletes: { sessionId: string; clientId: string; eventId: string; sessionDate: string; cancelledAt: string | null }[];
   /** Moves + additions + reinstatements decided (what MAX_ADD_MOVE_PER_RUN caps). */
   addMove: number;
+  /** What the plan adds + reinstates, and moves (for the daily caps). */
+  addedCount: number;
+  movedCount: number;
 }
 
 // ── Repeat rules ────────────────────────────────────────────────────────────
@@ -400,6 +429,14 @@ function lastRhythmMs(m: GMaster, rr: Rrule): number {
 export const intervalMark = (seriesId: string, interval: number, gcalAfter: string, anchorAfterIso: string) =>
   `${seriesId}:${interval}:${gcalAfter}:${new Date(anchorAfterIso).toISOString()}`;
 
+const iso = (v: string | number | null | undefined) => { const t = v === null || v === undefined || v === '' ? NaN : new Date(v).getTime(); return Number.isFinite(t) ? new Date(t).toISOString() : ''; };
+/** The exact Google state a move / addition / reinstatement followed. An undo
+ *  skips re-applying only while this is unchanged: edit the event in Google
+ *  again (its `updated` moves) and the next change is followed as usual. */
+export const moveStateKey = (sessionId: string, gcalTo: string, toIso: string, updated?: string | number | null) => `moved:${sessionId}|${gcalTo}|${iso(toIso)}|${iso(updated)}`;
+export const addStateKey = (eventId: string, startIso: string, updated?: string | number | null) => `added:${eventId}|${iso(startIso)}|${iso(updated)}`;
+export const reinstateStateKey = (sessionId: string, eventId: string, updated?: string | number | null) => `reinstated:${sessionId}|${eventId}|${iso(updated)}`;
+
 // ── The decision (pure) ────────────────────────────────────────────────────
 
 const ref = (s: FollowSession): SessionRef => ({ id: s.id, session_date: new Date(s.session_date).toISOString() });
@@ -407,7 +444,7 @@ const ref = (s: FollowSession): SessionRef => ({ id: s.id, session_date: new Dat
 export function decideFollowActions(input: FollowInput): FollowPlan {
   const { now, sessions, families, undone } = input;
   const nowMs = now.getTime();
-  const plan: FollowPlan = { actions: [], skipped: [], cancelInWindow: 0, touched: 0, relinks: [], clearMarks: [], googleDeletes: [], addMove: 0 };
+  const plan: FollowPlan = { actions: [], skipped: [], cancelInWindow: 0, touched: 0, relinks: [], clearMarks: [], googleDeletes: [], addMove: 0, addedCount: 0, movedCount: 0 };
 
   const byBase = new Map<string, FollowSession[]>();
   for (const s of sessions) {
@@ -441,6 +478,8 @@ export function decideFollowActions(input: FollowInput): FollowPlan {
     plan.touched += cancelled.length + (a.kind === 'interval_changed' ? a.add.length : 0) + (isNewKind(a) ? 1 : 0);
   }
   plan.addMove = plan.actions.filter(isNewKind).length;
+  plan.addedCount = plan.actions.filter(a => a.kind === 'added' || a.kind === 'reinstated').length;
+  plan.movedCount = plan.actions.filter(a => a.kind === 'moved').length;
   return plan;
 }
 
@@ -496,9 +535,15 @@ function decideFamily(
     if (i.originalMs !== null && slotOfMs(i.originalMs) !== slotOfMs(i.startMs)) movedFrom.set(slotOfMs(i.originalMs), i);
   }
   const movingTo = new Set<string>();
-  const moveTo = (s: FollowSession, toMs: number, gcalTo: string): FollowAction[] => {
+  const moveTo = (s: FollowSession, toMs: number, gcalTo: string, g: { updatedMs?: number | null; guestsCanModify?: boolean }): FollowAction[] => {
     if (input.newKinds === false) return [];
+    // Only a Google edit NEWER than the session's last change counts: an app
+    // move whose Google write failed is never reverted. Unknown = hands off.
+    const appMs = s.updated_at ? new Date(s.updated_at).getTime() : NaN;
+    if (g.updatedMs == null || !Number.isFinite(appMs) || g.updatedMs <= appMs) return [];
+    if (g.guestsCanModify) return [];                         // anyone invited could have moved it
     const toSlot = slotOfMs(toMs);
+    if (undone.states.has(moveStateKey(s.id, gcalTo, new Date(toMs).toISOString(), g.updatedMs))) return [];
     if (toMs <= nowMs || toSlot === slotOfIso(s.session_date)) return [];
     if (movingTo.has(toSlot)) return [];
     // Never onto a time the client already has a session at.
@@ -507,7 +552,7 @@ function decideFamily(
     if (taken) return [];
     movingTo.add(toSlot);
     return [{ kind: 'moved', clientId, base, session: ref(s), toIso: new Date(toMs).toISOString(), gcalFrom: s.gcal_event_id, gcalTo,
-      format: s.session_format ?? null, locationBefore: s.location ?? null, how: 'moved' }];
+      format: s.session_format ?? null, locationBefore: s.location ?? null, how: 'moved', googleUpdated: iso(g.updatedMs) || null }];
   };
 
   // Rule 1: an explicitly deleted occurrence; and (3 Dec) a moved one.
@@ -519,11 +564,11 @@ function decideFamily(
       if (INSTANCE_ID.test(gid) && byId.has(gid)) {
         const inst = byId.get(gid)!;
         if (inst.cancelled && !liveSlots.has(slot)) out.push({ kind: 'cancelled_occurrence', clientId, seriesId, base, session: ref(s) });
-        else if (!inst.cancelled && inst.startMs !== null && slotOfMs(inst.startMs) !== slot) out.push(...moveTo(s, inst.startMs, gid));
+        else if (!inst.cancelled && inst.startMs !== null && slotOfMs(inst.startMs) !== slot) out.push(...moveTo(s, inst.startMs, gid, inst));
         continue;                                   // live: present
       }
       const away = movedFrom.get(slot);
-      if (away && away.startMs !== null && !startedAt.has(slot)) { out.push(...moveTo(s, away.startMs, gid)); continue; }
+      if (away && away.startMs !== null && !startedAt.has(slot)) { out.push(...moveTo(s, away.startMs, gid, away)); continue; }
       if (liveSlots.has(slot)) {
         // Present. If the occurrence now belongs to a later part of a split
         // series ("this and following", e.g. a new title), point the session
@@ -554,7 +599,7 @@ function decideFamily(
     if (live.length) {
       // Live, but Google has it at another time: it was moved.
       const at = live.length === 1 && famSessions.length === 1 ? live[0].startLocal : null;
-      if (at && at !== slotOfIso(famSessions[0].session_date)) return { actions: moveTo(famSessions[0], msOfLocal(at), live[0].id) };
+      if (at && at !== slotOfIso(famSessions[0].session_date)) return { actions: moveTo(famSessions[0], msOfLocal(at), live[0].id, live[0]) };
       return { actions: [] };
     }
     return { actions: famSessions.map(s => ({ kind: 'cancelled_occurrence' as const, clientId, seriesId, base, session: ref(s) })) };
@@ -712,6 +757,8 @@ export function formatFromEvent(e: { title?: string; description?: string }): { 
 
 interface Candidate { e: MappedEvent; clientId: string; ms: number; base: string }
 
+const nameParts = (full: string | undefined) => (full ?? '').toLowerCase().split(/\s+/).filter(p => p.length > 2);
+
 function googleLeads(input: FollowInput, plan: FollowPlan): void {
   const nowMs = input.now.getTime();
   const windowMs = input.windowEnd.getTime();
@@ -721,27 +768,34 @@ function googleLeads(input: FollowInput, plan: FollowPlan): void {
   if (!clients.length || !events.length) return;
   const { undone } = input;
   const followed = input.followedCancelled ?? new Set<string>();
+  const ignoreParts = nameParts(input.practitionerName);
   const cancelling = new Set<string>();
   for (const a of plan.actions) for (const r of cancelledBy(a)) cancelling.add(r.id);
   const live = all.filter(s => s.status !== 'cancelled' && !cancelling.has(s.id));
   const cancelled = all.filter(s => s.status === 'cancelled');
   const sessionBase = (s: FollowSession) => (s.gcal_event_id ? baseOf(s.gcal_event_id) : null);
-  const used = new Set<string>(plan.actions.filter(isNewKind).map(a => (a.kind === 'moved' ? a.session.id : a.kind === 'reinstated' ? a.session.id : '')).filter(Boolean));
+  const used = new Set<string>(plan.actions.filter(isNewKind).map(a => (a.kind === 'moved' || a.kind === 'reinstated' ? a.session.id : '')).filter(Boolean));
   const taken = new Set<string>();                           // `${client}@${slot}` claimed by this run's additions
+  const lockedClients = new Set(input.series
+    .filter(r => r.change_lock_until && new Date(r.change_lock_until).getTime() > nowMs).map(r => r.client_id));
+  const updatedOf = (e: MappedEvent) => (e.updated ? new Date(e.updated).getTime() : null);
 
   const reinstates: FollowAction[] = [];
   const candidates: Candidate[] = [];
   const sorted = [...events].sort((a, b) => a.start.localeCompare(b.start));
   for (const e of sorted) {
-    if (e.allDay || e.free || e.foreign) continue;          // only timed events Owen organised that block time
+    // Only timed events Owen organised and created, that block time and are
+    // ordinary events (not a birthday or out-of-office).
+    if (e.allDay || e.free || e.foreign || e.specialType) continue;
     const ms = new Date(e.start).getTime();
     if (!(ms > nowMs && ms <= windowMs)) continue;
-    const clientId = matchOneActiveClient(e.title ?? '', clients);
-    if (!clientId) continue;                                  // strict: full name, or name part + "session"/"client"
+    // Strict: full name, or name part + "session"/"client", never the practitioner's own name.
+    const clientId = matchOneActiveClient(e.title ?? '', clients, { ignoreParts });
+    if (!clientId) continue;
     const slot = slotOfMs(ms);
     const origSlot = e.originalStart ? slotOfIso(e.originalStart) : slot;
     const base = baseOf(e.recurringEventId ?? e.id);
-    if (undone.events.has(e.id)) continue;
+    const evUpdated = updatedOf(e);
 
     // Claimed by a live session: its own event, the series' occurrence at this
     // (or the original) slot, or the same client at the same time.
@@ -750,39 +804,49 @@ function googleLeads(input: FollowInput, plan: FollowPlan): void {
       || (s.client_id === clientId && slotOfIso(s.session_date) === slot));
     if (claimed) continue;
 
-    // A cancelled session of this event: who cancelled it decides.
+    // A cancelled session of this event: who changed last decides.
     const cancelledHere = cancelled.find(s => s.gcal_event_id === e.id
-      || (sessionBase(s) === base && slotOfIso(s.session_date) === slot)
+      || (sessionBase(s) === base && slotOfIso(s.session_date) === origSlot)
       || (s.client_id === clientId && slotOfIso(s.session_date) === slot));
     if (cancelledHere) {
       const c = cancelledHere;
       if (isSettled(c) || undone.sessionIds.has(c.id) || used.has(c.id)) continue;
-      const fresh = (iso?: string | null) => !!iso && nowMs - new Date(iso).getTime() < RECENT_APP_CANCEL_DAYS * DAY && new Date(iso).getTime() <= nowMs + 60_000;
+      // The session's OWN event: its stored id, or its series' occurrence at its own original start.
+      const own = c.gcal_event_id === e.id || (sessionBase(c) === base && slotOfIso(c.session_date) === origSlot);
+      const deletable = own && (!e.recurringEventId || INSTANCE_ID.test(e.id));
+      const markMs = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : null);
+      const by = c.deleted_at ? markMs(c.deleted_at) : markMs(c.cancelled_at);
+      const del = () => plan.googleDeletes.push({ sessionId: c.id, clientId, eventId: e.id, sessionDate: c.session_date, cancelledAt: c.deleted_at ?? c.cancelled_at ?? null });
       if (c.deleted_at) {
-        // "Booked by mistake" is the app's own act: retry Google if it is recent, else leave it.
-        if (fresh(c.deleted_at) && (!e.recurringEventId || INSTANCE_ID.test(e.id))) plan.googleDeletes.push({ sessionId: c.id, clientId, eventId: e.id });
+        // "Booked by mistake" is the app's own act: only its own event, not edited since, is removed again.
+        if (deletable && by !== null && evUpdated !== null && evUpdated <= by) del();
         continue;
       }
-      if (fresh(c.cancelled_at)) {
-        // The app's own cancellation, whose Google delete failed: delete ONLY this occurrence again.
-        if (!e.recurringEventId || INSTANCE_ID.test(e.id)) plan.googleDeletes.push({ sessionId: c.id, clientId, eventId: e.id });
-        continue;
-      }
-      if (c.cancelled_at || followed.has(c.id)) {
-        // Cancelled a while ago (or because Google deleted it), and Google has it again: Google wins.
+      const fromGoogle = followed.has(c.id);
+      if (fromGoogle || (by !== null && evUpdated !== null && evUpdated > by)) {
+        // Google cancelled it, or Owen re-created / edited the event in Google AFTER cancelling here: Google wins.
+        if (undone.states.has(reinstateStateKey(c.id, e.id, evUpdated))) continue;
         used.add(c.id);
         reinstates.push({
-          kind: 'reinstated', clientId, base, session: ref(c), gcalTo: e.id, gcalBefore: c.gcal_event_id ?? null,
-          cancelBefore: { cancelled_at: c.cancelled_at ?? null, cancelled_by: c.cancelled_by ?? null, cancellation_notice: c.cancellation_notice ?? null, fee_waived_at: c.fee_waived_at ?? null },
+          kind: 'reinstated', clientId, base, session: ref(c), gcalTo: e.id, gcalBefore: c.gcal_event_id ?? null, googleUpdated: iso(evUpdated) || null,
+          cancelBefore: { cancelled_at: c.cancelled_at ?? null, cancelled_by: c.cancelled_by ?? null, cancellation_notice: c.cancellation_notice ?? null, fee_waived_at: c.fee_waived_at ?? null, format_confirmed: c.format_confirmed ?? null },
         });
-      } else plan.skipped.push({ base, reason: 'cancelled here, unknown when: left on the card' });
+      } else if (by !== null && evUpdated !== null && deletable) {
+        // The app's own cancellation whose Google delete failed, and nobody has touched the event since: delete it again.
+        del();
+      } else plan.skipped.push({ base, reason: 'cancelled here, still in Google: left on the card' });
       continue;
     }
 
+    // Additions only for events Owen's own account created, not for a client whose series is being changed.
+    if (!e.creatorSelf || lockedClients.has(clientId)) continue;
+    if (undone.states.has(addStateKey(e.id, e.start, evUpdated))) continue;
+
     // The same series, a few days from a session the app may have moved (its
     // write to Google failed): leave it for the card rather than add a twin.
+    const origMs = e.originalStart ? new Date(e.originalStart).getTime() : ms;
     const nearMoved = live.some(s => s.client_id === clientId && sessionBase(s) === base
-      && Math.abs(new Date(s.session_date).getTime() - ms) <= NEAR_DAYS * DAY);
+      && [ms, origMs].some(t => Math.abs(new Date(s.session_date).getTime() - t) <= NEAR_DAYS * DAY));
     if (nearMoved) { plan.skipped.push({ base, reason: 'close to a session of the same series: maybe moved in the app' }); continue; }
     const key = `${clientId}@${slot}`;
     if (taken.has(key)) continue;
@@ -819,13 +883,14 @@ function googleLeads(input: FollowInput, plan: FollowPlan): void {
   }
   chosen.sort((a, b) => a.cand.ms - b.cand.ms);
   const moves: FollowAction[] = [];
-  const leave = new Set<string>();                            // paired but over the cap: untouched until the next run
+  const leave = new Set<string>();                            // paired but over the cap, or undone: untouched
   for (const c of chosen) {
     const s = byId.get(c.ref.id);
-    if (!s || !take()) { leave.add(c.ref.id); continue; }
+    const toIso = new Date(c.cand.ms).toISOString();
+    if (!s || undone.states.has(moveStateKey(s.id, c.cand.e.id, toIso, updatedOf(c.cand.e))) || !take()) { leave.add(c.ref.id); continue; }
     moves.push({ kind: 'moved', clientId: c.cand.clientId, base: baseOf(s.gcal_event_id ?? c.cand.base), session: { id: s.id, session_date: new Date(s.session_date).toISOString() },
-      toIso: new Date(c.cand.ms).toISOString(), gcalFrom: s.gcal_event_id, gcalTo: c.cand.e.id,
-      format: s.session_format ?? null, locationBefore: s.location ?? null, how: 'replaced' });
+      toIso, gcalFrom: s.gcal_event_id, gcalTo: c.cand.e.id,
+      format: s.session_format ?? null, locationBefore: s.location ?? null, how: 'replaced', googleUpdated: iso(updatedOf(c.cand.e)) || null });
   }
   // Paired sessions are no longer cancelled; neither are those left for next run.
   const out = new Set<string>([...refDone, ...leave]);
@@ -838,9 +903,13 @@ function googleLeads(input: FollowInput, plan: FollowPlan): void {
     return [a];
   });
 
-  // A cancelled session with the client keeping a session within a few days
-  // from another Google event is a replacement, not a loss.
-  const keeps = [...live, ...candidates.map(c => ({ client_id: c.clientId, session_date: new Date(c.ms).toISOString(), gcal_event_id: c.e.id } as FollowSession))];
+  // A cancelled session whose client keeps a session in a NEW Google repeat
+  // (another series) within a few days is a replacement, not a loss. Any other
+  // nearby session does not count.
+  const keeps = [
+    ...live.filter(s => s.gcal_event_id && INSTANCE_ID.test(s.gcal_event_id)),
+    ...candidates.filter(c => c.e.recurringEventId).map(c => ({ client_id: c.clientId, session_date: new Date(c.ms).toISOString(), gcal_event_id: c.e.id } as FollowSession)),
+  ];
   for (const a of plan.actions) {
     const mark = (r: SessionRef, clientId: string, base: string) => {
       const t = new Date(r.session_date).getTime();
@@ -857,11 +926,20 @@ function googleLeads(input: FollowInput, plan: FollowPlan): void {
     if (candDone.has(cand)) continue;
     if (!take()) break;
     const client = clients.find(c => c.id === cand.clientId)!;
-    const { format, confirmed } = formatFromEvent(cand.e);
+    // The event's own words are a hint for the format, never a confirmation:
+    // an imported session is always unconfirmed, so no reminder until Owen confirms it.
+    const { format } = formatFromEvent(cand.e);
     const lastFee = [...all, ...input.clientSessions].filter(s => s.client_id === cand.clientId && s.status !== 'cancelled' && typeof s.fee === 'number')
       .sort((a, b) => b.session_date.localeCompare(a.session_date))[0]?.fee ?? 0;
     plan.actions.push({ kind: 'added', clientId: cand.clientId, base: cand.base, eventId: cand.e.id, startIso: new Date(cand.ms).toISOString(),
-      format, confirmed, fee: feeForNewSession(client.session_fee, lastFee) });
+      format, confirmed: false, fee: feeForNewSession(client.session_fee, lastFee), googleUpdated: iso(updatedOf(cand.e)) || null });
+  }
+
+  // The per-run cap covers every move (the app's own series moves too).
+  const newOnes = plan.actions.filter(isNewKind);
+  if (newOnes.length > MAX_ADD_MOVE_PER_RUN) {
+    const keep = new Set(newOnes.slice(0, MAX_ADD_MOVE_PER_RUN));
+    plan.actions = plan.actions.filter(a => !isNewKind(a) || keep.has(a));
   }
   plan.googleDeletes = plan.googleDeletes.slice(0, MAX_GOOGLE_DELETES_PER_RUN);
   keepSeriesInStep(input, plan);
@@ -886,7 +964,8 @@ function keepSeriesInStep(input: FollowInput, plan: FollowPlan): void {
     const anchorLocal = utcToDublinLocal(series.anchor_at);
     const sameRhythm = (local: string) => weekdayOf(local) === weekdayOf(anchorLocal) && local.slice(11, 16) === anchorLocal.slice(11, 16);
     const mine = (input.events ?? []).filter(e => !e.allDay && !e.free && !e.foreign && e.recurringEventId
-      && new Date(e.start).getTime() > nowMs && matchOneActiveClient(e.title ?? '', clients) === series.client_id
+      && new Date(e.start).getTime() > nowMs && e.creatorSelf
+      && matchOneActiveClient(e.title ?? '', clients, { fullNameOnly: true, ignoreParts: nameParts(input.practitionerName) }) === series.client_id
       && !(e.originalStart && slotOfIso(e.originalStart) !== slotOfIso(e.start)))
       .filter(e => !sameRhythm(slotOfIso(e.start)));
     const groups = new Map<string, MappedEvent[]>();
@@ -931,9 +1010,14 @@ const DUBLIN_ZONES = new Set(['Europe/Dublin', 'Europe/London']);
 function toMaster(id: string, e: EventLike): GMaster {
   const dt = e.start?.dateTime ?? null;
   // Someone else's invitation is never Owen's session to change.
-  const foreign = !!e.organizer && e.organizer.self !== true;
+  // (A live event with no organiser given is not Owen's either.) Birthdays,
+  // out-of-office and other special types are never sessions.
+  const foreign = e.organizer ? e.organizer.self !== true || (e.status !== 'cancelled' && !!e.eventType && e.eventType !== 'default')
+    : e.status !== 'cancelled';
   return {
     id,
+    updatedMs: e.updated ? new Date(e.updated).getTime() : null,
+    guestsCanModify: e.guestsCanModify === true,
     state: foreign ? 'unknown' : e.status === 'cancelled' ? 'cancelled' : 'live',
     recurrence: e.recurrence?.length ? e.recurrence : null,
     startLocal: dt ? slotOfIso(dt) : null,
@@ -947,7 +1031,8 @@ function toInstance(i: EventLike, masterId: string): GInstance | null {
   const st = i.start?.dateTime ? new Date(i.start.dateTime).getTime() : null;
   const orig = i.originalStartTime?.dateTime ? new Date(i.originalStartTime.dateTime).getTime() : null;
   if (st === null && orig === null) return null;              // all-day or unreadable
-  return { id: i.id, masterId: i.recurringEventId ?? masterId, cancelled: i.status === 'cancelled', startMs: st, originalMs: orig };
+  return { id: i.id, masterId: i.recurringEventId ?? masterId, cancelled: i.status === 'cancelled', startMs: st, originalMs: orig,
+    updatedMs: i.updated ? new Date(i.updated).getTime() : null, guestsCanModify: i.guestsCanModify === true };
 }
 
 /**
@@ -983,8 +1068,9 @@ export async function fetchFamilies(
     const seen = windowEvents.find(e => e.id === base && !e.recurringEventId);
     if (masterIds.size === 1 && seen) {
       out.set(base, { base, masters: [{
-        id: base, state: seen.foreign ? 'unknown' : 'live', recurrence: null,
+        id: base, state: seen.foreign || seen.specialType ? 'unknown' : 'live', recurrence: null,
         startLocal: seen.allDay ? null : slotOfIso(seen.start), allDay: !!seen.allDay, dublinZone: true,
+        updatedMs: seen.updated ? new Date(seen.updated).getTime() : null, guestsCanModify: !!seen.guestsCanModify,
       }], instances: [] });
       continue;
     }
@@ -1113,8 +1199,9 @@ export interface FollowStore {
   /** Sessions cancelled by followed changes in the last 24 hours (not undone),
    *  counted inside the window at the time; null when unreadable. */
   cancelledLast24h(now: Date): Promise<number | null>;
-  /** scheduled → cancelled; returns the ids actually changed. */
-  cancelSessions(ids: string[]): Promise<string[]>;
+  /** scheduled → cancelled (cancelled_at = now, where that column exists);
+   *  returns the ids actually changed. */
+  cancelSessions(ids: string[], now?: Date): Promise<string[]>;
   /** cancelled → scheduled; returns the ids actually changed (one booked
    *  slot can't hold two live sessions, so a clash just skips that one). */
   restoreSessions(ids: string[]): Promise<string[]>;
@@ -1137,10 +1224,13 @@ export interface FollowStore {
    *  cancellation recorded. Conditional on it still being cancelled (not deleted). */
   reinstateSession(id: string, gcalEventId: string): Promise<boolean>;
   /** Undo of a reinstatement: cancelled again, with what it recorded before. */
-  unreinstateSession(id: string, before: { gcal_event_id: string | null; cancelled_at: string | null; cancelled_by: string | null; cancellation_notice: string | null; fee_waived_at: string | null }, expectGcal: string): Promise<boolean>;
+  unreinstateSession(id: string, before: { gcal_event_id: string | null; cancelled_at: string | null; cancelled_by: string | null; cancellation_notice: string | null; fee_waived_at: string | null; format_confirmed: boolean | null }, expectGcal: string): Promise<boolean>;
   /** Undo of an addition: cancels the session (and marks it deleted when it
    *  never had any activity). Only while it is still scheduled and unpaid. */
-  discardSession(id: string, now: Date): Promise<boolean>;
+  discardSession(id: string, now: Date, tombstone?: boolean): Promise<boolean>;
+  /** What the follower added + reinstated, and moved, in the last 24 hours
+   *  (not undone), for the daily caps; null when unreadable. */
+  newKindsLast24h(now: Date): Promise<{ addedReinstated: number; moved: number } | null>;
   recordChange(c: NewFollowedChange, now: Date): Promise<boolean>;
   listChanges(since: Date): Promise<FollowedChangeRow[] | null>;
   /** Marks a change undone if it is recent and not undone yet; returns it. */
@@ -1164,7 +1254,7 @@ export async function applyFollowPlan(
     refs.filter(r => ids.has(r.id) && !r.replaced && new Date(r.session_date).getTime() <= windowEnd.getTime()).length;
   for (const a of plan.actions) {
     if (a.kind === 'cancelled_occurrence') {
-      const done = await store.cancelSessions([a.session.id]);
+      const done = await store.cancelSessions([a.session.id], now);
       if (!done.length) continue;                               // changed meanwhile
       const ok = await store.recordChange({
         kind: a.kind, client_id: a.clientId, session_id: a.session.id, series_id: a.seriesId,
@@ -1174,7 +1264,7 @@ export async function applyFollowPlan(
       if (!ok) { await store.restoreSessions(done); res.errors.push('could not record a change; undid it'); break; }
       res.applied++; res.cancelled += done.length;
     } else if (a.kind === 'series_ended') {
-      const done = new Set(await store.cancelSessions(a.sessions.map(s => s.id)));
+      const done = new Set(await store.cancelSessions(a.sessions.map(s => s.id), now));
       const ended = a.endSeries && a.seriesId
         ? await store.updateSeries(a.seriesId, { active: false, ended_at: now.toISOString() }, { active: true })
         : false;
@@ -1200,7 +1290,7 @@ export async function applyFollowPlan(
       if (!(await store.moveSession(a.session.id, to, { session_date: from.session_date, gcal_event_id: from.gcal_event_id }))) continue;
       const ok = await store.recordChange({
         kind: 'moved', client_id: a.clientId, session_id: a.session.id, series_id: null,
-        before: { ...from, base: a.base }, after: { ...to, how: a.how },
+        before: { ...from, base: a.base }, after: { ...to, how: a.how, google_updated: a.googleUpdated },
       }, now);
       if (!ok) {
         await store.moveSession(a.session.id, from, { session_date: to.session_date, gcal_event_id: to.gcal_event_id });
@@ -1217,9 +1307,9 @@ export async function applyFollowPlan(
       const ok = await store.recordChange({
         kind: 'added', client_id: a.clientId, session_id: row.id, series_id: null,
         before: { base: a.base },
-        after: { added: [row], gcal_event_id: a.eventId, session_date: row.session_date, format: a.format, format_confirmed: a.confirmed },
+        after: { added: [row], gcal_event_id: a.eventId, session_date: row.session_date, format: a.format, format_confirmed: false, google_updated: a.googleUpdated },
       }, now);
-      if (!ok) { await store.discardSession(row.id, now); res.errors.push('could not record an addition; undid it'); newBlocked = true; continue; }
+      if (!ok) { await store.discardSession(row.id, now, false); res.errors.push('could not record an addition; undid it'); newBlocked = true; continue; }
       res.applied++; res.added++;
     } else if (a.kind === 'reinstated') {
       if (newBlocked) continue;
@@ -1227,7 +1317,7 @@ export async function applyFollowPlan(
       const ok = await store.recordChange({
         kind: 'reinstated', client_id: a.clientId, session_id: a.session.id, series_id: null,
         before: { ...a.cancelBefore, gcal_event_id: a.gcalBefore, session_date: a.session.session_date, base: a.base },
-        after: { status: 'scheduled', gcal_event_id: a.gcalTo, session_date: a.session.session_date },
+        after: { status: 'scheduled', gcal_event_id: a.gcalTo, session_date: a.session.session_date, google_updated: a.googleUpdated },
       }, now);
       if (!ok) {
         await store.unreinstateSession(a.session.id, { ...a.cancelBefore, gcal_event_id: a.gcalBefore }, a.gcalTo);
@@ -1241,7 +1331,7 @@ export async function applyFollowPlan(
         { interval_weeks: a.from, gcal_event_id: a.gcalBefore, active: true },
       );
       if (!moved) continue;                                     // changed meanwhile
-      const done = new Set(await store.cancelSessions(a.cancel.map(s => s.id)));
+      const done = new Set(await store.cancelSessions(a.cancel.map(s => s.id), now));
       const relinked = new Set(await store.relinkSessions(a.relink.map(r => ({ id: r.id, from: r.gcal_event_id, to: a.gcalAfter }))));
       const added = a.template && a.add.length
         ? await store.insertSessions(a.add.map(d => ({
@@ -1279,19 +1369,22 @@ export async function applyFollowPlan(
 export type FollowOutcome = (
   | { status: 'skipped'; reason: 'truncated' | 'not_ready' | 'db' | 'google' }
   | { status: 'nothing'; skipped: FollowPlan['skipped'] }
-  | { status: 'held'; wouldCancel: number; touched: number; last24h: number }
+  | { status: 'held'; wouldCancel: number; touched: number; last24h: number; reason: 'cancellations' | 'additions' | 'moves' }
   | { status: 'applied'; result: ApplyResult }
 ) & {
   /** App cancellations whose Google delete was retried this run (one occurrence each). */
   googleDeleted?: number;
 };
 
+export interface HeldAlert { wouldCancel: number; touched: number; last24h: number; now: Date; reason: 'cancellations' | 'additions' | 'moves' }
+
 /**
  * One follow pass, run by the 5-minute calendar job right after it reads the
  * calendar window. Google leads (3 Dec 2026). `cal` is used to READ, and for
  * one write only: deleting a single occurrence in Google again for a session
- * the app cancelled in the last 7 days (the app's own change, whose Google
- * delete failed). It never creates, moves or edits an event.
+ * the app cancelled, when that is the session's own event and nobody has
+ * touched it since (the app's own change, whose Google delete failed). It
+ * never creates, moves or edits an event.
  */
 export async function followGoogle(opts: {
   cal: CalLike;
@@ -1301,9 +1394,12 @@ export async function followGoogle(opts: {
   windowEnd: Date;
   store: FollowStore;
   /** Tell the practice a run was held back (one per Dublin day). */
-  alert: (p: { wouldCancel: number; touched: number; last24h: number; now: Date }) => Promise<void>;
+  alert: (p: HeldAlert) => Promise<void>;
+  /** Tell the practice a Google delete has been failing for over a day (one per Dublin day). */
+  alertDeleteStuck?: (p: { now: Date }) => Promise<void>;
   addressFor?: (utcIso: string) => string | null;
   onlineLocation?: string | null;
+  practitionerName?: string;
 }): Promise<FollowOutcome> {
   const { cal, events, truncated, now, windowEnd, store } = opts;
   if (truncated) return { status: 'skipped', reason: 'truncated' };
@@ -1317,27 +1413,58 @@ export async function followGoogle(opts: {
     console.error('[followGoogle] Google read failed, nothing followed:', err instanceof Error ? err.message : String(err));
     return { status: 'skipped', reason: 'google' };
   }
-  const newKinds = await store.newKindsReady();
-  const plan = decideFollowActions({ ...loaded, now, windowEnd, families, events, newKinds });
+  // Without the deleted_at column (or the migration) the job can't tell a
+  // session "booked by mistake", so it decides none of the new kinds.
+  const newKinds = (await store.newKindsReady()) && loaded.columns?.deleted_at !== false;
+  const plan = decideFollowActions({ ...loaded, now, windowEnd, families, events, newKinds, practitionerName: opts.practitionerName });
   // Bookkeeping first (never a schedule change, so not capped or recorded).
   if (plan.clearMarks.length) await store.clearIntervalMarks(plan.clearMarks, now);
   if (plan.relinks.length) await store.relinkSessions(plan.relinks);
 
-  // The app's own recent cancellations: delete just that occurrence in Google again.
+  const held = async (reason: HeldAlert['reason'], last24h: number): Promise<FollowOutcome> => {
+    console.warn(`[followGoogle] held back (${reason}): cancel ${plan.cancelInWindow}, add/reinstate ${plan.addedCount}, move ${plan.movedCount}`);
+    await opts.alert({ wouldCancel: plan.cancelInWindow, touched: plan.touched, last24h, now, reason });
+    return { status: 'held', wouldCancel: plan.cancelInWindow, touched: plan.touched, last24h, reason };
+  };
+
+  let last24h = 0;
+  if (plan.actions.length > 0) {
+    const c24 = await store.cancelledLast24h(now);
+    if (c24 === null) return { status: 'skipped', reason: 'db' };
+    last24h = c24;
+    if (plan.cancelInWindow > MAX_CANCEL_PER_RUN || last24h + plan.cancelInWindow > MAX_CANCEL_PER_DAY || plan.touched > MAX_TOUCHED_PER_RUN) {
+      return held('cancellations', last24h);                  // a held run also does no Google deletes
+    }
+    if (plan.addedCount || plan.movedCount) {
+      const day = await store.newKindsLast24h(now);
+      if (!day) return { status: 'skipped', reason: 'db' };
+      if (day.addedReinstated + plan.addedCount > MAX_ADDED_PER_DAY) return held('additions', day.addedReinstated);
+      if (day.moved + plan.movedCount > MAX_MOVED_PER_DAY) return held('moves', day.moved);
+    }
+  }
+
+  // The app's own cancellations: delete just that occurrence in Google again,
+  // logged (the new kinds must be accepted by the database first).
   let googleDeleted = 0;
-  for (const d of plan.googleDeletes) {
-    try { await deleteEvent(cal, d.eventId); googleDeleted++; }
-    catch (err) { console.error('[followGoogle] could not delete an event in Google:', err instanceof Error ? err.message : String(err)); }
+  if (newKinds) {
+    for (const d of plan.googleDeletes) {
+      try {
+        await deleteEvent(cal, d.eventId);
+        googleDeleted++;
+        const ok = await store.recordChange({
+          kind: 'google_deleted', client_id: d.clientId, session_id: d.sessionId, series_id: null,
+          before: { session_date: d.sessionDate, event_id: d.eventId },
+          after: { deleted_in_google: true, note: 'Cancelled in the app; the Google event was deleted again' },
+        }, now);
+        if (!ok) console.error('[followGoogle] a Google delete could not be logged');
+      } catch (err) {
+        console.error('[followGoogle] could not delete an event in Google:', err instanceof Error ? err.message : String(err));
+        if (d.cancelledAt && now.getTime() - new Date(d.cancelledAt).getTime() > DAY) await opts.alertDeleteStuck?.({ now });
+      }
+    }
   }
   const done = <T extends FollowOutcome>(o: T): T => (googleDeleted ? { ...o, googleDeleted } : o);
-
   if (plan.actions.length === 0) return done({ status: 'nothing', skipped: plan.skipped });
-  const last24h = await store.cancelledLast24h(now);
-  if (last24h === null) return done({ status: 'skipped', reason: 'db' });
-  if (plan.cancelInWindow > MAX_CANCEL_PER_RUN || last24h + plan.cancelInWindow > MAX_CANCEL_PER_DAY || plan.touched > MAX_TOUCHED_PER_RUN) {
-    await opts.alert({ wouldCancel: plan.cancelInWindow, touched: plan.touched, last24h, now });
-    return done({ status: 'held', wouldCancel: plan.cancelInWindow, touched: plan.touched, last24h });
-  }
   return done({ status: 'applied', result: await applyFollowPlan(store, plan, now, windowEnd, opts.addressFor, opts.onlineLocation ?? null) });
 }
 
@@ -1404,6 +1531,8 @@ export async function undoFollowedChange(store: FollowStore, id: string, now: Da
     };
   }
 
+  if (row.kind === 'google_deleted') return refuse('That is a note, not a change in the app: the event was deleted in Google again because you cancelled the session here. Nothing to undo.');
+
   if (row.kind === 'moved') {
     const ok = row.session_id ? await store.moveSession(
       row.session_id,
@@ -1413,7 +1542,7 @@ export async function undoFollowedChange(store: FollowStore, id: string, now: Da
     if (!ok) return refuse(`${who}’s session has changed since, so nothing was undone.`);
     return {
       ok: true,
-      message: `${who}’s session is back on ${formatShortWhen(String(b.session_date)).replace(',', '')} in the app. Google Calendar still shows the new time: move it back there, or it will show under ${DOESNT_MATCH}.`,
+      message: `${who}’s session is back on ${formatShortWhen(String(b.session_date))} in the app. Google Calendar still shows the new time: move it back there, or it will show under ${DOESNT_MATCH}.`,
     };
   }
 
@@ -1430,6 +1559,7 @@ export async function undoFollowedChange(store: FollowStore, id: string, now: Da
           gcal_event_id: (b.gcal_event_id as string | null) ?? null, cancelled_at: (b.cancelled_at as string | null) ?? null,
           cancelled_by: (b.cancelled_by as string | null) ?? null, cancellation_notice: (b.cancellation_notice as string | null) ?? null,
           fee_waived_at: (b.fee_waived_at as string | null) ?? null,
+          format_confirmed: typeof b.format_confirmed === 'boolean' ? b.format_confirmed : null,
         }, String(a.gcal_event_id))
       : false;
     if (!ok) return refuse(`${who}’s session has changed since, so nothing was undone.`);
@@ -1456,15 +1586,16 @@ export async function undoFollowedChange(store: FollowStore, id: string, now: Da
 /** Undone changes as the decision's "don't follow this again" marks, each tied
  *  to the exact Google state that was undone. */
 export function undoneMarks(rows: Pick<FollowedChangeRow, 'kind' | 'session_id' | 'series_id' | 'before' | 'after' | 'undone_at'>[]): UndoneMarks {
-  const m: UndoneMarks = { sessionIds: new Set(), seriesIntervals: new Set(), seriesEnded: new Set(), intervalSeries: new Set(), events: new Set() };
+  const m: UndoneMarks = { sessionIds: new Set(), seriesIntervals: new Set(), seriesEnded: new Set(), intervalSeries: new Set(), states: new Set() };
   for (const r of rows) {
     if (!r.undone_at) continue;
     if (r.kind === 'cancelled_occurrence' && r.session_id) m.sessionIds.add(r.session_id);
-    // Undone moves, additions, reinstatements: nothing more is done to that
-    // session, and the event is never added again as a new session.
-    if ((r.kind === 'moved' || r.kind === 'reinstated') && r.session_id) m.sessionIds.add(r.session_id);
-    if (r.kind === 'added') for (const x of refs(r.after?.added)) m.sessionIds.add(x.id);
-    if ((r.kind === 'moved' || r.kind === 'added') && typeof r.after?.gcal_event_id === 'string') m.events.add(r.after.gcal_event_id);
+    // Undone moves, additions, reinstatements: skipped only while the exact
+    // Google state they followed is unchanged (see moveStateKey).
+    const up = typeof r.after?.google_updated === 'string' ? r.after.google_updated : null;
+    if (r.kind === 'moved' && r.session_id && typeof r.after?.gcal_event_id === 'string') m.states.add(moveStateKey(r.session_id, r.after.gcal_event_id, String(r.after.session_date), up));
+    if (r.kind === 'added' && typeof r.after?.gcal_event_id === 'string') m.states.add(addStateKey(r.after.gcal_event_id, String(r.after.session_date), up));
+    if (r.kind === 'reinstated' && r.session_id && typeof r.after?.gcal_event_id === 'string') m.states.add(reinstateStateKey(r.session_id, r.after.gcal_event_id, up));
     if (r.kind === 'series_ended' && typeof r.after?.mark === 'string') {
       m.seriesEnded.add(`${r.series_id ?? String(r.before?.base)}:${r.after.mark}`);
     }
@@ -1522,10 +1653,11 @@ export function followedLine(row: Pick<FollowedChangeRow, 'kind' | 'before' | 'a
     if (list.length === 1) return `Cancelled ${label}’s ${formatShortWhen(list[0].session_date)} session. ${why}`;
     return `Cancelled ${label}’s ${list.length} sessions from ${formatShortWhen(list[0].session_date)}. ${why}`;
   }
-  const short = (iso: unknown) => (typeof iso === 'string' ? formatShortWhen(iso).replace(',', '') : '');
-  if (row.kind === 'moved') return `Moved ${label} to ${short(a.session_date)}. ${a.how === 'replaced' ? 'Its old event ended in Google and a new one took its place.' : 'Moved in Google.'}`;
-  if (row.kind === 'added') return `Added ${short(a.session_date)} for ${label} (new in Google).`;
-  if (row.kind === 'reinstated') return `Brought back ${label}’s ${short(a.session_date)} session. It is in Google Calendar again.`;
+  const short = (iso: unknown) => (typeof iso === 'string' ? formatShortWhen(iso) : '');
+  if (row.kind === 'moved') return `Moved ${label}’s session from ${short(b.session_date)} to ${short(a.session_date)}. Changed in Google.`;
+  if (row.kind === 'added') return `Added ${label}’s session on ${short(a.session_date)}. New in Google.`;
+  if (row.kind === 'google_deleted') return `Removed ${label}’s ${short(b.session_date)} session from Google Calendar again. You cancelled it here.`;
+  if (row.kind === 'reinstated') return `Brought back ${label}’s session on ${short(a.session_date)}. Changed in Google.`;
   const cancelled = refs(b.cancelled).length;
   const added = refs(a.added).length;
   const extra = [cancelled ? `cancelled ${plural(cancelled, 'session')} that no longer fit` : '', added ? `added ${plural(added, 'session')}` : '']
@@ -1542,7 +1674,7 @@ export function toFollowedItems(rows: FollowedChangeRow[], labelOf: (clientId: s
       const label = labelOf(r.client_id);
       return {
         id: r.id, kind: r.kind, label, line: followedLine(r, label), appliedAt: r.applied_at,
-        undone: !!r.undone_at, canUndo: !r.undone_at && !isSuperseded(r, rows),
+        undone: !!r.undone_at, canUndo: !r.undone_at && r.kind !== 'google_deleted' && !isSuperseded(r, rows),
       };
     });
 }

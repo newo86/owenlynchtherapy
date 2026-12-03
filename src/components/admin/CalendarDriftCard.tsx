@@ -10,7 +10,7 @@
 // re-checks every choice before acting.
 
 import { useState } from 'react';
-import { formatShortDay, formatShortWhen, utcToDublinLocal } from '@/lib/dateUtils';
+import { formatShortDay, utcToDublinLocal } from '@/lib/dateUtils';
 import type { DriftItem, DriftKind } from '@/lib/calendarDrift';
 import type { FixChoice } from '@/lib/calendarFix';
 import { adminFetch } from './api';
@@ -37,7 +37,7 @@ const COPY: Record<DriftKind, {
   // never cancelled by itself. It is asked about, here.
   not_in_google: {
     firstName: true,
-    line: i => `${formatShortWhen(i.appStart as string).replace(',', '')} isn’t in your Google Calendar.`,
+    line: i => `’s session on ${when(i.appStart)} isn’t in your Google Calendar. Your client isn’t told either way.`,
     actions: [{ choice: 'add_to_google', label: 'Add it to Google' }, { choice: 'cancel_in_app', label: 'Cancel session' }],
   },
   moved_in_google: {
@@ -130,7 +130,7 @@ export function CalendarDriftCard({ items, onResolved, compact = false, bare = f
                 <h2 className="admin-h2">Google Calendar doesn&apos;t match the app</h2>
               </div>
               <p className="drift-note">
-                Google Calendar leads. These are the ones the app didn&apos;t settle by itself; nothing changes until you tap.
+                The app follows your Google Calendar. These few need you to choose; nothing changes until you tap.
               </p>
             </>
           )}
@@ -155,14 +155,14 @@ export function CalendarDriftCard({ items, onResolved, compact = false, bare = f
             {(!oneLine || openKey === i.key) && (
             <div className={bare && !oneLine ? 'dt-notice-body' : oneLine ? 'nd-more' : undefined}>
             {COPY[i.kind].firstName
-              ? <p className="drift-line"><b className="pii">{i.clientName.trim().split(/\s+/)[0]}</b> {COPY[i.kind].line(i)}</p>
+              ? <p className="drift-line"><b className="pii">{i.clientName.trim().split(/\s+/)[0]}</b>{COPY[i.kind].line(i)}</p>
               : <p className="drift-line"><b className="pii">{i.clientName}</b> · {COPY[i.kind].line(i)}</p>}
             <div className="drift-actions">
-              {COPY[i.kind].actions.map(a => (
+              {COPY[i.kind].actions.map((a, n) => (
                 <button
                   key={a.choice}
                   type="button"
-                  className={bare ? 'dt-btn' : 'admin-btn-secondary'}
+                  className={bare ? `dt-btn${n === 0 && i.kind === 'not_in_google' ? ' is-main' : ''}` : n === 0 && i.kind === 'not_in_google' ? 'admin-btn-primary' : 'admin-btn-secondary'}
                   disabled={busy !== null}
                   onClick={() => void apply(i, a.choice)}
                 >

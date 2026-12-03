@@ -91,9 +91,9 @@ one undo, run by the 5-minute `/api/admin/calendar/sync`):
   Calendar" with **Add it to Google** (one event, same title/description as a
   booking, linked by id) or **Cancel session**. The existing 7-day automatic
   retry for a fresh booking whose Google write failed stays.
-- **Repeats:** the daily `/api/admin/sessions/extend` cron is **removed from
-  `vercel.json`** (the route and its code stay). The sync window imports
-  Google's repeats (new instances become sessions). When a series ends in
+- **Repeats:** the daily `/api/admin/sessions/extend` cron **stays** (05:32
+  UTC): ongoing clients keep being booked ahead from `session_series`. The
+  sync only imports events no session claims. When a series ends in
   Google and exactly ONE new repeating series matches that client (different
   weekday/time, a steady 1-4 week rhythm in the window), the client's
   `session_series` row is re-pointed at it (`gcal_event_id` = new series id,
@@ -106,9 +106,24 @@ one undo, run by the 5-minute `/api/admin/calendar/sync`):
   card as differences), deleted or past sessions, all-day events, events
   someone else organised, "free" events, titles with a bare first name
   ("Walk Kate").
+- **Evidence rules (design/security review, 3 Dec):** an app cancellation is
+  never auto-undone: a session is brought back only if the follower cancelled
+  it, or Google's event was edited/re-created after `cancelled_at`; brought-back
+  and imported sessions are `format_confirmed = false` (no reminder until Owen
+  confirms). A Google move is followed only when its `updated` is newer than the
+  session's `updated_at` (added by the migration; unknown = hands off). The only
+  write to Google is deleting the session's OWN event again (id, or its series
+  occurrence at its original start) when not edited since, logged as
+  `google_deleted` (not undoable), alert to info@ if failing over a day. Events
+  need `organizer.self` (missing = someone else's), additions `creator.self`,
+  type default, not guests-can-modify for moves; imports ignore the
+  practitioner's own name parts. Undo skips re-applying only while the exact
+  Google state (id + start + updated) is unchanged. A once-a-day summary email
+  to info@ lists what the sync changed the day before.
 - **Caps:** the existing 10 cancellations per run / 15 per 24 hours (alerts
   info@ once a day), plus **40 moves + additions + reinstatements per run**
-  (the rest next run). A truncated or failed Google read does nothing. The
+  and rolling 24-hour limits of **40 added/reinstated** and **60 moved**
+  (held with an alert, once a day). A truncated or failed Google read does nothing. The
   sync never emails a client.
 - **Record and undo:** `moved`, `added`, `reinstated` rows in
   `calendar_followed_changes`, listed on "Followed from Google" in plain words
@@ -316,11 +331,8 @@ Everything Owen reads (the dashboard on desktop and phone, the "Did they pay?" d
 
 ## Ongoing clients (sessions keep coming)
 - A client booked "ongoing" weekly or every 2 weeks gets a `session_series`
-  row. **(Since 3 Dec 2026 the daily cron is off: Google leads and the sync
-  imports Google's repeats; the route `/api/admin/sessions/extend` and
-  `src/lib/sessionSeries.ts` remain, so it can be run by hand or re-scheduled.)**
-  The daily cron (`/api/admin/sessions/extend`, was 05:32 UTC,
-  `src/lib/sessionSeries.ts`) kept about 16 weeks of sessions booked ahead,
+  row. The daily cron (`/api/admin/sessions/extend`, 05:32 UTC, still on while
+  Google leads; `src/lib/sessionSeries.ts`) keeps about 16 weeks of sessions booked ahead,
   after the client's latest session in that series, on the series' own weekday
   and Dublin time (`anchor_at`), with the latest session's format, place and
   fee, tied to the same repeating Google event. Caps: 20 per series and 200 per

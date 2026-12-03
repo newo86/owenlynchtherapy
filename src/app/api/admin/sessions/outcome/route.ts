@@ -116,10 +116,11 @@ export async function POST(req: NextRequest) {
   // scheduled, get a reminder and show as owed. Cancel unpaid scheduled twins.
   let twins = 0;
   if ((outcome === 'cancelled' || outcome === 'no_show') && session.client_id && session.session_date) {
-    const { data: twinRows, error: twinErr } = await supabaseAdmin
-      .from('sessions').update({ status: 'cancelled' })
-      .eq('client_id', session.client_id).eq('session_date', session.session_date)
-      .neq('id', sessionId).neq('payment_status', 'paid').eq('status', 'scheduled').select('id');
+    const { data: twinRows, error: twinErr } = await withOptionalColumns({ status: 'cancelled', cancelled_at: new Date().toISOString() }, ['cancelled_at'],
+      p => supabaseAdmin
+        .from('sessions').update(p)
+        .eq('client_id', session.client_id).eq('session_date', session.session_date)
+        .neq('id', sessionId).neq('payment_status', 'paid').eq('status', 'scheduled').select('id'));
     if (twinErr) console.error('[sessions/outcome] twin update failed:', dbError(twinErr));
     twins = twinRows?.length ?? 0;
   }

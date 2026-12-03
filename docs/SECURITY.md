@@ -194,6 +194,19 @@ Numbers 1–20 match the "20 ways someone hacks your vibecoded app" list.
   of truth until 3 Dec 2026; now Google leads, but changes the schedule only
   through the one capped, logged, undoable follower (`src/lib/followGoogle.ts`,
   see docs/OPERATIONS.md "Google Calendar leads").
+- **Automated changes have a rolling 24-hour cap and never make a session
+  reminder-eligible:** additions and reinstatements (40/day) and moves (60/day)
+  are counted from `calendar_followed_changes` on top of the per-run 40, and are
+  held with a once-a-day alert; every imported or brought-back session is
+  `format_confirmed = false` until Owen confirms it.
+- **Never auto-undo an app cancellation; re-delete only the session's own
+  event:** reinstate only what the follower cancelled or what Google edited
+  after `cancelled_at`; the one Google write is deleting the session's own
+  event id (or its series occurrence at its original start), not edited since,
+  logged as `google_deleted`.
+- **Trust only Owen's own events:** `organizer.self === true` (a missing
+  organiser counts as someone else's), `creator.self` for additions,
+  `eventType` default, and no moves for guests-can-modify events.
 - **Google-led automatic changes (3 Dec 2026), the rules to keep:** only events
   Owen organised, timed and not "free"; a new session only when the title
   matches exactly ONE active client by the strict matcher (never a bare first

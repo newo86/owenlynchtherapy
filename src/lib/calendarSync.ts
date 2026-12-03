@@ -25,8 +25,17 @@ export interface MappedEvent {
   hasVideo?: boolean;
   /** Marked "free" (show as available) in Google: doesn't block time. */
   free?: boolean;
-  /** An invitation from someone else (the owner is not the organiser). */
+  /** Not organised by the owner: an invitation from someone else, or no
+   *  organiser given (unknown counts as someone else's). */
   foreign?: boolean;
+  /** Last change in Google (RFC 3339). */
+  updated?: string;
+  /** The owner's own account created it (creator.self). */
+  creatorSelf?: boolean;
+  /** Not an ordinary event (birthday, out of office, focus time…). */
+  specialType?: boolean;
+  /** Guests may edit it: anyone could have moved it. */
+  guestsCanModify?: boolean;
 }
 
 export interface ReconcileOutcome {
@@ -76,16 +85,25 @@ export function inferSessionFormat(
   return { format: lastFormat === 'online' ? 'online' : 'in_person', confirmed: false };
 }
 
-export function matchOneActiveClient(title: string, clients: ActiveClient[]): string | null {
+export function matchOneActiveClient(
+  title: string,
+  clients: ActiveClient[],
+  /** Stricter modes for automatic additions: `ignoreParts` are name words that
+   *  never count (the practitioner's own name); `fullNameOnly` drops the
+   *  "name part + session" route. */
+  opts: { ignoreParts?: string[]; fullNameOnly?: boolean } = {},
+): string | null {
   const words = new Set((title ?? '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
   const hasSessionWord = [...SESSION_WORDS].some(w => words.has(w));
+  const ignore = new Set((opts.ignoreParts ?? []).map(p => p.toLowerCase()));
   const fullHits: string[] = [];
   const partHits: string[] = [];
   for (const c of clients) {
-    const parts = c.full_name.trim().toLowerCase().split(/\s+/).filter(p => p.length > 2);
+    const all = c.full_name.trim().toLowerCase().split(/\s+/).filter(p => p.length > 2);
+    const parts = all.filter(p => !ignore.has(p));
     if (parts.length === 0) continue;
     if (parts.length >= 2 && parts.every(p => words.has(p))) fullHits.push(c.id);
-    else if (hasSessionWord && parts.some(p => words.has(p))) partHits.push(c.id);
+    else if (!opts.fullNameOnly && hasSessionWord && parts.some(p => words.has(p))) partHits.push(c.id);
   }
   if (fullHits.length === 1) return fullHits[0];
   if (fullHits.length > 1) return null;
@@ -270,7 +288,11 @@ export async function listCalendarEvents(
       allDay: !e.start?.dateTime,
       hasVideo: Boolean(e.hangoutLink || e.conferenceData?.entryPoints?.length),
       free: e.transparency === 'transparent',
-      foreign: e.organizer ? e.organizer.self !== true : false,
+      foreign: e.organizer?.self !== true,
+      updated: e.updated ?? undefined,
+      creatorSelf: e.creator?.self === true,
+      specialType: !!e.eventType && e.eventType !== 'default',
+      guestsCanModify: e.guestsCanModify === true,
     }));
   return { events, truncated };
 }
@@ -278,19 +300,14 @@ export async function listCalendarEvents(
 /**
  * Read the practice's Google Calendar over [timeMin, timeMax].
  *
- * The APP is the source of truth for the schedule (Nov 2026); Google mirrors
- * it. This used to make Google the master: every few minutes it imported,
- * cancelled and moved sessions to match whatever Google showed, guessing from
- * event titles, which is why edits in Google "sometimes" appeared. It now
- * never changes a session's date, status or existence. All it does is
- *   - read the events (the week view, free-time finder and reminder check
+ * GOOGLE LEADS the schedule (3 Dec 2026). This function itself only
+ *   - reads the events (the week view, free-time finder and reminder check
  *     need them), and
- *   - tie sessions to the events they already match (see planLinks).
- * Differences between the app and Google are reported by calendarDrift.ts for
- * the practitioner to resolve. The one exception (27 Nov 2026) lives outside
- * this function: the 5-minute job then runs src/lib/followGoogle.ts, which
- * follows deletions and repeat changes made in Google to sessions linked BY
- * ID (never by name), with a cap, a record and an undo.
+ *   - ties sessions to the events they already match (see planLinks).
+ * It never changes a session's date, status or existence. The changes Owen
+ * makes in Google are copied by src/lib/followGoogle.ts, which the 5-minute job
+ * runs right after this read, with caps, a record and an undo; what it leaves
+ * is reported by calendarDrift.ts for the practitioner to settle.
  *
  * Read-only toward Google: nothing here creates, edits or deletes an event.
  */

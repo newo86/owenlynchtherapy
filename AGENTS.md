@@ -79,8 +79,19 @@ docs/DB-REVIEW.md. Plain-English history: docs/WHAT-WAS-DONE-PLATFORM.md.
   put back) and can be undone for 7 days (undone = not re-applied for the same
   Google state). Differences left over (a paid session, a cap-held change) are
   found by `calendarDrift.ts` and settled with a tap (`calendarFix.ts`). The
-  daily `sessions/extend` cron is off (the sync imports Google's repeats); the
-  route stays. Keep it that way: no job may match Google events to sessions by
+  daily `sessions/extend` cron stays on (ongoing clients keep being booked
+  ahead from `session_series`, which follows the client's Google series id);
+  imports are only for events no session claims. **Evidence rules (3 Dec,
+  review):** an app cancellation is never auto-undone (a session is brought
+  back only if the follower cancelled it, or Google's event was edited or
+  re-created after the app cancelled it; reinstated and imported sessions are
+  unconfirmed so no reminder goes out); a move is followed only if Google's
+  edit is newer than the session's `updated_at`; the only Google delete is the
+  session's OWN event, not edited since, logged as `google_deleted`; events
+  need organizer.self (missing = someone else's), creator.self for additions,
+  type default; imports ignore the practitioner's own name; rolling 24-hour
+  caps (40 added/reinstated, 60 moved) on top of 40 per run, with a daily
+  summary email to info@. Keep it that way: no job may match Google events to sessions by
   loose name, or write more than that one occurrence delete to Google.
 
 ## Working practices (learned from past sessions — follow these)

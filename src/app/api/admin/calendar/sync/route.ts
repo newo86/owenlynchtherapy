@@ -7,7 +7,8 @@ import { loadDrift } from '@/lib/calendarDrift';
 import { pushSessionToGoogle } from '@/lib/calendarFix';
 import { withGoogle, type CalLike } from '@/lib/googleSessionEvents';
 import { followGoogle } from '@/lib/followGoogle';
-import { supabaseFollowStore, sendFollowHeldAlert } from '@/lib/followGoogleStore';
+import { supabaseFollowStore, sendFollowHeldAlert, sendFollowDeleteStuckAlert, sendFollowDailySummary } from '@/lib/followGoogleStore';
+import { getPractice } from '@/lib/practiceSettings';
 import { inPersonAddressFor, ONLINE_LOCATION } from '@/lib/emailTemplates';
 import { google } from 'googleapis';
 
@@ -54,7 +55,8 @@ export async function GET(req: NextRequest) {
   try {
     const { events, truncated, linked } = await reconcileCalendar(client, start.toISOString(), end.toISOString());
 
-    // Read-only use of Google here: the follow step never writes to it.
+    // Google is read here; the follow step's one write is deleting a single
+    // occurrence again for a session the app cancelled (logged).
     let followed = 'unknown';
     try {
       const outcome = await followGoogle({
@@ -62,6 +64,8 @@ export async function GET(req: NextRequest) {
         events, truncated, now: new Date(), windowEnd: end,
         store: supabaseFollowStore,
         alert: sendFollowHeldAlert,
+        alertDeleteStuck: sendFollowDeleteStuckAlert,
+        practitionerName: (await getPractice()).practitionerName,
         addressFor: inPersonAddressFor,
         onlineLocation: ONLINE_LOCATION,
       });
@@ -74,6 +78,8 @@ export async function GET(req: NextRequest) {
     } catch (err) {
       console.error('[calendar-sync-cron] follow failed:', err instanceof Error ? err.message : err);
     }
+
+    await sendFollowDailySummary(new Date());                 // once a day, only if something happened
 
     const drift = await loadDrift(events, truncated, end);
 

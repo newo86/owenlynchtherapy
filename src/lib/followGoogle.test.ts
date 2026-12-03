@@ -31,7 +31,7 @@ let sid = 0;
 function session(client_id: string, local: string, gcal_event_id: string | null, over: Partial<FollowSession> = {}): FollowSession {
   return {
     id: `s${++sid}`, client_id, session_date: localDublinToUtcIso(local), status: 'scheduled', gcal_event_id,
-    session_format: 'in_person', location: 'Test Rooms', fee: 8000, format_confirmed: true, ...over,
+    session_format: 'in_person', location: 'Test Rooms', fee: 8000, format_confirmed: true, updated_at: '2026-11-01T00:00:00.000Z', ...over,
   };
 }
 
@@ -713,10 +713,10 @@ describe('C5: a series being changed in the app is left alone', () => {
     expect(sameRhythm(series, { ...series, change_lock_until: new Date(NOW.getTime() + 60_000).toISOString() }, NOW)).toBe(false);
   });
 
-  it('Google leads: the daily top-up is no longer scheduled (the sync imports Google\'s repeats); the route stays', () => {
+  it('C11: the daily top-up cron (kept while Google leads) is not on the 5-minute sync grid', () => {
     const crons = (vercelJson as { crons: { path: string; schedule: string }[] }).crons;
-    expect(crons.some(c => c.path === '/api/admin/sessions/extend')).toBe(false);
-    expect(crons.some(c => c.path === '/api/admin/calendar/sync')).toBe(true);
+    const minute = Number(crons.find(c => c.path === '/api/admin/sessions/extend')!.schedule.split(' ')[0]);
+    expect(minute % 5).not.toBe(0);
   });
 });
 

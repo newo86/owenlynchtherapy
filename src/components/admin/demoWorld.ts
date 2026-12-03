@@ -194,6 +194,8 @@ export function buildDemoWorld(nowMs: number, opts: { calendarConnected?: boolea
   });
 
   const jamie = sessions.find(s => s.client_id === 'demo-c7' && s.status === 'scheduled');
+  // A PAID session moved in Google: the app never moves a paid session by itself, so it stays here for a tap.
+  if (jamie) jamie.payment_status = 'paid';
   const drift: DriftItem[] = jamie ? [{
     key: `moved_in_google:${jamie.id}:${jamie.gcal_event_id}`,
     kind: 'moved_in_google', clientId: 'demo-c7', clientName: 'Jamie Demo',
