@@ -83,14 +83,14 @@ docs/DB-REVIEW.md. Plain-English history: docs/WHAT-WAS-DONE-PLATFORM.md.
   ahead from `session_series`, which follows the client's Google series id);
   imports are only for events no session claims. **Evidence rules (3 Dec,
   review):** an app cancellation is never auto-undone (a session is brought
-  back only if the follower cancelled it, or Google's event was edited or
-  re-created after the app cancelled it; reinstated and imported sessions are
+  back only if the follower cancelled it, or Owen created a NEW Google event
+  after the app cancelled it (an edit to the own event stays on the card); reinstated and imported sessions are
   unconfirmed so no reminder goes out); a move is followed only if Google's
   edit is newer than the session's `updated_at`; the only Google delete is the
   session's OWN event, not edited since, logged as `google_deleted`; events
   need organizer.self (missing = someone else's), creator.self for additions,
   type default; imports ignore the practitioner's own name; rolling 24-hour
-  caps (40 added/reinstated, 60 moved) on top of 40 per run, with a daily
+  caps (40 added/reinstated, 60 moved, 20 Google deletes, each holding only its own kind) on top of 40 per run, with a daily
   summary email to info@. Keep it that way: no job may match Google events to sessions by
   loose name, or write more than that one occurrence delete to Google.
 

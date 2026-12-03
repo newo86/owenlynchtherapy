@@ -42,9 +42,11 @@ alter table public.calendar_followed_changes
 alter table public.sessions add column if not exists updated_at timestamptz not null default now();
 
 create or replace function public.sessions_set_updated_at() returns trigger
-language plpgsql as $f$
+language plpgsql
+set search_path = ''
+as $f$
 begin
-  new.updated_at := now();
+  new.updated_at := pg_catalog.now();
   return new;
 end;
 $f$;

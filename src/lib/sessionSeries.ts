@@ -183,6 +183,10 @@ export function planExtension(
   if (series.change_lock_until && new Date(series.change_lock_until).getTime() > now.getTime()) return [];
   if (!(series.interval_weeks >= 1 && series.interval_weeks <= 4)) return [];
   if (!seriesSessions.length) return [];
+  // Every session still ahead in the next ten weeks is cancelled: the rhythm has ended
+  // (in Google or here), so don't book more of it.
+  const ahead = seriesSessions.filter(s => { const t = new Date(s.session_date).getTime(); return t > now.getTime() && t <= now.getTime() + 70 * DAY; });
+  if (ahead.length > 0 && ahead.every(s => s.status === 'cancelled')) return [];
 
   const latestMs = Math.max(...seriesSessions.map(s => new Date(s.session_date).getTime()));
   const fromMs = Math.max(latestMs, now.getTime());
@@ -206,7 +210,8 @@ export function planExtension(
 export interface ExtendOutcome { series: number; added: number; errors: string[] }
 
 /** Top up every active series. Safe to run any number of times. */
-export async function extendAllSeries(now = new Date()): Promise<ExtendOutcome> {
+/** `ended(gcalId)` says whether the series' Google event is known to be deleted or ended: then nothing is added. */
+export async function extendAllSeries(now = new Date(), opts: { ended?: (gcalId: string) => Promise<boolean> } = {}): Promise<ExtendOutcome> {
   // '*' so change_lock_until is read once its migration is applied.
   const { data: series, error } = await supabaseAdmin
     .from('session_series')
@@ -226,6 +231,7 @@ export async function extendAllSeries(now = new Date()): Promise<ExtendOutcome> 
   for (const s of series as SeriesRow[]) {
     if (!activeClients.has(s.client_id) || !s.gcal_event_id) continue;
     const base = baseId(s.gcal_event_id)!;
+    if (opts.ended && await opts.ended(s.gcal_event_id)) { console.log(`[sessionSeries] ${s.id}: its Google event has ended; added nothing`); continue; }
     // Read per series and per client, each well inside the API's row limit.
     const [{ data: mine, error: e1 }, { data: ahead, error: e2 }] = await Promise.all([
       supabaseAdmin.from('sessions')

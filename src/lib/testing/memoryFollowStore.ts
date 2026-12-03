@@ -30,6 +30,9 @@ export class MemoryFollowStore implements FollowStore {
     this.series = (init.series ?? []).map(s => ({ ...s }));
   }
 
+  /** Like the database trigger: every write stamps updated_at (with the simulated clock). */
+  touch(s: FollowSession) { if (this.columns.updated_at) s.updated_at = new Date(this.nowMs()).toISOString(); }
+
   session(id: string) { return this.sessions.find(s => s.id === id); }
   statusOf(id: string) { return this.session(id)?.status; }
 
@@ -61,6 +64,7 @@ export class MemoryFollowStore implements FollowStore {
       && new Date(o.session_date).getTime() === new Date(to.session_date).getTime());
     if (clash) return false;
     s.session_date = to.session_date; s.gcal_event_id = to.gcal_event_id; s.location = to.location;
+    this.touch(s);
     return true;
   }
 
@@ -71,13 +75,15 @@ export class MemoryFollowStore implements FollowStore {
       && new Date(o.session_date).getTime() === new Date(s.session_date).getTime());
     if (clash) return false;
     Object.assign(s, { status: 'scheduled', gcal_event_id: gcalEventId, cancelled_at: null, cancelled_by: null, cancellation_notice: null, fee_waived_at: null, format_confirmed: false });
+    this.touch(s);
     return true;
   }
 
-  async unreinstateSession(id: string, before: { gcal_event_id: string | null; cancelled_at: string | null; cancelled_by: string | null; cancellation_notice: string | null; fee_waived_at: string | null; format_confirmed: boolean | null }, expectGcal: string) {
+  async unreinstateSession(id: string, before: { gcal_event_id: string | null; cancelled_at: string | null; cancelled_by: string | null; cancellation_notice: string | null; fee_waived_at: string | null; format_confirmed: boolean | null; free_pass_used: boolean | null }, expectGcal: string) {
     const s = this.session(id);
     if (!s || s.status !== 'scheduled' || s.gcal_event_id !== expectGcal || s.payment_status === 'paid') return false;
-    Object.assign(s, { status: 'cancelled', ...before, format_confirmed: before.format_confirmed ?? s.format_confirmed });
+    Object.assign(s, { status: 'cancelled', ...before, format_confirmed: before.format_confirmed ?? s.format_confirmed, free_pass_used: before.free_pass_used ?? s.free_pass_used });
+    this.touch(s);
     return true;
   }
 
@@ -86,6 +92,7 @@ export class MemoryFollowStore implements FollowStore {
     if (!s || s.status !== 'scheduled' || (s.payment_status ?? 'unpaid') !== 'unpaid') return false;
     s.status = 'cancelled';
     if (tombstone) s.deleted_at = now.toISOString();
+    this.touch(s);
     return true;
   }
 
@@ -94,6 +101,7 @@ export class MemoryFollowStore implements FollowStore {
     return {
       addedReinstated: rows.filter(c => c.kind === 'added' || c.kind === 'reinstated').length,
       moved: rows.filter(c => c.kind === 'moved').length,
+      googleDeleted: rows.filter(c => c.kind === 'google_deleted').length,
     };
   }
 
@@ -105,7 +113,7 @@ export class MemoryFollowStore implements FollowStore {
     const out: string[] = [];
     for (const mv of moves) {
       const s = this.session(mv.id);
-      if (s && s.status === 'scheduled' && s.gcal_event_id === mv.from) { s.gcal_event_id = mv.to; out.push(s.id); }
+      if (s && s.status === 'scheduled' && s.gcal_event_id === mv.from) { s.gcal_event_id = mv.to; this.touch(s); out.push(s.id); }
     }
     return out;
   }
@@ -114,7 +122,7 @@ export class MemoryFollowStore implements FollowStore {
     const out: string[] = [];
     for (const s of this.sessions) {
       if (ids.includes(s.id) && s.status === 'scheduled') {
-        s.status = 'cancelled'; s.cancelled_at = (now ?? new Date(this.nowMs())).toISOString(); out.push(s.id);
+        s.status = 'cancelled'; s.cancelled_at = (now ?? new Date(this.nowMs())).toISOString(); this.touch(s); out.push(s.id);
       }
     }
     return out;
@@ -129,6 +137,7 @@ export class MemoryFollowStore implements FollowStore {
       if (clash) continue;
       s.status = 'scheduled';
       s.cancelled_at = null;
+      this.touch(s);
       out.push(s.id);
     }
     return out;

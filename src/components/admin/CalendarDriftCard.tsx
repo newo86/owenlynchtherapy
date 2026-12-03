@@ -10,7 +10,7 @@
 // re-checks every choice before acting.
 
 import { useState } from 'react';
-import { formatShortDay, utcToDublinLocal } from '@/lib/dateUtils';
+import { formatShortDay, formatShortWhen } from '@/lib/dateUtils';
 import type { DriftItem, DriftKind } from '@/lib/calendarDrift';
 import type { FixChoice } from '@/lib/calendarFix';
 import { adminFetch } from './api';
@@ -18,13 +18,7 @@ import { adminFetch } from './api';
 const SHOW_FIRST = 4;
 
 function when(iso?: string): string {
-  if (!iso) return '';
-  const local = utcToDublinLocal(new Date(iso).toISOString());
-  const [y, m, d] = local.slice(0, 10).split('-').map(Number);
-  const day = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-  const [h, min] = local.slice(11, 16).split(':').map(Number);
-  const t = `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
-  return `${day}, ${t}`;
+  return iso ? formatShortWhen(iso) : '';          // "Fri 4 Dec, 16:00", the same everywhere
 }
 
 const COPY: Record<DriftKind, {

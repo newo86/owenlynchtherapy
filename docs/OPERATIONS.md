@@ -108,10 +108,13 @@ one undo, run by the 5-minute `/api/admin/calendar/sync`):
   ("Walk Kate").
 - **Evidence rules (design/security review, 3 Dec):** an app cancellation is
   never auto-undone: a session is brought back only if the follower cancelled
-  it, or Google's event was edited/re-created after `cancelled_at`; brought-back
+  it, or Owen created a NEW Google event (its `created` is after `cancelled_at`).
+  An edit to the session's own surviving event is left on the card; brought-back
   and imported sessions are `format_confirmed = false` (no reminder until Owen
   confirms). A Google move is followed only when its `updated` is newer than the
-  session's `updated_at` (added by the migration; unknown = hands off). The only
+  session's `updated_at` (an unmodified occurrence's `updated` may be the whole
+  series' stamp, so it counts as unknown; only moved occurrences and one-offs
+  give evidence) (added by the migration; unknown = hands off). The only
   write to Google is deleting the session's OWN event again (id, or its series
   occurrence at its original start) when not edited since, logged as
   `google_deleted` (not undoable), alert to info@ if failing over a day. Events
@@ -122,8 +125,11 @@ one undo, run by the 5-minute `/api/admin/calendar/sync`):
   to info@ lists what the sync changed the day before.
 - **Caps:** the existing 10 cancellations per run / 15 per 24 hours (alerts
   info@ once a day), plus **40 moves + additions + reinstatements per run**
-  and rolling 24-hour limits of **40 added/reinstated** and **60 moved**
-  (held with an alert, once a day). A truncated or failed Google read does nothing. The
+  and rolling 24-hour limits of **40 added/reinstated**, **60 moved** and **20
+  Google deletes**. Each cap holds only its own kind (the rest of the run goes
+  ahead) with one alert a day per reason. The daily extend job also skips a
+  series whose Google event is deleted/ended, or whose next ten weeks are all
+  cancelled. A truncated or failed Google read does nothing. The
   sync never emails a client.
 - **Record and undo:** `moved`, `added`, `reinstated` rows in
   `calendar_followed_changes`, listed on "Followed from Google" in plain words

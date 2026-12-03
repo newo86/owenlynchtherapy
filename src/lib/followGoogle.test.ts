@@ -49,6 +49,7 @@ function book(cal: FakeGoogleCalendar, client: { id: string; full_name: string }
 
 async function run(cal: FakeGoogleCalendar, store: MemoryFollowStore, now = NOW) {
   const windowEnd = new Date(now.getTime() + 70 * DAY);
+  store.nowMs = () => now.getTime();                       // the simulated clock the "trigger" stamps updated_at with
   const alerts: number[] = [];
   const { events, truncated } = await listCalendarEvents(cal.api, new Date(now.getTime() - 7 * DAY).toISOString(), windowEnd.toISOString());
   const outcome = await followGoogle({

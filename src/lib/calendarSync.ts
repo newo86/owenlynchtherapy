@@ -28,8 +28,11 @@ export interface MappedEvent {
   /** Not organised by the owner: an invitation from someone else, or no
    *  organiser given (unknown counts as someone else's). */
   foreign?: boolean;
-  /** Last change in Google (RFC 3339). */
+  /** Last change in Google (RFC 3339). For an unmodified occurrence of a
+   *  repeating event Google may give the whole series' value: see updateEvidence. */
   updated?: string;
+  /** When the event was created in Google (RFC 3339). */
+  created?: string;
   /** The owner's own account created it (creator.self). */
   creatorSelf?: boolean;
   /** Not an ordinary event (birthday, out of office, focus time…). */
@@ -290,6 +293,7 @@ export async function listCalendarEvents(
       free: e.transparency === 'transparent',
       foreign: e.organizer?.self !== true,
       updated: e.updated ?? undefined,
+      created: e.created ?? undefined,
       creatorSelf: e.creator?.self === true,
       specialType: !!e.eventType && e.eventType !== 'default',
       guestsCanModify: e.guestsCanModify === true,
