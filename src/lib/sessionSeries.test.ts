@@ -79,3 +79,18 @@ describe('addDaysLocal', () => {
     expect(addDaysLocal('2026-12-29T18:00', 7)).toBe('2027-01-05T18:00');
   });
 });
+
+describe('continuesRhythm ("this and following" continuation)', () => {
+  it('follows only a continuation on the same weekday and time, whole intervals on', async () => {
+    const { continuesRhythm } = await import('./sessionSeries');
+    const weekly = { anchor_at: '2026-12-07T17:00:00Z', interval_weeks: 1 };   // Mon 17:00 Dublin
+    expect(continuesRhythm(weekly, '2027-01-04T17:00:00Z')).toBe(true);        // Mon 17:00, 4 weeks on
+    expect(continuesRhythm(weekly, '2027-01-05T17:00:00Z')).toBe(false);       // Tue
+    expect(continuesRhythm(weekly, '2027-01-04T18:00:00Z')).toBe(false);       // other time
+    expect(continuesRhythm(weekly, undefined)).toBe(false);
+    const fortnightly = { anchor_at: '2026-12-07T17:00:00Z', interval_weeks: 2 };
+    expect(continuesRhythm(fortnightly, '2026-12-21T17:00:00Z')).toBe(true);
+    expect(continuesRhythm(fortnightly, '2026-12-14T17:00:00Z')).toBe(false);  // off-week
+    expect(continuesRhythm(weekly, '2027-04-05T16:00:00Z')).toBe(true);        // Mon 17:00 Irish summer time
+  });
+});

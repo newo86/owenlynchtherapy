@@ -886,7 +886,7 @@ describe('review round 3: evidence, independent caps, extend defence', () => {
     const orig = cal.addSeries({ summary: 'Session — Aoife Example', startLocal: '2026-12-01T16:00', rrule: 'RRULE:FREQ=WEEKLY' });
     const part = cal.splitSeries(orig, '2026-12-15T16:00', 'RRULE:FREQ=WEEKLY;INTERVAL=2');
     const now = new Date('2026-12-20T12:00:00Z');
-    expect(await googleSeriesEnded(cal.api, orig, now)).toEqual({ ended: false, successor: part });
+    expect(await googleSeriesEnded(cal.api, orig, now)).toMatchObject({ ended: false, successor: part });
     cal.deleteEvent(part);                                                    // the continuation deleted too: now it really ended
     expect((await googleSeriesEnded(cal.api, orig, now)).ended).toBe(true);
   });

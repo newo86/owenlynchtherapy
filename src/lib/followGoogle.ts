@@ -1008,7 +1008,7 @@ function keepSeriesInStep(input: FollowInput, plan: FollowPlan): void {
  *  `<base>_R…` part: then it is NOT ended, and `successor` names the live part
  *  (the series row should follow it). Unknown (404, errors) is not ended. Needs
  *  a calendar that can also list (the real one can). */
-export async function googleSeriesEnded(cal: CalLike & Partial<CalListLike>, eventId: string, now: Date): Promise<{ ended: boolean; successor?: string }> {
+export async function googleSeriesEnded(cal: CalLike & Partial<CalListLike>, eventId: string, now: Date): Promise<{ ended: boolean; successor?: string; successorStart?: string }> {
   try {
     const e = (await cal.events.get({ calendarId: 'primary', eventId })).data;
     const rr = parseRrule(e.recurrence);
@@ -1021,7 +1021,10 @@ export async function googleSeriesEnded(cal: CalLike & Partial<CalListLike>, eve
       });
       const base = baseOf(eventId);
       const part = (data.items ?? []).find(i => i.status !== 'cancelled' && i.recurringEventId && i.recurringEventId !== eventId && baseOf(i.recurringEventId) === base);
-      if (part?.recurringEventId) return { ended: false, successor: part.recurringEventId };
+      if (part?.recurringEventId) {
+        const start = part.start?.dateTime ?? undefined;
+        return { ended: false, successor: part.recurringEventId, ...(start ? { successorStart: start } : {}) };
+      }
     }
     return { ended: true };
   } catch (err) {
