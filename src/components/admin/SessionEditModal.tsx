@@ -82,7 +82,7 @@ export function SessionEditModal({ session, client, onClose, onSuccess }: Props)
   const [notes, setNotes] = useState(session.notes ?? '');
   const [followUpCadence, setFollowUpCadence] = useState<FollowUpCadence>('none');
   const [followUpCount, setFollowUpCount] = useState(6);
-  const [followUpContinuous, setFollowUpContinuous] = useState(false);
+  const [followUpContinuous, setFollowUpContinuous] = useState(true);   // Ongoing is the default
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [invalid, setInvalid] = useState<Field | null>(null);
@@ -261,24 +261,30 @@ export function SessionEditModal({ session, client, onClose, onSuccess }: Props)
           </DtDisclosure>
 
           <DtDisclosure title="Schedule follow-up sessions" sub="Weekly, fortnightly or monthly from this one">
-            <Seg label="How often" value={followUpCadence} onChange={v => { setFollowUpCadence(v); if (v === 'none') setFollowUpContinuous(false); }} options={[
+            <Seg label="How often" value={followUpCadence} onChange={setFollowUpCadence} options={[
               { id: 'none', label: 'None' }, { id: 'weekly', label: 'Weekly' }, { id: 'fortnightly', label: 'Fortnightly' }, { id: 'monthly', label: 'Monthly' }]} />
             {followUpCadence !== 'none' && (
               <div className="sem-field">
-                <label htmlFor={`${uid}-count`}>How many</label>
-                <div className="sem-chips">
-                  <button type="button" aria-pressed={followUpContinuous} onClick={() => setFollowUpContinuous(true)}>Continuous</button>
-                  {COUNT_PRESETS.map(n => (
-                    <button key={n} type="button" aria-pressed={!followUpContinuous && followUpCount === n} onClick={() => { setFollowUpContinuous(false); setFollowUpCount(n); }}>{n}</button>
-                  ))}
+                <label id={`${uid}-len`}>How long</label>
+                <div className="sem-chips" role="group" aria-labelledby={`${uid}-len`}>
+                  <button type="button" aria-pressed={followUpContinuous} onClick={() => setFollowUpContinuous(true)}>Ongoing (no end date)</button>
+                  <button type="button" aria-pressed={!followUpContinuous} onClick={() => setFollowUpContinuous(false)}>Set number…</button>
                 </div>
                 {!followUpContinuous && (
-                  <input id={`${uid}-count`} type="number" min={1} max={200} step={1} className="sem-input" value={followUpCount}
-                    onChange={e => setFollowUpCount(Math.max(1, Math.min(200, Number(e.target.value) || 6)))} />
+                  <>
+                    <div className="sem-chips">
+                      {COUNT_PRESETS.map(n => (
+                        <button key={n} type="button" aria-pressed={followUpCount === n} onClick={() => setFollowUpCount(n)}>{n}</button>
+                      ))}
+                    </div>
+                    <input id={`${uid}-count`} type="number" min={1} max={200} step={1} className="sem-input" value={followUpCount}
+                      aria-label="Number of sessions"
+                      onChange={e => setFollowUpCount(Math.max(1, Math.min(200, Number(e.target.value) || 6)))} />
+                  </>
                 )}
                 <p className="dt-soft">
                   {followUpContinuous
-                    ? `About a year of ${followUpCadence} sessions (52). Extend or cancel any time.`
+                    ? 'Ongoing: books ahead automatically. Cancel any time.'
                     : `Creates ${followUpCount} ${followUpCadence} sessions from the ${followUpCadence === 'weekly' ? 'next week' : followUpCadence === 'fortnightly' ? 'next fortnight' : 'next month'}.`}
                 </p>
               </div>

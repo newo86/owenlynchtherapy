@@ -28,7 +28,7 @@ export function ScheduleSessionModal({ clients, initialIsoDate, onClose, onSucce
   const [fee, setFee] = useState('');
   const [recurrence, setRecurrence] = useState<Recurrence>('once');
   const [occurrenceCount, setOccurrenceCount] = useState<number>(6);
-  const [continuous, setContinuous] = useState(false);
+  const [continuous, setContinuous] = useState(true);   // Ongoing is the default for a repeat
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
@@ -222,7 +222,7 @@ export function ScheduleSessionModal({ clients, initialIsoDate, onClose, onSucce
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => { setRecurrence(opt.id); if (opt.id === 'once') setContinuous(false); }}
+                  onClick={() => setRecurrence(opt.id)}
                   className={`admin-segmented-btn${recurrence === opt.id ? ' is-active' : ''}`}
                   style={{ padding: '8px 14px' }}
                 >{opt.label}</button>
@@ -232,37 +232,45 @@ export function ScheduleSessionModal({ clients, initialIsoDate, onClose, onSucce
 
           {recurrence !== 'once' && (
             <div>
-              <label className="admin-label">Number of sessions</label>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              <label className="admin-label" id="sched-len-label">How long</label>
+              <div role="group" aria-labelledby="sched-len-label" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                 <button
-                  type="button"
+                  type="button" aria-pressed={continuous}
                   onClick={() => setContinuous(true)}
                   className={`admin-segmented-btn${continuous ? ' is-active' : ''}`}
                   style={{ padding: '8px 14px' }}
-                >Continuous</button>
-                {COUNT_PRESETS.map(n => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => { setContinuous(false); setOccurrenceCount(n); }}
-                    className={`admin-segmented-btn${!continuous && occurrenceCount === n ? ' is-active' : ''}`}
-                    style={{ padding: '8px 14px' }}
-                  >{n}</button>
-                ))}
-                {!continuous && (
+                >Ongoing (no end date)</button>
+                <button
+                  type="button" aria-pressed={!continuous}
+                  onClick={() => setContinuous(false)}
+                  className={`admin-segmented-btn${!continuous ? ' is-active' : ''}`}
+                  style={{ padding: '8px 14px' }}
+                >Set number…</button>
+              </div>
+              {!continuous && (
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
+                  {COUNT_PRESETS.map(n => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setOccurrenceCount(n)}
+                      className={`admin-segmented-btn${occurrenceCount === n ? ' is-active' : ''}`}
+                      style={{ padding: '8px 14px' }}
+                    >{n}</button>
+                  ))}
                   <input
                     type="number" min={2} max={200} step={1}
                     value={occurrenceCount}
                     onChange={e => setOccurrenceCount(Math.max(2, Math.min(200, Number(e.target.value) || 6)))}
                     className="admin-input"
                     style={{ width: 90 }}
-                    aria-label="Custom number of sessions"
+                    aria-label="Number of sessions"
                   />
-                )}
-              </div>
+                </div>
+              )}
               <p style={{ margin: '6px 0 0', fontSize: 11, color: 'var(--ink-muted)' }}>
                 {continuous
-                  ? 'Schedules about a year of sessions (52). Extend or cancel any time.'
+                  ? 'Ongoing: books ahead automatically. Cancel any time.'
                   : `Creates ${occurrenceCount} sessions and a recurring event on Google Calendar.`
                 }
               </p>

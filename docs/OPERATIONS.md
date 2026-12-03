@@ -93,9 +93,13 @@ one undo, run by the 5-minute `/api/admin/calendar/sync`):
   retry for a fresh booking whose Google write failed stays.
 - **Repeats:** the daily `/api/admin/sessions/extend` cron is **removed from
   `vercel.json`** (the route and its code stay). The sync window imports
-  Google's repeats (new instances become sessions), and when a series ends in
-  Google its `session_series` row is switched off, so nothing recreates the
-  old weekday. Sessions beyond the 10-week window appear as the window moves.
+  Google's repeats (new instances become sessions). When a series ends in
+  Google and exactly ONE new repeating series matches that client (different
+  weekday/time, a steady 1-4 week rhythm in the window), the client's
+  `session_series` row is re-pointed at it (`gcal_event_id` = new series id,
+  `anchor_at` = first new occurrence, new interval; recorded as an
+  `interval_changed`, undoable) so "How often" keeps working; otherwise the row
+  is switched off, so nothing recreates the old weekday. Sessions beyond the 10-week window appear as the window moves.
   The ongoing-client rhythm in the app ("How often") still works for series
   rows that exist.
 - **Never touched automatically:** paid or refunded sessions (they stay on the

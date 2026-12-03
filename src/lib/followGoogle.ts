@@ -864,6 +864,55 @@ function googleLeads(input: FollowInput, plan: FollowPlan): void {
       format, confirmed, fee: feeForNewSession(client.session_fee, lastFee) });
   }
   plan.googleDeletes = plan.googleDeletes.slice(0, MAX_GOOGLE_DELETES_PER_RUN);
+  keepSeriesInStep(input, plan);
+}
+
+/**
+ * The client's `session_series` row follows a rhythm Google moved (Tuesday
+ * series ended, Monday series created): re-pointed at the NEW Google series
+ * (its base id, the first new occurrence as anchor, the interval of its
+ * dates) so "How often" still works. Only when exactly one new repeating
+ * series matches that client; otherwise the row is left to end. Recorded as
+ * an interval_changed (undo puts the row back).
+ */
+function keepSeriesInStep(input: FollowInput, plan: FollowPlan): void {
+  const clients = input.clients ?? [];
+  const nowMs = input.now.getTime();
+  for (const a of [...plan.actions]) {
+    if (a.kind !== 'series_ended' || !a.seriesId) continue;
+    const series = input.series.find(r => r.id === a.seriesId);
+    if (!series || series.change_lock_until && new Date(series.change_lock_until).getTime() > nowMs) continue;
+    if (plan.actions.some(x => x.kind === 'interval_changed' && x.seriesId === series.id)) continue;
+    const anchorLocal = utcToDublinLocal(series.anchor_at);
+    const sameRhythm = (local: string) => weekdayOf(local) === weekdayOf(anchorLocal) && local.slice(11, 16) === anchorLocal.slice(11, 16);
+    const mine = (input.events ?? []).filter(e => !e.allDay && !e.free && !e.foreign && e.recurringEventId
+      && new Date(e.start).getTime() > nowMs && matchOneActiveClient(e.title ?? '', clients) === series.client_id
+      && !(e.originalStart && slotOfIso(e.originalStart) !== slotOfIso(e.start)))
+      .filter(e => !sameRhythm(slotOfIso(e.start)));
+    const groups = new Map<string, MappedEvent[]>();
+    for (const e of mine) {
+      const b = baseOf(e.recurringEventId!);
+      groups.set(b, [...(groups.get(b) ?? []), e]);
+    }
+    if (groups.size !== 1) continue;                          // none, or more than one: leave it off
+    const [base, evs] = [...groups.entries()][0];
+    evs.sort((x, y) => x.start.localeCompare(y.start));
+    if (evs.length < 2) continue;                             // can't tell the rhythm from one date
+    const gaps = evs.slice(1).map((e, i) => daysBetweenLocal(slotOfIso(evs[i].start), slotOfIso(e.start)));
+    const step = gaps[0];
+    if (step % 7 !== 0 || step < 7 || step > 28 || gaps.some(g => g !== step)) continue;
+    if (new Set(evs.map(e => slotOfIso(e.start).slice(11, 16))).size !== 1) continue;
+    // The master (not an instance) id: the series row stores the repeat's own id.
+    const gcalAfter = evs[0].recurringEventId!;
+    if (a.endSeries) a.endSeries = false;                     // the row carries on, on the new series
+    plan.actions.push({
+      kind: 'interval_changed', clientId: series.client_id, seriesId: series.id, base,
+      from: series.interval_weeks, to: step / 7,
+      anchorBefore: new Date(series.anchor_at).toISOString(), anchorAfter: new Date(evs[0].start).toISOString(),
+      gcalBefore: series.gcal_event_id, gcalAfter,
+      cancel: [], add: [], template: null, relink: [],
+    });
+  }
 }
 
 // ── Reading Google ─────────────────────────────────────────────────────────

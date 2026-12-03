@@ -81,9 +81,9 @@ describe('Tuesday series moved to Monday in Google (the real case, three clients
 
   it('Tuesday ended first, Monday created: each Tuesday becomes its Monday, no duplicates, old series ended', async () => {
     const { cal, store, olds } = setup();
-    plans.forEach((p, i) => {
+    const mondays = plans.map((p, i) => {
       cal.endBefore(olds[i].gid, `2026-12-08T${p.time}`);
-      cal.addSeries({ summary: `Session — ${p.client.full_name}`, startLocal: `2026-12-07T${p.time}`, rrule: 'RRULE:FREQ=WEEKLY' });
+      return cal.addSeries({ summary: `Session — ${p.client.full_name}`, startLocal: `2026-12-07T${p.time}`, rrule: 'RRULE:FREQ=WEEKLY' });
     });
 
     const { outcome, alerts } = await run(cal, store);
@@ -98,7 +98,11 @@ describe('Tuesday series moved to Monday in Google (the real case, three clients
       expect(mine.every(m => new Date(`${m.slice(0, 10)}T12:00:00Z`).getUTCDay() === 1)).toBe(true);
     }
     expect(noTwins(store)).toBe(true);
-    expect(store.series.every(s => !s.active)).toBe(true);        // nothing recreates the old weekday
+    // The series rows follow to the NEW Google series (so "How often" still works), not the old weekday.
+    store.series.forEach((row, i) => {
+      expect(row).toMatchObject({ active: true, interval_weeks: 1, gcal_event_id: mondays[i] });
+      expect(utcToDublinLocal(row.anchor_at)).toBe(`2026-12-07T${plans[i].time}`);
+    });
     expect(store.changes.filter(c => c.kind === 'moved')).toHaveLength(30);
     expect(store.changes.filter(c => c.kind === 'added')).toHaveLength(0);
     expect(googleWrites(cal)).toEqual([]);
@@ -112,7 +116,26 @@ describe('Tuesday series moved to Monday in Google (the real case, three clients
     // Nothing left to do on the next run.
     const again = await run(cal, store);
     expect(again.outcome.status).toBe('nothing');
-    expect(store.changes).toHaveLength(30 + 3);                       // 30 moves + the 3 old series ending
+    expect(store.changes).toHaveLength(30 + 3 + 3);                   // 30 moves, 3 old series ending, 3 rows re-pointed
+  });
+
+  it('two new repeating series for one client: the series row is left to end, not guessed', async () => {
+    const { cal, store, olds } = setup();
+    cal.endBefore(olds[0].gid, '2026-12-08T18:00');
+    cal.addSeries({ summary: 'Session — Aoife Example', startLocal: '2026-12-07T18:00', rrule: 'RRULE:FREQ=WEEKLY' });
+    cal.addSeries({ summary: 'Session — Aoife Example', startLocal: '2026-12-10T18:00', rrule: 'RRULE:FREQ=WEEKLY' });
+    await run(cal, store);
+    expect(store.series[0].active).toBe(false);
+  });
+
+  it('undoing the re-pointed series row puts it back on the old series', async () => {
+    const { cal, store, olds } = setup();
+    cal.endBefore(olds[0].gid, '2026-12-08T18:00');
+    cal.addSeries({ summary: 'Session — Aoife Example', startLocal: '2026-12-07T18:00', rrule: 'RRULE:FREQ=WEEKLY' });
+    await run(cal, store);
+    const ch = store.changes.find(c => c.kind === 'interval_changed')!;
+    expect((await undoFollowedChange(store, ch.id, NOW)).ok).toBe(true);
+    expect(store.series[0]).toMatchObject({ gcal_event_id: olds[0].gid, active: true });
   });
 
   it('Monday created first (imported), Tuesday ended later: Tuesdays cancelled without being held back', async () => {
