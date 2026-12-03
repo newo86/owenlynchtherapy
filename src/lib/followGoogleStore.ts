@@ -4,8 +4,8 @@ import { getResend } from '@/lib/resend';
 import { EMAIL_FROM, CONTACT_EMAIL } from '@/lib/emailTemplates';
 import { SITE_URL } from '@/practice.config';
 import {
-  undoneMarks, cancelledInWindow, UNDO_DAYS, MAX_CANCEL_PER_RUN, MAX_CANCEL_PER_DAY,
-  type FollowStore, type FollowSession, type FollowSeries, type FollowedChangeRow, type NewFollowedChange,
+  undoneMarks, cancelledInWindow, followedCancelledIds, UNDO_DAYS, MAX_CANCEL_PER_RUN, MAX_CANCEL_PER_DAY,
+  type FollowStore, type FollowSession, type FollowSeries, type FollowClient, type FollowedChangeRow, type NewFollowedChange,
   type NewSessionRow, type SeriesPatch, type SessionRef,
 } from '@/lib/followGoogle';
 
@@ -14,7 +14,12 @@ import {
 // expects, so a change made in the app meanwhile always wins.
 
 const TABLE = 'calendar_followed_changes';
-const COLS = 'id, client_id, session_date, status, gcal_event_id, session_format, location, fee, format_confirmed';
+const COLS = 'id, client_id, session_date, status, gcal_event_id, session_format, location, fee, format_confirmed, payment_status';
+// Optional columns (migrations sessions_cancellations / sessions_deleted_at):
+// read when they exist, never required.
+const WIDE_COLS = `${COLS}, cancelled_at, cancelled_by, cancellation_notice, fee_waived_at, deleted_at`;
+const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
+let newKindsOk = false;
 const LIMIT = 2000;
 const DAY = 86_400_000;
 
@@ -39,6 +44,13 @@ export const supabaseFollowStore: FollowStore = {
     // Any read failing → no action (a missing series row would make a series
     // look like a plain repeat).
     if (e1 || e2 || e3 || !sessions || !series || !changes) return null;
+    const wide = await loadWide(now);
+    if (!wide) return null;
+    const { data: clients, error: e4 } = await supabaseAdmin.from('clients').select('id, full_name, session_fee').eq('status', 'active');
+    const since = new Date(now.getTime() - 60 * DAY).toISOString();
+    const { data: live, error: e5 } = await supabaseAdmin.from(TABLE).select('kind, session_id, before, undone_at')
+      .in('kind', ['cancelled_occurrence', 'series_ended', 'interval_changed']).is('undone_at', null).gte('applied_at', since);
+    if (e4 || e5 || !clients || !live) return null;
     if (sessions.length >= LIMIT) return null;                 // too many to judge safely
     const activeSeries = series as FollowSeries[];
     const clientIds = [...new Set(activeSeries.map(s => s.client_id))];
@@ -54,7 +66,58 @@ export const supabaseFollowStore: FollowStore = {
       clientSessions,
       series: activeSeries,
       undone: undoneMarks(changes as FollowedChangeRow[]),
+      clients: clients as FollowClient[],
+      allSessions: wide,
+      followedCancelled: followedCancelledIds(live as FollowedChangeRow[]),
     };
+  },
+
+  async newKindsReady() {
+    if (newKindsOk) return true;
+    // Probe without writing a row: a CHECK constraint is evaluated before the
+    // foreign key, so an unknown kind fails with 23514 and a known kind fails
+    // with 23503 (no such client). Never inserts.
+    const { error } = await supabaseAdmin.from(TABLE).insert({ client_id: ZERO_UUID, kind: 'added', before: {}, after: {} });
+    const code = (error as { code?: string } | null)?.code;
+    newKindsOk = code === '23503';
+    if (!newKindsOk) console.warn('[followGoogle] calendar_followed_kinds migration not applied: moves, additions and reinstatements are paused');
+    return newKindsOk;
+  },
+
+  async moveSession(id, to, expect) {
+    let q = supabaseAdmin.from('sessions').update(to).eq('id', id).eq('status', 'scheduled').eq('session_date', expect.session_date);
+    q = expect.gcal_event_id === null ? q.is('gcal_event_id', null) : q.eq('gcal_event_id', expect.gcal_event_id);
+    const { data, error } = await q.select('id');
+    if (error) { console.warn('[followGoogle] move skipped:', dbError(error).message); return false; }
+    return !!data?.length;
+  },
+
+  async reinstateSession(id, gcalEventId) {
+    const write = (p: Record<string, unknown>) => supabaseAdmin.from('sessions').update(p)
+      .eq('id', id).eq('status', 'cancelled').select('id');
+    const full = { status: 'scheduled', gcal_event_id: gcalEventId, cancelled_at: null, cancelled_by: null, cancellation_notice: null, fee_waived_at: null, free_pass_used: false };
+    const { data, error } = await withOptionalColumns(full, ['cancelled_at', 'cancelled_by', 'cancellation_notice', 'fee_waived_at', 'free_pass_used'], write);
+    if (error) { console.warn('[followGoogle] reinstate skipped:', dbError(error).message); return false; }
+    return !!data?.length;
+  },
+
+  async unreinstateSession(id, before, expectGcal) {
+    const write = (p: Record<string, unknown>) => supabaseAdmin.from('sessions').update(p)
+      .eq('id', id).eq('status', 'scheduled').eq('gcal_event_id', expectGcal).neq('payment_status', 'paid').select('id');
+    const { data, error } = await withOptionalColumns({ status: 'cancelled', ...before }, ['cancelled_at', 'cancelled_by', 'cancellation_notice', 'fee_waived_at'], write);
+    if (error) return false;
+    return !!data?.length;
+  },
+
+  async discardSession(id, now) {
+    // Never had any activity (no notes, unpaid): a "booked by mistake" tombstone.
+    const tomb = (p: Record<string, unknown>) => supabaseAdmin.from('sessions').update(p)
+      .eq('id', id).eq('status', 'scheduled').eq('payment_status', 'unpaid').is('notes', null).select('id');
+    const first = await withOptionalColumns({ status: 'cancelled', deleted_at: now.toISOString() }, ['deleted_at'], tomb);
+    if (!first.error && first.data?.length) return true;
+    const plain = await supabaseAdmin.from('sessions').update({ status: 'cancelled' })
+      .eq('id', id).eq('status', 'scheduled').eq('payment_status', 'unpaid').select('id');
+    return !plain.error && !!plain.data?.length;
   },
 
   async cancelledLast24h(now) {
@@ -152,6 +215,17 @@ export const supabaseFollowStore: FollowStore = {
     await supabaseAdmin.from(TABLE).update({ undone_at: null }).eq('id', id);
   },
 };
+
+/** Every session from now on, any status, with how a cancellation was recorded
+ *  when those optional columns exist. Null when unreadable or too many to judge. */
+async function loadWide(now: Date): Promise<FollowSession[] | null> {
+  const read = (cols: string) => supabaseAdmin.from('sessions').select(cols)
+    .gte('session_date', now.toISOString()).order('session_date').limit(LIMIT);
+  let res = await read(WIDE_COLS);
+  if (res.error) res = await read(COLS);
+  if (res.error || !res.data || res.data.length >= LIMIT) return null;
+  return res.data as unknown as FollowSession[];
+}
 
 let lockColumn: boolean | null = null;
 /** Whether session_series.change_lock_until exists yet (migration

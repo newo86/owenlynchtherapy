@@ -3,21 +3,27 @@
 // Supabase store: conditional updates, and one live session per client + time.
 
 import type {
-  FollowStore, FollowSession, FollowSeries, FollowedChangeRow, NewFollowedChange, NewSessionRow, SeriesPatch, SessionRef,
+  FollowStore, FollowSession, FollowSeries, FollowClient, FollowedChangeRow, NewFollowedChange, NewSessionRow, SeriesPatch, SessionRef,
 } from '@/lib/followGoogle';
-import { undoneMarks, cancelledInWindow, UNDO_DAYS } from '@/lib/followGoogle';
+import { undoneMarks, cancelledInWindow, followedCancelledIds, UNDO_DAYS } from '@/lib/followGoogle';
 
 export class MemoryFollowStore implements FollowStore {
   sessions: FollowSession[] = [];
   series: FollowSeries[] = [];
   changes: FollowedChangeRow[] = [];
+  clients: FollowClient[] = [];
   tableExists = true;
+  /** False = the database does not accept the 3 Dec 2026 kinds yet. */
+  newKinds = true;
   failRecord = false;
+  /** Fail recording only these kinds. */
+  failRecordKinds: string[] = [];
   /** The clock the lock check uses (tests pin it). */
   nowMs = () => Date.now();
   private seq = 0;
 
-  constructor(init: { sessions?: FollowSession[]; series?: FollowSeries[] } = {}) {
+  constructor(init: { sessions?: FollowSession[]; series?: FollowSeries[]; clients?: FollowClient[] } = {}) {
+    this.clients = (init.clients ?? []).map(c => ({ ...c }));
     this.sessions = (init.sessions ?? []).map(s => ({ ...s }));
     this.series = (init.series ?? []).map(s => ({ ...s }));
   }
@@ -36,7 +42,48 @@ export class MemoryFollowStore implements FollowStore {
       clientSessions: this.sessions.filter(s => clientIds.has(s.client_id) && new Date(s.session_date).getTime() >= nowMs - 4 * 86_400_000).map(s => ({ ...s })),
       series: series.map(s => ({ ...s })),
       undone: undoneMarks(this.changes),
+      clients: this.clients.map(c => ({ ...c })),
+      allSessions: this.sessions.filter(s => new Date(s.session_date).getTime() >= nowMs).map(s => ({ ...s })),
+      followedCancelled: followedCancelledIds(this.changes),
     };
+  }
+
+  async newKindsReady() { return this.newKinds; }
+
+  async moveSession(id: string, to: { session_date: string; gcal_event_id: string | null; location: string | null }, expect: { session_date: string; gcal_event_id: string | null }) {
+    const s = this.session(id);
+    if (!s || s.status !== 'scheduled') return false;
+    if (new Date(s.session_date).getTime() !== new Date(expect.session_date).getTime() || (s.gcal_event_id ?? null) !== expect.gcal_event_id) return false;
+    const clash = this.sessions.some(o => o.id !== id && o.status !== 'cancelled' && o.client_id === s.client_id
+      && new Date(o.session_date).getTime() === new Date(to.session_date).getTime());
+    if (clash) return false;
+    s.session_date = to.session_date; s.gcal_event_id = to.gcal_event_id; s.location = to.location;
+    return true;
+  }
+
+  async reinstateSession(id: string, gcalEventId: string) {
+    const s = this.session(id);
+    if (!s || s.status !== 'cancelled' || s.deleted_at) return false;
+    const clash = this.sessions.some(o => o.id !== id && o.status !== 'cancelled' && o.client_id === s.client_id
+      && new Date(o.session_date).getTime() === new Date(s.session_date).getTime());
+    if (clash) return false;
+    Object.assign(s, { status: 'scheduled', gcal_event_id: gcalEventId, cancelled_at: null, cancelled_by: null, cancellation_notice: null, fee_waived_at: null });
+    return true;
+  }
+
+  async unreinstateSession(id: string, before: { gcal_event_id: string | null; cancelled_at: string | null; cancelled_by: string | null; cancellation_notice: string | null; fee_waived_at: string | null }, expectGcal: string) {
+    const s = this.session(id);
+    if (!s || s.status !== 'scheduled' || s.gcal_event_id !== expectGcal || s.payment_status === 'paid') return false;
+    Object.assign(s, { status: 'cancelled', ...before });
+    return true;
+  }
+
+  async discardSession(id: string, now: Date) {
+    const s = this.session(id);
+    if (!s || s.status !== 'scheduled' || (s.payment_status ?? 'unpaid') !== 'unpaid') return false;
+    s.status = 'cancelled';
+    s.deleted_at = now.toISOString();
+    return true;
   }
 
   async cancelledLast24h(now: Date) {
@@ -102,7 +149,7 @@ export class MemoryFollowStore implements FollowStore {
   }
 
   async recordChange(c: NewFollowedChange, now: Date) {
-    if (this.failRecord) return false;
+    if (this.failRecord || this.failRecordKinds.includes(c.kind)) return false;
     this.changes.push({ ...c, id: `chg-${++this.seq}`, applied_at: now.toISOString(), undone_at: null });
     return true;
   }

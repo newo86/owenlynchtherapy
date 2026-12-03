@@ -41,6 +41,8 @@ interface StoredEvent {
   recurrence?: string[];
   /** Organiser is someone else (an invitation). */
   foreign?: boolean;
+  /** Marked "free" (show as available): `transparency: 'transparent'`. */
+  free?: boolean;
   /** Gone for good: get answers 404. */
   purged?: boolean;
 }
@@ -92,20 +94,20 @@ export class FakeGoogleCalendar {
   }
 
   /** A repeating event, e.g. rrule 'RRULE:FREQ=WEEKLY'. Returns its id. */
-  addSeries(p: { summary: string; startLocal: string; rrule: string; minutes?: number; id?: string; timeZone?: string }): string {
+  addSeries(p: { summary: string; startLocal: string; rrule: string; minutes?: number; id?: string; timeZone?: string; description?: string; free?: boolean; foreign?: boolean }): string {
     const id = p.id ?? this.newId();
     const end = addMinutes(p.startLocal, p.minutes ?? 50);
     this.events.set(id, {
-      id, status: 'confirmed', summary: p.summary,
+      id, status: 'confirmed', summary: p.summary, description: p.description, free: p.free, foreign: p.foreign,
       start: { ...dt(p.startLocal), timeZone: p.timeZone ?? TZ }, end: { ...dt(end), timeZone: p.timeZone ?? TZ },
       recurrence: [p.rrule],
     });
     return id;
   }
 
-  addOneOff(p: { summary: string; startLocal: string; minutes?: number; foreign?: boolean }): string {
+  addOneOff(p: { summary: string; startLocal: string; minutes?: number; foreign?: boolean; description?: string; free?: boolean }): string {
     const id = this.newId();
-    this.events.set(id, { id, status: 'confirmed', summary: p.summary, start: dt(p.startLocal), end: dt(addMinutes(p.startLocal, p.minutes ?? 50)), foreign: p.foreign });
+    this.events.set(id, { id, status: 'confirmed', summary: p.summary, description: p.description, free: p.free, start: dt(p.startLocal), end: dt(addMinutes(p.startLocal, p.minutes ?? 50)), foreign: p.foreign });
     return id;
   }
 
@@ -244,9 +246,10 @@ export class FakeGoogleCalendar {
         continue;
       }
       out.push({
-        id: iid, status, summary: ex?.summary ?? m.summary, location: ex?.location ?? m.location,
+        id: iid, status, summary: ex?.summary ?? m.summary, location: ex?.location ?? m.location, description: m.description,
         recurringEventId: m.id, start, end, originalStartTime: dt(local),
-      });
+        organizer: { self: !m.foreign }, ...(m.free ? { transparency: 'transparent' } : {}),
+      } as EventLike);
     }
     return out;
   }
@@ -280,6 +283,7 @@ export class FakeGoogleCalendar {
     return {
       id: e.id, status: e.status, summary: e.summary, description: e.description, location: e.location,
       start: e.start, end: e.end, recurrence: e.recurrence, organizer: { self: !e.foreign },
+      ...(e.free ? { transparency: 'transparent' } : {}),
     };
   }
 

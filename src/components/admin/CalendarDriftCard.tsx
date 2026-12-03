@@ -1,12 +1,16 @@
 'use client';
 
-// "Google Calendar doesn't match the app": the list of differences between the
-// app (the diary) and Google (its mirror). Nothing here changes by itself.
-// Each line says what differs in plain words and offers the two sensible
-// choices as buttons; the server re-checks every choice before acting.
+// "Google Calendar doesn't match the app": what the follower
+// (src/lib/followGoogle.ts) could not settle by itself. Google leads (3 Dec
+// 2026), so moves, new events and deletions are copied automatically; what is
+// left here is a session in the app that Google doesn't have ("isn't in your
+// Google Calendar": Add it to Google / Cancel session), anything involving a
+// paid session, and changes held back by a safety cap. Nothing here changes by
+// itself; each line offers the two sensible choices as buttons and the server
+// re-checks every choice before acting.
 
 import { useState } from 'react';
-import { formatShortDay, utcToDublinLocal } from '@/lib/dateUtils';
+import { formatShortDay, formatShortWhen, utcToDublinLocal } from '@/lib/dateUtils';
 import type { DriftItem, DriftKind } from '@/lib/calendarDrift';
 import type { FixChoice } from '@/lib/calendarFix';
 import { adminFetch } from './api';
@@ -25,11 +29,16 @@ function when(iso?: string): string {
 
 const COPY: Record<DriftKind, {
   line: (i: DriftItem) => string;
+  /** The line starts with the client's first name instead of "Full Name ·". */
+  firstName?: boolean;
   actions: Array<{ choice: FixChoice; label: string }>;
 }> = {
+  // Google leads (3 Dec 2026): a session the app has and Google doesn't is
+  // never cancelled by itself. It is asked about, here.
   not_in_google: {
-    line: i => `${when(i.appStart)}: in the app, but not in Google Calendar.`,
-    actions: [{ choice: 'add_to_google', label: 'Add to Google' }, { choice: 'cancel_in_app', label: 'Cancel it here' }],
+    firstName: true,
+    line: i => `${formatShortWhen(i.appStart as string).replace(',', '')} isn’t in your Google Calendar.`,
+    actions: [{ choice: 'add_to_google', label: 'Add it to Google' }, { choice: 'cancel_in_app', label: 'Cancel session' }],
   },
   moved_in_google: {
     line: i => `Google has it at ${when(i.googleStart)}. The app says ${when(i.appStart)}. Your client isn't told either way.`,
@@ -121,7 +130,7 @@ export function CalendarDriftCard({ items, onResolved, compact = false, bare = f
                 <h2 className="admin-h2">Google Calendar doesn&apos;t match the app</h2>
               </div>
               <p className="drift-note">
-                The app is your diary. Choose what to do with each one; nothing changes until you tap.
+                Google Calendar leads. These are the ones the app didn&apos;t settle by itself; nothing changes until you tap.
               </p>
             </>
           )}
@@ -145,7 +154,9 @@ export function CalendarDriftCard({ items, onResolved, compact = false, bare = f
             {bare && !oneLine && <span className="dt-ndot" aria-hidden />}
             {(!oneLine || openKey === i.key) && (
             <div className={bare && !oneLine ? 'dt-notice-body' : oneLine ? 'nd-more' : undefined}>
-            <p className="drift-line"><b className="pii">{i.clientName}</b> · {COPY[i.kind].line(i)}</p>
+            {COPY[i.kind].firstName
+              ? <p className="drift-line"><b className="pii">{i.clientName.trim().split(/\s+/)[0]}</b> {COPY[i.kind].line(i)}</p>
+              : <p className="drift-line"><b className="pii">{i.clientName}</b> · {COPY[i.kind].line(i)}</p>}
             <div className="drift-actions">
               {COPY[i.kind].actions.map(a => (
                 <button

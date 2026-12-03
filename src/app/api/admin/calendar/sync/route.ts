@@ -8,26 +8,26 @@ import { pushSessionToGoogle } from '@/lib/calendarFix';
 import { withGoogle, type CalLike } from '@/lib/googleSessionEvents';
 import { followGoogle } from '@/lib/followGoogle';
 import { supabaseFollowStore, sendFollowHeldAlert } from '@/lib/followGoogleStore';
-import { inPersonAddressFor } from '@/lib/emailTemplates';
+import { inPersonAddressFor, ONLINE_LOCATION } from '@/lib/emailTemplates';
 import { google } from 'googleapis';
 
 // Background calendar upkeep, called by Vercel Cron every few minutes (see
 // vercel.json) and callable by hand with the admin session cookie.
 //
-// The APP is the source of truth for the schedule; Google Calendar mirrors it.
-// This job does three things:
+// GOOGLE CALENDAR LEADS (3 Dec 2026, Owen's choice). This job:
 //   1. ties sessions to the Google events they already match (bookkeeping),
-//   2. FOLLOWS GOOGLE for the few changes the app copies by itself (27 Nov
-//      2026, src/lib/followGoogle.ts): an occurrence or a whole series deleted
-//      in Google cancels the sessions tied to it by id, and a series' repeat
-//      changed weekly <-> every N weeks changes its frequency. Future
-//      scheduled sessions only; never by name; never writes to Google or
-//      emails a client; capped, recorded and undoable from the dashboard; and
+//   2. FOLLOWS GOOGLE (src/lib/followGoogle.ts): deletions, repeat changes,
+//      MOVES, NEW events for exactly one active client, and sessions cancelled
+//      long ago but back in Google. Never by loose name matching, never past,
+//      paid or deleted sessions, never emails a client; capped, recorded and
+//      undoable from the dashboard. The one write to Google it makes: deleting
+//      ONE occurrence again for a session the app cancelled in the last 7 days
+//      (the app's own change, whose Google delete had failed), and
 //   3. RETRIES a booking whose write to Google failed: a session made in the
 //      app in the last week that still has no Google event gets one.
-// Anything else that differs (a time changed in Google, an event Google has
-// that the app doesn't) is left for the practitioner to resolve in the
-// dashboard, never silently "fixed" in either direction.
+// A session in the app that Google doesn't have is never cancelled here: the
+// dashboard asks Owen ("isn't in your Google Calendar: Add it to Google /
+// Cancel session").
 
 export const dynamic = 'force-dynamic';
 
@@ -63,11 +63,13 @@ export async function GET(req: NextRequest) {
         store: supabaseFollowStore,
         alert: sendFollowHeldAlert,
         addressFor: inPersonAddressFor,
+        onlineLocation: ONLINE_LOCATION,
       });
       followed = outcome.status === 'applied'
-        ? `applied ${outcome.result.applied} (cancelled ${outcome.result.cancelled}, added ${outcome.result.added})`
+        ? `applied ${outcome.result.applied} (cancelled ${outcome.result.cancelled}, added ${outcome.result.added}, moved ${outcome.result.moved}, reinstated ${outcome.result.reinstated})`
         : outcome.status === 'held' ? `held back (${outcome.wouldCancel} would be cancelled)`
         : outcome.status === 'skipped' ? `skipped (${outcome.reason})` : 'nothing';
+      if (outcome.googleDeleted) followed += `; deleted ${outcome.googleDeleted} in Google again`;
       if (outcome.status === 'applied' && outcome.result.errors.length) console.error('[calendar-sync-cron] follow errors:', outcome.result.errors);
     } catch (err) {
       console.error('[calendar-sync-cron] follow failed:', err instanceof Error ? err.message : err);

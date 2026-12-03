@@ -78,6 +78,15 @@ comes back poor, redo it one level up and log it under "Where the line is".
   `DesktopClients`, `DesktopMoney`, `DesktopForms`, `SettingsOverview`,
   `DesktopSessionRow`, `DtDisclosure`, shared session panel via
   `SessionPanelHost.tsx`. Notes: docs/design/prototypes/IMPLEMENTATION.md
+- **Google leads (3 Dec 2026):** `followGoogle.ts` is the one follower:
+  deletions, repeat changes, MOVES (a Tuesday series moved to Monday moves the
+  sessions), NEW events for one active client (`formatFromEvent`, strict
+  matcher), cancelled-in-app-but-in-Google (recent: retry the one Google
+  delete; old: reinstate); kinds `moved`/`added`/`reinstated` need migration
+  `calendar_followed_kinds.sql` (until applied none is decided); app-only
+  sessions are asked about in `NeedsDecision` ("isn't in your Google Calendar",
+  `CalendarDriftCard`); `sessions/extend` cron removed from `vercel.json`;
+  scenarios in `src/lib/googleLeads.test.ts` (rules: AGENTS.md)
 - Calendar: `api/admin/calendar/sync` (5-min cron: link, follow Google,
   retry), `api/admin/calendar/followed` (list + undo; card
   `FollowedFromGoogleCard.tsx` + `FollowedFromGooglePanel.tsx`),

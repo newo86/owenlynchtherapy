@@ -51,6 +51,16 @@ export const demoFollowed: FollowedItem[] = [
     line: 'Cancelled Sam T.’s 6 sessions from Fri 5 Dec, 15:00. The series was deleted in Google.',
     appliedAt: '2026-11-26T12:05:00.000Z', undone: false, canUndo: true,
   },
+  {
+    id: 'demo-f4', kind: 'moved', label: 'Paul D.',
+    line: 'Moved Paul D. to Mon 14 Dec 19:00. Moved in Google.',
+    appliedAt: '2026-12-03T09:05:00.000Z', undone: false, canUndo: true,
+  },
+  {
+    id: 'demo-f5', kind: 'added', label: 'Jane E.',
+    line: 'Added Mon 4 Jan 17:00 for Jane E. (new in Google).',
+    appliedAt: '2026-12-03T09:00:00.000Z', undone: false, canUndo: true,
+  },
 ];
 
 export const demoFrequencySummary =

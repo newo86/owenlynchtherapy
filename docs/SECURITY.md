@@ -191,9 +191,22 @@ Numbers 1–20 match the "20 ways someone hacks your vibecoded app" list.
   (`/api/admin/calendar/fix`), and makes every write that follows an external
   API call conditional (`.eq('status', …)`, `.is('gcal_event_id', null)`), so a
   slow or repeated call can't overwrite or duplicate. The app is the source
-  of truth; Google changes the schedule only through the narrow, capped
-  follow step (`src/lib/followGoogle.ts`, see docs/OPERATIONS.md "Following
-  Google").
+  of truth until 3 Dec 2026; now Google leads, but changes the schedule only
+  through the one capped, logged, undoable follower (`src/lib/followGoogle.ts`,
+  see docs/OPERATIONS.md "Google Calendar leads").
+- **Google-led automatic changes (3 Dec 2026), the rules to keep:** only events
+  Owen organised, timed and not "free"; a new session only when the title
+  matches exactly ONE active client by the strict matcher (never a bare first
+  name) and no session or twin claims it; never paid, refunded, deleted or past
+  sessions; never a client email or reminder from the sync (an added session
+  with an unclear format is unconfirmed, so no reminder until Owen confirms);
+  a truncated or failed read does nothing; caps (10 cancellations per run, 15
+  per 24 hours, 40 moves/additions per run); the sync's only write to Google
+  is deleting ONE occurrence (never a series) for a session the app cancelled
+  in the last 7 days; every automatic change is logged in
+  `calendar_followed_changes` before it counts (a change that can't be logged is
+  put back, and the new kinds are not decided at all until their migration is
+  applied) and can be undone for 7 days; the new-kinds probe never writes a row.
 - **Act only on events Owen organised:** an event whose organiser isn't the
   practice's own account (an invitation from someone else) is never acted on
   by the follow step and never linked to a session (`toMaster` marks it

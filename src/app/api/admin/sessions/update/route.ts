@@ -104,10 +104,14 @@ export async function POST(req: NextRequest) {
     sessionPatch.status = body.status;
     // A session that is live again is no longer "deleted" (deleted_at is optional, see below).
     if (body.status !== 'cancelled') sessionPatch.deleted_at = null;
+    // When it was cancelled in the app: the calendar job treats a cancellation
+    // under 7 days old as the app's own change (src/lib/followGoogle.ts) and
+    // retries deleting it in Google instead of bringing it back. Optional column.
+    if (body.status === 'cancelled' && existing.status !== 'cancelled') sessionPatch.cancelled_at = new Date().toISOString();
     // Taking a session OUT of cancelled (a wrong cancellation corrected) wipes what the cancellation recorded,
     // like a no-show does, so it can't linger as a free cancellation or a waived fee.
     if (existing.status === 'cancelled' && body.status !== 'cancelled') {
-      Object.assign(sessionPatch, { fee_waived_at: null, cancelled_by: null, cancellation_notice: null, free_pass_used: false });
+      Object.assign(sessionPatch, { fee_waived_at: null, cancelled_by: null, cancellation_notice: null, free_pass_used: false, cancelled_at: null });
     }
   }
   if (typeof body.notes === 'string') {
@@ -132,7 +136,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (Object.keys(sessionPatch).length > 0) {
-    const { error: sessionErr, data: written } = await withOptionalColumns(sessionPatch, ['deleted_at', 'fee_waived_at', 'cancelled_by', 'cancellation_notice', 'free_pass_used'], p => {
+    const { error: sessionErr, data: written } = await withOptionalColumns(sessionPatch, ['deleted_at', 'fee_waived_at', 'cancelled_by', 'cancellation_notice', 'free_pass_used', 'cancelled_at'], p => {
       const q = supabaseAdmin.from('sessions').update(p).eq('id', session_id);
       return (paymentTransition === 'to_paid'
         ? onlyIfStillPayable(q, existing, existing.status as string, leavingCancelled)

@@ -44,30 +44,44 @@ docs/DB-REVIEW.md. Plain-English history: docs/WHAT-WAS-DONE-PLATFORM.md.
   auth/google, admin/calendar)
 - Supabase tables clients, sessions, intake_submissions, intake_tokens already
   exist — don't recreate them
-- **The app is the source of truth for the schedule; Google Calendar mirrors
-  it (19 Nov 2026).** App changes (book, move, edit, cancel) push to the
-  practice's primary calendar for that one session's event only
-  (src/lib/googleSessionEvents.ts; a repeating series' stored id is resolved
-  to the occurrence first, never the whole series). `reconcileCalendar`
-  (src/lib/calendarSync.ts) only reads events and links sessions to the
-  events they match. **Google may change a session in exactly two ways (27 Nov
-  2026, src/lib/followGoogle.ts, run by the 5-minute sync):** it can CANCEL
-  sessions linked to it by Google id (an occurrence, or a whole series,
-  deleted or ended in Google), and it can change a linked series' FREQUENCY
-  (weekly ↔ every 2–4 weeks: off-rhythm sessions cancelled, new in-between
-  weeks added). Nothing else: never by title or name, never a past or
-  non-scheduled session, never a move, never a new client or session from
-  Google, never a write back to Google, never an email to a client. A
-  truncated or failed read does nothing; only events Owen organised count;
-  more than 10 cancellations in one run, or 15 in a rolling 24 hours, does
-  nothing and alerts info@; every change is recorded in
-  `calendar_followed_changes` and can be undone for 7 days. All other
-  differences are found by src/lib/calendarDrift.ts and shown on the
-  dashboard for the owner to resolve with a tap (src/lib/calendarFix.ts); a
-  failed write from the last 7 days is retried automatically. Keep it that
-  way: no job may import or move sessions from Google, or match Google events
-  to sessions by name to change them (that is what made edits "sometimes"
-  appear and left stale rows).
+- **Google Calendar leads the schedule (3 Dec 2026, Owen's choice).** Owen
+  edits in Google ("if I make changes in my Google calendar, automatically make
+  that change in my dashboard, desktop and app"). This replaces the 19 Nov rule
+  (app is the diary, Google may change a session only by deleting it or changing
+  its frequency). ONE follower, `src/lib/followGoogle.ts`, run by the 5-minute
+  sync, copies these from Google, to sessions tied to it by id, and to new
+  events: occurrences/series deleted or ended; repeat changed weekly ↔ every N
+  weeks; an occurrence or one-off MOVED (a Tuesday series ended + a Monday one
+  created moves each Tuesday session to its Monday); a NEW timed event Owen
+  organised that names exactly one active client by the strict matcher
+  (`matchOneActiveClient`: full name, or name part + "session"/"client"; never a
+  bare first name) and that no session claims becomes a session (format from a
+  "Format:" line or "online" in the title, else in person and UNCONFIRMED so no
+  reminder goes out; fee = client's `session_fee`); a session cancelled in the
+  app long ago but present in Google is brought back. App changes (book, move,
+  edit, cancel) still push to the primary calendar for that one session's event
+  only (`googleSessionEvents.ts`; a series id is resolved to the occurrence,
+  never the whole series). The follower's own only write to Google: deleting ONE
+  occurrence again for a session the app cancelled in the last 7 days (the
+  app's change whose Google delete failed). A session in the app that Google
+  doesn't have is NEVER cancelled by a job: "Needs a decision" asks "isn't in
+  your Google Calendar: Add it to Google / Cancel session". **Safety rules,
+  keep them:** a truncated or failed Google read does nothing; only events Owen
+  organised, timed, not "free", inside the sync window; never by loose name
+  matching; never past, paid, refunded or deleted sessions; never a twin at a
+  client's existing slot; never a client email from the sync; more than 10
+  cancellations in one run or 15 in 24 hours applies none and alerts info@
+  (a cancellation with a replacement within 3 days from another Google event
+  isn't counted); moves + additions + reinstatements capped at 40 per run, rest
+  next run; every change is a `calendar_followed_changes` row (kinds
+  `moved`/`added`/`reinstated` need migration `calendar_followed_kinds.sql`;
+  until it's applied none of them is decided, and one that can't be recorded is
+  put back) and can be undone for 7 days (undone = not re-applied for the same
+  Google state). Differences left over (a paid session, a cap-held change) are
+  found by `calendarDrift.ts` and settled with a tap (`calendarFix.ts`). The
+  daily `sessions/extend` cron is off (the sync imports Google's repeats); the
+  route stays. Keep it that way: no job may match Google events to sessions by
+  loose name, or write more than that one occurrence delete to Google.
 
 ## Working practices (learned from past sessions — follow these)
 - **Ship flow:** `/check` → (`/preview` if UI is visible) → `/ship`. The
