@@ -98,8 +98,10 @@ export async function applyDriftChoice(cal: CalLike, item: DriftItem, choice: Fi
       return item.sessionId ? pushSessionToGoogle(cal, item.sessionId) : { ok: false, message: 'Session not found.' };
 
     case 'cancel_in_app': {
-      const { data } = await supabaseAdmin.from('sessions').update({ status: 'cancelled' })
-        .eq('id', item.sessionId ?? '').eq('status', 'scheduled').select('id');
+      // cancelled_at (optional column) is when the app cancelled it: the calendar
+      // job never undoes an app cancellation, it only compares this with Google.
+      const { data } = await withOptionalColumns({ status: 'cancelled', cancelled_at: new Date().toISOString() }, ['cancelled_at'],
+        p => supabaseAdmin.from('sessions').update(p).eq('id', item.sessionId ?? '').eq('status', 'scheduled').select('id'));
       return data?.length ? { ok: true, message: 'Cancelled in the app.' } : { ok: false, message: 'That session has changed.' };
     }
 
@@ -129,8 +131,8 @@ export async function applyDriftChoice(cal: CalLike, item: DriftItem, choice: Fi
       const restore = (p: Record<string, unknown>) => supabaseAdmin.from('sessions').update(p)
         .eq('id', item.sessionId!).eq('status', 'cancelled').select('id');
       // free_pass_used / deleted_at are optional columns: a live session is neither.
-      const { data } = await withOptionalColumns({ status: 'scheduled', gcal_event_id: item.eventId, free_pass_used: false, deleted_at: null },
-        ['free_pass_used', 'deleted_at'], restore);
+      const { data } = await withOptionalColumns({ status: 'scheduled', gcal_event_id: item.eventId, free_pass_used: false, deleted_at: null, cancelled_at: null },
+        ['free_pass_used', 'deleted_at', 'cancelled_at'], restore);
       return data?.length ? { ok: true, message: 'Brought back in the app.' } : { ok: false, message: 'That session has changed.' };
     }
 

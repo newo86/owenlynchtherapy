@@ -83,7 +83,8 @@ describe('outcome rules', () => {
   });
   it('cancels unpaid scheduled twins at the same slot', async () => {
     const res = await call({ session_id: ID, outcome: 'cancelled', cancelled_by: 'therapist' });
-    expect(state.twinPatch).toEqual({ status: 'cancelled' });
+    expect(state.twinPatch).toMatchObject({ status: 'cancelled' });
+    expect(typeof state.twinPatch?.cancelled_at).toBe('string');
     expect(state.eqs).toContainEqual(['client_id', 'c1']);
     expect(state.eqs).toContainEqual(['status', 'scheduled']);
     expect((await res.json()).twins).toBe(1);

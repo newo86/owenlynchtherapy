@@ -37,7 +37,7 @@ Anything else (unset/false) silently blocks every send.
 - **Client opt-out:** reminder emails carry a signed unsubscribe link → `/unsubscribe` → sets `clients.reminders_opted_out`. Togglable per client in the record modal. Honoured by both the cron and manual sends.
 - **Manual Remind button** refuses a repeat: if a reminder already went out for that session the route returns 409 and the modal asks before resending (`force`).
 - **Phone home (≤768px)** is `MobileHome.tsx`: today's clients (next session booked or a "Book next" button), one Schedule button, and free times from the Settings working hours minus sessions and busy Google events (all-day and "free" events ignored), each tagged free every week / every 2 weeks / once (`freeSlots.ts`, unit-tested). Booking refuses a repeat that would clash; "Other time" allows any time (e.g. lunchtime) after the same clash check. The session API now returns `calendarAdded` so the phone says if Google didn't take a booking.
-- **The app is the source of truth for the schedule; Google Calendar is its mirror (since 19 Nov 2026).** Before that, a job every 5 minutes (`/api/admin/calendar/sync`) made Google the master: it imported, cancelled and moved sessions to match Google, guessing from event titles, so edits in Google only "sometimes" appeared and stale rows lingered (a client moved Mon→Tue in Google kept a second weekly series in the dashboard for months). Now:
+- **(Superseded 3 Dec 2026: Google now leads, see "Google Calendar leads" below.) The app is the source of truth for the schedule; Google Calendar is its mirror (19 Nov 2026).** Before that, a job every 5 minutes (`/api/admin/calendar/sync`) made Google the master: it imported, cancelled and moved sessions to match Google, guessing from event titles, so edits in Google only "sometimes" appeared and stale rows lingered (a client moved Mon→Tue in Google kept a second weekly series in the dashboard for months). Now:
   - `reconcileCalendar()` only **reads** Google and **links** sessions to the event they already match (client + same Dublin time). It never changes a session's date, status or existence.
   - **App → Google:** booking, moving, editing and cancelling in the app write to Google, **one session's event only** (`src/lib/googleSessionEvents.ts`). A session booked as a repeating series stores the *series* id; the id is first resolved to that slot's occurrence, so moving or cancelling one session no longer moves or deletes the whole series in Google. Session routes return `calendar: ok | failed | not_connected`.
   - **Google → app is automatic only for deletions and repeat changes on sessions linked by id** (since 27 Nov 2026, see "Following Google" below). Everything else stays a tap: `src/lib/calendarDrift.ts` finds differences (not in Google / moved in Google / cancelled but still in Google / in Google for a client but not in the app) and the dashboard's "Google Calendar doesn't match the app" card lists them with two buttons each (`/api/admin/calendar/fix`, applied by `src/lib/calendarFix.ts`). The server recomputes the differences and acts on the matching key, so the browser can't name an arbitrary event. Nothing changes until the owner taps.
@@ -46,7 +46,107 @@ Anything else (unset/false) silently blocks every send.
   - A truncated Google fetch (page cap) disables drift detection and linking: a missing event is never read as a deletion.
 - **Which calendar events count as a client's session** (linking, difference detection and the reminder check all use `matchOneActiveClient`): the title must contain the client's full name, or a name part plus "session"/"client". "Walk Orla" or "Day off" never becomes a session; all-day events never do. Events that don't match show in the dashboard's unlinked-events queue to link by hand.
 
+## Google Calendar leads (3 Dec 2026)
+
+Owen's choice: "If I make changes in my Google calendar for info@, automatically
+make that change in my dashboard, desktop and app. Use Google as the source of
+truth, but if I add a session in my dashboard and it's not in my Google
+Calendar, ask if I want it added." The real case: he moved three weekly
+clients from Tuesdays to Mondays by creating new Monday repeating events and
+ending the Tuesday ones, and the dashboard listed ~55 differences to tap.
+
+Everything below extends the one follower, `src/lib/followGoogle.ts` (one log,
+one undo, run by the 5-minute `/api/admin/calendar/sync`):
+- **Moved in Google** (an occurrence dragged, or a one-off): the session moves,
+  keeping format and fee; the in-person place is recomputed for the new weekday
+  (`inPersonAddressFor`). Never onto a time the client already has, never into
+  the past.
+- **Series moved** (old Tuesday series ended/deleted, new Monday series
+  created; or a "this and following" to another weekday): the Tuesday sessions
+  that Google no longer has are paired, nearest first and within 3 days, with
+  the client's new Google events and **moved** onto them (so payment notes
+  stay), the rest are cancelled with the old series. If the Monday events are
+  imported first, the later Tuesday cancellations are not counted against the
+  caps (a replacement within 3 days from another Google event).
+- **New in Google:** an event Owen organised, timed, not "free", inside the
+  sync window (last week to 10 weeks ahead), whose title matches exactly one
+  active client by the strict matcher, that no session claims (by event id,
+  by series + slot, or by the same client at the same time) becomes a session
+  linked by the event's id. Fee: the client's `session_fee`
+  (`feeForNewSession`). Format: `Format: Online` / `Format: In Person` line in
+  the description (what the app writes), or "online" / "in person" in the
+  title; otherwise in person with `format_confirmed = false`: **no reminder
+  goes out until Owen confirms it**. A close session of the same series (within
+  3 days) that the app may have moved (its Google write failed) blocks a twin.
+- **Cancelled in the app but present in Google:** cancelled in the last 7 days
+  (`cancelled_at`; the session update route now records it) = the app's own
+  change whose Google delete failed, so that one occurrence is deleted in
+  Google again (never the series). Cancelled earlier, or cancelled by a
+  followed deletion, and back in Google: Google wins, the session is brought
+  back and what the cancellation recorded is cleared. Cancelled with no record
+  of when or by whom: left on the card. Deleted ("booked by mistake") sessions
+  are never brought back.
+- **In the app but not in Google:** never cancelled by a job. The dashboard's
+  "Needs a decision" shows "Aoife Tue 8 Dec 18:00 isn't in your Google
+  Calendar" with **Add it to Google** (one event, same title/description as a
+  booking, linked by id) or **Cancel session**. The existing 7-day automatic
+  retry for a fresh booking whose Google write failed stays.
+- **Repeats:** the daily `/api/admin/sessions/extend` cron **stays** (05:32
+  UTC): ongoing clients keep being booked ahead from `session_series`. The
+  sync only imports events no session claims. When a series ends in
+  Google and exactly ONE new repeating series matches that client (different
+  weekday/time, a steady 1-4 week rhythm in the window), the client's
+  `session_series` row is re-pointed at it (`gcal_event_id` = new series id,
+  `anchor_at` = first new occurrence, new interval; recorded as an
+  `interval_changed`, undoable) so "How often" keeps working; otherwise the row
+  is switched off, so nothing recreates the old weekday. Sessions beyond the 10-week window appear as the window moves.
+  The ongoing-client rhythm in the app ("How often") still works for series
+  rows that exist.
+- **Never touched automatically:** paid or refunded sessions (they stay on the
+  card as differences), deleted or past sessions, all-day events, events
+  someone else organised, "free" events, titles with a bare first name
+  ("Walk Kate").
+- **Evidence rules (design/security review, 3 Dec):** an app cancellation is
+  never auto-undone: a session is brought back only if the follower cancelled
+  it, or Owen created a NEW Google event (its `created` is after `cancelled_at`).
+  An edit to the session's own surviving event is left on the card; brought-back
+  and imported sessions are `format_confirmed = false` (no reminder until Owen
+  confirms). A Google move is followed only when its `updated` is newer than the
+  session's `updated_at` (an unmodified occurrence's `updated` may be the whole
+  series' stamp, so it counts as unknown; only moved occurrences and one-offs
+  give evidence) (added by the migration; unknown = hands off). The only
+  write to Google is deleting the session's OWN event again (id, or its series
+  occurrence at its original start) when not edited since, logged as
+  `google_deleted` (not undoable), alert to info@ if failing over a day. Events
+  need `organizer.self` (missing = someone else's), additions `creator.self`,
+  type default, not guests-can-modify for moves; imports ignore the
+  practitioner's own name parts. Undo skips re-applying only while the exact
+  Google state (id + start + updated) is unchanged. A once-a-day summary email
+  to info@ lists what the sync changed the day before.
+- **Caps:** the existing 10 cancellations per run / 15 per 24 hours (alerts
+  info@ once a day), plus **40 moves + additions + reinstatements per run**
+  and rolling 24-hour limits of **40 added/reinstated**, **60 moved** and **20
+  Google deletes**. Each cap holds only its own kind (the rest of the run goes
+  ahead) with one alert a day per reason. The daily extend job also skips a
+  series whose Google event is deleted/ended, or whose next ten weeks are all
+  cancelled. A truncated or failed Google read does nothing. The
+  sync never emails a client.
+- **Record and undo:** `moved`, `added`, `reinstated` rows in
+  `calendar_followed_changes`, listed on "Followed from Google" in plain words
+  ("Added Mon 4 Jan 17:00 for Jane E. (new in Google)", "Moved Paul D. to Mon
+  14 Dec 19:00"), each undoable for 7 days: moved = move back; added = cancel
+  (and mark deleted if it had no activity; refused once paid); reinstated =
+  cancelled again. An undone change isn't re-applied for the same Google state
+  and an undone addition isn't added again.
+- **Migration:** `supabase/migrations/calendar_followed_kinds.sql` widens the
+  kind CHECK. Until it is applied (via `/db-migrate`) the job probes the
+  constraint and decides none of the three new kinds; deletions and repeat
+  changes keep working.
+
 ## Following Google (deletions and "every 2 weeks")
+
+*(The original 27 Nov 2026 rules, still true; "Moves are not followed" below
+was replaced by the section above.)*
 
 **Why this changed (27 Nov 2026):** Owen edits his diary in Google Calendar.
 "When I delete in Google Calendar it doesn't update in my dashboard, or I
@@ -100,9 +200,8 @@ change made in Google, by itself, safely.
   i.e. within roughly six weeks of today, so a "this and following"
   continuation can't be missed. An ending further out is followed once it
   comes within range; until then its later sessions show as differences.
-- **Moves are not followed.** An occurrence dragged to another time, or a
-  repeat moved to another weekday/time, stays on the "doesn't match" card.
-  So does any rule the app can't read (monthly, several weekdays, 5+ weeks,
+- **Moves are followed since 3 Dec 2026** (see "Google Calendar leads"). Any
+  rule the app can't read (monthly, several weekdays, 5+ weeks,
   a repeat not on Irish time).
 - **Caps:** if one run would cancel more than **10** sessions in the next ~10
   weeks (the window the dashboard and reminders look at), or that plus the
@@ -116,8 +215,9 @@ change made in Google, by itself, safely.
   hours has passed; resolve them on the card meanwhile.
   (A whole weekly series is ~10 sessions in that window; sessions further out
   in an ended or changed series are cancelled with it, inside the 80.)
-- The follow step **never writes to Google, never emails a client, never
-  sends a reminder.**
+- The follow step never emails a client and never sends a reminder. Its only
+  write to Google is deleting one occurrence again for a session the app
+  cancelled in the last 7 days (3 Dec 2026).
 - **Recorded and undoable:** every change is a row in
   `calendar_followed_changes`. The dashboard's "Followed from Google" card
   (desktop below today's sessions; phone below "Did they pay?") lists the last
@@ -164,12 +264,12 @@ time and get their own one-off event.
 
 **Test bench:** `src/lib/testing/fakeGoogleCalendar.ts` (Google's id formats,
 deleted occurrences, splits, paging, outages) and `memoryFollowStore.ts`;
-scenarios in `src/lib/followGoogle.test.ts` (deletions, series deleted/ended,
+scenarios in `src/lib/followGoogle.test.ts` and `src/lib/googleLeads.test.ts` (Tuesday→Monday for three clients, moves, new events, app-only sessions, cancelled-in-app, paid untouched, caps, undo; deletions, series deleted/ended,
 weekly ↔ fortnightly both ways, moves not followed, app writes only one
 occurrence, both clock-change weekends, truncated reads, Google down, the cap,
 "Walk Orla", all-day events, re-runs, undo).
 
-**Migrations needed:** `supabase/migrations/calendar_followed_changes.sql`
+**Migrations needed:** `supabase/migrations/calendar_followed_kinds.sql` (3 Dec 2026, after `calendar_followed_changes.sql`; moves, additions and reinstatements wait for it) and `supabase/migrations/calendar_followed_changes.sql`
 (needs `session_series.sql` first, for its foreign key; until applied nothing
 is followed) and `supabase/migrations/session_series_change.sql` (the lock
 column and the transaction function; until applied "How often" refuses with
@@ -237,8 +337,8 @@ Everything Owen reads (the dashboard on desktop and phone, the "Did they pay?" d
 
 ## Ongoing clients (sessions keep coming)
 - A client booked "ongoing" weekly or every 2 weeks gets a `session_series`
-  row. A daily cron (`/api/admin/sessions/extend`, 05:32 UTC, off the 5-minute sync grid,
-  `src/lib/sessionSeries.ts`) keeps about 16 weeks of sessions booked ahead,
+  row. The daily cron (`/api/admin/sessions/extend`, 05:32 UTC, still on while
+  Google leads; `src/lib/sessionSeries.ts`) keeps about 16 weeks of sessions booked ahead,
   after the client's latest session in that series, on the series' own weekday
   and Dublin time (`anchor_at`), with the latest session's format, place and
   fee, tied to the same repeating Google event. Caps: 20 per series and 200 per

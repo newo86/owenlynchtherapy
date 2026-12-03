@@ -31,7 +31,7 @@ let sid = 0;
 function session(client_id: string, local: string, gcal_event_id: string | null, over: Partial<FollowSession> = {}): FollowSession {
   return {
     id: `s${++sid}`, client_id, session_date: localDublinToUtcIso(local), status: 'scheduled', gcal_event_id,
-    session_format: 'in_person', location: 'Test Rooms', fee: 8000, format_confirmed: true, ...over,
+    session_format: 'in_person', location: 'Test Rooms', fee: 8000, format_confirmed: true, updated_at: '2026-11-01T00:00:00.000Z', ...over,
   };
 }
 
@@ -49,6 +49,7 @@ function book(cal: FakeGoogleCalendar, client: { id: string; full_name: string }
 
 async function run(cal: FakeGoogleCalendar, store: MemoryFollowStore, now = NOW) {
   const windowEnd = new Date(now.getTime() + 70 * DAY);
+  store.nowMs = () => now.getTime();                       // the simulated clock the "trigger" stamps updated_at with
   const alerts: number[] = [];
   const { events, truncated } = await listCalendarEvents(cal.api, new Date(now.getTime() - 7 * DAY).toISOString(), windowEnd.toISOString());
   const outcome = await followGoogle({
@@ -192,14 +193,16 @@ describe('follow Google: repeat changed', () => {
     expect(added.every(s => s.gcal_event_id === b.gid && s.session_format === 'in_person' && s.fee === 8000)).toBe(true);
   });
 
-  it('a repeat moved to another weekday is not followed (it stays a difference)', async () => {
+  it('a repeat moved to another weekday ("this and following"): Tuesdays after the split end with it', async () => {
     const cal = new FakeGoogleCalendar();
-    const b = book(cal, AOIFE, '2026-12-01T16:00', 1, 6);
+    const b = book(cal, AOIFE, '2026-12-01T16:00', 1, 6);          // Tue 1 Dec .. Tue 5 Jan
     const store = new MemoryFollowStore({ sessions: b.sessions, series: b.series });
     cal.splitSeries(b.gid, '2026-12-16T16:00', 'RRULE:FREQ=WEEKLY;INTERVAL=2');   // Wednesdays now
     const { outcome } = await run(cal, store);
-    expect(outcome.status).toBe('nothing');
-    expect(scheduled(store)).toHaveLength(6);
+    expect(outcome.status).toBe('applied');
+    expect(scheduled(store).map(s => utcToDublinLocal(s.session_date))).toEqual(['2026-12-01T16:00', '2026-12-08T16:00', '2026-12-15T16:00']);
+    expect(store.changes.map(c => c.kind)).toEqual(['series_ended']);
+    expect(store.series[0].active).toBe(true);                     // the newer part carries on
   });
 
   it('a monthly or 5-weekly rule is left for the difference card', async () => {
@@ -216,18 +219,20 @@ describe('follow Google: repeat changed', () => {
 });
 
 describe('follow Google: what is never followed', () => {
-  it('one occurrence moved in Google stays a drift item, not applied', async () => {
+  it('one occurrence moved in Google is followed (Google leads), with no write to Google', async () => {
     const cal = new FakeGoogleCalendar();
     const b = book(cal, AOIFE, '2026-12-01T16:00', 1, 11);       // covers the whole window
     const store = new MemoryFollowStore({ sessions: b.sessions, series: b.series });
     cal.moveOccurrence(b.gid, '2026-12-08T16:00', '2026-12-09T17:00');
     const { outcome, events, windowEnd } = await run(cal, store);
-    expect(outcome.status).toBe('nothing');
+    expect(outcome.status).toBe('applied');
+    expect(utcToDublinLocal(store.session(b.sessions[1].id)!.session_date)).toBe('2026-12-09T17:00');
     expect(scheduled(store)).toHaveLength(11);
+    expect(writes(cal)).toEqual([]);
     const drift = findCalendarDrift({
       sessions: store.sessions.map(s => ({ ...s, created_at: '2026-06-01T00:00:00Z' })), events, clients: CLIENTS, now: NOW, timeMax: windowEnd,
     });
-    expect(drift.map(d => d.kind)).toEqual(['moved_in_google']);
+    expect(drift).toEqual([]);
   });
 
   it('a personal event "Walk Orla" is never touched, whatever happens to it', async () => {
@@ -588,8 +593,9 @@ describe('C2: moves are never read as deletions', () => {
     const b = book(cal, AOIFE, '2026-12-01T16:00', 1, 4);          // last one 22 Dec
     const store = new MemoryFollowStore({ sessions: b.sessions, series: b.series });
     cal.moveOccurrence(b.gid, '2026-12-22T16:00', '2027-01-12T16:00');
-    expect((await run(cal, store)).outcome.status).toBe('nothing');
+    expect((await run(cal, store)).outcome.status).toBe('applied');
     expect(scheduled(store)).toHaveLength(4);
+    expect(utcToDublinLocal(store.session(b.sessions[3].id)!.session_date)).toBe('2027-01-12T16:00');
   });
 
   it('an occurrence moved beyond the read is looked up by id: live = moved, not cancelled', async () => {
@@ -665,7 +671,7 @@ describe('C4: an undo or a skip never switches following off for the series', ()
     const cal = new FakeGoogleCalendar();
     const b = book(cal, AOIFE, '2026-12-01T16:00', 1, 6);
     const store = new MemoryFollowStore({ sessions: b.sessions, series: b.series });
-    cal.splitSeries(b.gid, '2026-12-16T16:00', 'RRULE:FREQ=WEEKLY;INTERVAL=2');     // moved to Wednesdays: not followed
+    cal.splitSeries(b.gid, '2026-12-16T16:00', 'RRULE:FREQ=WEEKLY;INTERVAL=5');     // a 5-weekly rule: the app can't read it
     cal.deleteOccurrence(b.gid, '2026-12-08T16:00');
     await run(cal, store);
     expect(store.sessions.filter(s => s.status === 'cancelled').map(s => s.id)).toEqual([b.sessions[1].id]);
@@ -708,7 +714,7 @@ describe('C5: a series being changed in the app is left alone', () => {
     expect(sameRhythm(series, { ...series, change_lock_until: new Date(NOW.getTime() + 60_000).toISOString() }, NOW)).toBe(false);
   });
 
-  it('C11: the daily top-up cron is not on the 5-minute sync grid', () => {
+  it('C11: the daily top-up cron (kept while Google leads) is not on the 5-minute sync grid', () => {
     const crons = (vercelJson as { crons: { path: string; schedule: string }[] }).crons;
     const minute = Number(crons.find(c => c.path === '/api/admin/sessions/extend')!.schedule.split(' ')[0]);
     expect(minute % 5).not.toBe(0);

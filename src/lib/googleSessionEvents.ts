@@ -33,6 +33,14 @@ export interface EventLike {
   originalStartTime?: EventTime | null;
   /** Who organised it; `self` is true for the practice's own events. */
   organizer?: { self?: boolean | null } | null;
+  creator?: { self?: boolean | null } | null;
+  /** Last change in Google (RFC 3339). */
+  updated?: string | null;
+  /** When the event was created in Google (RFC 3339). */
+  created?: string | null;
+  /** 'default' for ordinary events; birthdays, out-of-office etc. differ. */
+  eventType?: string | null;
+  guestsCanModify?: boolean | null;
 }
 
 /** The slice of the Google Calendar client used here, so tests can fake it

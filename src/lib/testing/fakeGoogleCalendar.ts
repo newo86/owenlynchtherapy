@@ -41,8 +41,19 @@ interface StoredEvent {
   recurrence?: string[];
   /** Organiser is someone else (an invitation). */
   foreign?: boolean;
+  /** Marked "free" (show as available): `transparency: 'transparent'`. */
+  free?: boolean;
   /** Gone for good: get answers 404. */
   purged?: boolean;
+  /** Last change (RFC 3339), set from the bench clock on every edit. */
+  updated: string;
+  /** When it was created (the bench clock at that moment). */
+  created: string;
+  /** 'default' unless a test sets another type (birthday, outOfOffice…). */
+  eventType?: string;
+  guestsCanModify?: boolean;
+  /** Override creator.self (default: the same as the organiser). */
+  creatorSelf?: boolean;
 }
 
 interface Exception {
@@ -50,7 +61,9 @@ interface Exception {
   start?: Time;
   end?: Time;
   summary?: string;
+  description?: string;
   location?: string;
+  updated?: string;
 }
 
 export interface FakeCall { op: string; eventId?: string; body?: Record<string, unknown> }
@@ -80,8 +93,13 @@ export class FakeGoogleCalendar {
   private seq = 0;
   readonly calls: FakeCall[] = [];
   opts: FakeOptions;
+  /** The time Google stamps on `updated` (tests move it to model "later"). */
+  clock = '2026-12-02T10:00:00.000Z';
 
   constructor(opts: FakeOptions = {}) { this.opts = opts; }
+
+  /** Set what Google would stamp as `updated` from now on. */
+  setClock(iso: string): void { this.clock = new Date(iso).toISOString(); }
 
   // ── Scenario helpers (what Owen does in the Google app) ──────────────────
 
@@ -92,20 +110,20 @@ export class FakeGoogleCalendar {
   }
 
   /** A repeating event, e.g. rrule 'RRULE:FREQ=WEEKLY'. Returns its id. */
-  addSeries(p: { summary: string; startLocal: string; rrule: string; minutes?: number; id?: string; timeZone?: string }): string {
+  addSeries(p: { summary: string; startLocal: string; rrule: string; minutes?: number; id?: string; timeZone?: string; description?: string; free?: boolean; foreign?: boolean; eventType?: string; guestsCanModify?: boolean }): string {
     const id = p.id ?? this.newId();
     const end = addMinutes(p.startLocal, p.minutes ?? 50);
     this.events.set(id, {
-      id, status: 'confirmed', summary: p.summary,
+      id, status: 'confirmed', summary: p.summary, description: p.description, free: p.free, foreign: p.foreign, updated: this.clock, created: this.clock, eventType: p.eventType, guestsCanModify: p.guestsCanModify,
       start: { ...dt(p.startLocal), timeZone: p.timeZone ?? TZ }, end: { ...dt(end), timeZone: p.timeZone ?? TZ },
       recurrence: [p.rrule],
     });
     return id;
   }
 
-  addOneOff(p: { summary: string; startLocal: string; minutes?: number; foreign?: boolean }): string {
+  addOneOff(p: { summary: string; startLocal: string; minutes?: number; foreign?: boolean; description?: string; free?: boolean; eventType?: string; guestsCanModify?: boolean }): string {
     const id = this.newId();
-    this.events.set(id, { id, status: 'confirmed', summary: p.summary, start: dt(p.startLocal), end: dt(addMinutes(p.startLocal, p.minutes ?? 50)), foreign: p.foreign });
+    this.events.set(id, { id, status: 'confirmed', summary: p.summary, description: p.description, free: p.free, updated: this.clock, created: this.clock, eventType: p.eventType, guestsCanModify: p.guestsCanModify, start: dt(p.startLocal), end: dt(addMinutes(p.startLocal, p.minutes ?? 50)), foreign: p.foreign });
     return id;
   }
 
@@ -113,7 +131,7 @@ export class FakeGoogleCalendar {
     const id = this.newId();
     const [y, m, d] = p.date.split('-').map(Number);
     const next = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
-    this.events.set(id, { id, status: 'confirmed', summary: p.summary, start: { date: p.date }, end: { date: next } });
+    this.events.set(id, { id, status: 'confirmed', summary: p.summary, updated: this.clock, created: this.clock, start: { date: p.date }, end: { date: next } });
     return id;
   }
 
@@ -136,14 +154,16 @@ export class FakeGoogleCalendar {
   /** "Delete this event" on one occurrence. */
   deleteOccurrence(seriesId: string, originalLocal: string): void {
     const iid = this.instanceId(seriesId, originalLocal);
-    this.exceptions.set(iid, { ...(this.exceptions.get(iid) ?? {}), status: 'cancelled' });
+    this.exceptions.set(iid, { ...(this.exceptions.get(iid) ?? {}), status: 'cancelled', updated: this.clock });
+    this.events.get(partOf(iid))!.updated = this.clock;           // editing one occurrence bumps the series' stamp
   }
 
   /** Drag one occurrence to another time. */
   moveOccurrence(seriesId: string, originalLocal: string, newLocal: string): void {
     const iid = this.instanceId(seriesId, originalLocal);
     const m = this.events.get(partOf(iid))!;
-    this.exceptions.set(iid, { status: 'confirmed', start: dt(newLocal), end: dt(addMinutes(newLocal, minutesBetween(m.start, m.end))) });
+    this.exceptions.set(iid, { ...(this.exceptions.get(iid) ?? {}), status: 'confirmed', start: dt(newLocal), end: dt(addMinutes(newLocal, minutesBetween(m.start, m.end))), updated: this.clock });
+    m.updated = this.clock;
   }
 
   /** An occurrence Google simply doesn't have, with no EXDATE and no
@@ -159,7 +179,7 @@ export class FakeGoogleCalendar {
   }
 
   /** "Delete all events" on a series (or delete a one-off). */
-  deleteEvent(id: string): void { this.events.get(id)!.status = 'cancelled'; }
+  deleteEvent(id: string): void { const e = this.events.get(id)!; e.status = 'cancelled'; e.updated = this.clock; }
 
   /** The event vanishes completely (get → 404). */
   purge(id: string): void { this.events.get(id)!.purged = true; }
@@ -168,6 +188,7 @@ export class FakeGoogleCalendar {
    *  series' moved and deleted occurrences when the rule changes. */
   setRule(id: string, rrule: string): void {
     this.events.get(id)!.recurrence = [rrule];
+    this.events.get(id)!.updated = this.clock;
     for (const k of [...this.exceptions.keys()]) if (partOf(k) === id) this.exceptions.delete(k);
   }
 
@@ -178,13 +199,14 @@ export class FakeGoogleCalendar {
     this.endBefore(id, fromLocal);
     const newId = `${baseOf(id)}_R${utcStamp(new Date(isoOf(fromLocal)).getTime())}`;
     const minutes = minutesBetween(m.start, m.end);
-    this.events.set(newId, { ...m, id: newId, status: 'confirmed', start: dt(fromLocal), end: dt(addMinutes(fromLocal, minutes)), recurrence: [rrule] });
+    this.events.set(newId, { ...m, id: newId, status: 'confirmed', updated: this.clock, created: this.clock, start: dt(fromLocal), end: dt(addMinutes(fromLocal, minutes)), recurrence: [rrule] });
     return newId;
   }
 
   /** "Delete this and following events": the series now ends before `fromLocal`. */
   endBefore(id: string, fromLocal: string): void {
     const m = this.events.get(id)!;
+    m.updated = this.clock;
     const until = utcStamp(new Date(isoOf(fromLocal)).getTime() - 60_000) + 'Z';
     m.recurrence = (m.recurrence ?? []).map(r => r.startsWith('RRULE:')
       ? r.replace(/;?(COUNT|UNTIL)=[^;]*/g, '') + `;UNTIL=${until}` : r);
@@ -244,9 +266,13 @@ export class FakeGoogleCalendar {
         continue;
       }
       out.push({
-        id: iid, status, summary: ex?.summary ?? m.summary, location: ex?.location ?? m.location,
+        id: iid, status, summary: ex?.summary ?? m.summary, location: ex?.location ?? m.location, description: ex?.description ?? m.description,
         recurringEventId: m.id, start, end, originalStartTime: dt(local),
-      });
+        // Like Google: an unmodified occurrence carries the whole series' stamps.
+        updated: ex?.updated ?? m.updated, created: m.created,
+        organizer: { self: !m.foreign }, creator: { self: m.creatorSelf ?? !m.foreign }, eventType: m.eventType ?? 'default', guestsCanModify: m.guestsCanModify,
+        ...(m.free ? { transparency: 'transparent' } : {}),
+      } as EventLike);
     }
     return out;
   }
@@ -279,7 +305,9 @@ export class FakeGoogleCalendar {
   private toApi(e: StoredEvent): EventLike & { organizer?: { self: boolean }; transparency?: string } {
     return {
       id: e.id, status: e.status, summary: e.summary, description: e.description, location: e.location,
-      start: e.start, end: e.end, recurrence: e.recurrence, organizer: { self: !e.foreign },
+      start: e.start, end: e.end, recurrence: e.recurrence, organizer: { self: !e.foreign }, creator: { self: e.creatorSelf ?? !e.foreign },
+      updated: e.updated, created: e.created, eventType: e.eventType ?? 'default', guestsCanModify: e.guestsCanModify,
+      ...(e.free ? { transparency: 'transparent' } : {}),
     };
   }
 
@@ -332,6 +360,7 @@ export class FakeGoogleCalendar {
             if (e.purged) throw err(404, 'Not Found');
             const { start, end, ...rest } = b;
             Object.assign(e, Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)));
+            e.updated = self.clock;
             if (start) e.start = toUtc(start as Time);
             if (end) e.end = toUtc(end as Time);
             return {};
@@ -344,8 +373,11 @@ export class FakeGoogleCalendar {
             start: b.start ? toUtc(b.start as Time) : prev?.start,
             end: b.end ? toUtc(b.end as Time) : prev?.end,
             summary: (b.summary as string | undefined) ?? prev?.summary,
+            description: (b.description as string | undefined) ?? prev?.description,
             location: (b.location as string | undefined) ?? prev?.location,
+            updated: self.clock,
           });
+          const pm = self.events.get(partOf(eventId)); if (pm) pm.updated = self.clock;
           return {};
         },
         async delete({ eventId }) {
@@ -355,12 +387,14 @@ export class FakeGoogleCalendar {
             if (e.purged) throw err(404, 'Not Found');
             if (e.status === 'cancelled') throw err(410, 'Resource has been deleted');
             e.status = 'cancelled';
+            e.updated = self.clock;
             return {};
           }
           const inst = self.findInstance(eventId);
           if (!inst) throw err(404, 'Not Found');
           if (inst.status === 'cancelled') throw err(410, 'Resource has been deleted');
-          self.exceptions.set(eventId, { ...(self.exceptions.get(eventId) ?? {}), status: 'cancelled' });
+          self.exceptions.set(eventId, { ...(self.exceptions.get(eventId) ?? {}), status: 'cancelled', updated: self.clock });
+          const pm = self.events.get(partOf(eventId)); if (pm) pm.updated = self.clock;
           return {};
         },
         async insert({ requestBody }) {
@@ -368,7 +402,7 @@ export class FakeGoogleCalendar {
           const b = requestBody as { summary?: string; description?: string; location?: string; start: Time; end: Time; recurrence?: string[] };
           const id = self.newId();
           self.events.set(id, {
-            id, status: 'confirmed', summary: b.summary ?? '', description: b.description, location: b.location,
+            id, status: 'confirmed', summary: b.summary ?? '', description: b.description, location: b.location, updated: self.clock, created: self.clock,
             start: toUtc(b.start), end: toUtc(b.end), recurrence: b.recurrence,
           });
           return { data: { id } };
