@@ -5,6 +5,7 @@ import { getAuthorizedClient } from '@/lib/googleOAuth';
 import { extendAllSeries } from '@/lib/sessionSeries';
 import { googleSeriesEnded } from '@/lib/followGoogle';
 import type { CalLike } from '@/lib/googleSessionEvents';
+import type { CalListLike } from '@/lib/calendarSync';
 
 // Daily: keep ongoing clients' sessions booked about 16 weeks ahead (see
 // src/lib/sessionSeries.ts). Called by Vercel Cron (vercel.json) and callable
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
   if (!valid) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const now = new Date();
   const auth = await getAuthorizedClient();
-  const cal = auth ? (google.calendar({ version: 'v3', auth }) as unknown as CalLike) : null;
+  const cal = auth ? (google.calendar({ version: 'v3', auth }) as unknown as CalLike & CalListLike) : null;
   const outcome = await extendAllSeries(now, cal ? { ended: id => googleSeriesEnded(cal, id, now) } : {});
   if (outcome.errors.length) console.error('[sessions/extend] errors:', outcome.errors);
   console.log(`[sessions/extend] series=${outcome.series} added=${outcome.added}`);

@@ -1,6 +1,6 @@
 import { utcToDublinLocal, localDublinToUtcIso, formatShortWhen, formatShortDay } from '@/lib/dateUtils';
 import { INSTANCE_ID, deleteEvent, type CalLike, type EventLike } from '@/lib/googleSessionEvents';
-import type { MappedEvent } from '@/lib/calendarSync';
+import type { MappedEvent, CalListLike } from '@/lib/calendarSync';
 import type { DriftItem } from '@/lib/calendarDrift';
 import { addDaysLocal, daysBetweenLocal, onRhythmLocal, NEAR_DAYS, MAX_GAP_FILL } from '@/lib/sessionSeries';
 import { matchOneActiveClient } from '@/lib/calendarSync';
@@ -831,7 +831,7 @@ function googleLeads(input: FollowInput, plan: FollowPlan): void {
       const createdMs = createdOf(e);
       // A NEW Google event, created after the app cancelled the session, is
       // Owen putting it back. An edit to the session's own surviving event is not.
-      const recreated = !own && by !== null && createdMs !== null && createdMs > by;
+      const recreated = !own && !!e.creatorSelf && by !== null && createdMs !== null && createdMs > by;
       if (fromGoogle || recreated) {
         if (undone.states.has(reinstateStateKey(c.id, e.id, createdMs))) continue;
         used.add(c.id);
@@ -1003,16 +1003,29 @@ function keepSeriesInStep(input: FollowInput, plan: FollowPlan): void {
   }
 }
 
-/** True when the series' Google event is known to be deleted, or its repeat has an
- *  UNTIL in the past. Unknown (404, any error, no repeat rule) is false. */
-export async function googleSeriesEnded(cal: CalLike, eventId: string, now: Date): Promise<boolean> {
+/** Is the series' Google event known to be deleted, or its repeat ended (UNTIL in
+ *  the past)? A "this and following" edit ends the original and continues as a
+ *  `<base>_R…` part: then it is NOT ended, and `successor` names the live part
+ *  (the series row should follow it). Unknown (404, errors) is not ended. Needs
+ *  a calendar that can also list (the real one can). */
+export async function googleSeriesEnded(cal: CalLike & Partial<CalListLike>, eventId: string, now: Date): Promise<{ ended: boolean; successor?: string }> {
   try {
     const e = (await cal.events.get({ calendarId: 'primary', eventId })).data;
-    if (e.status === 'cancelled') return true;
     const rr = parseRrule(e.recurrence);
-    return !!rr && rr.untilMs !== undefined && rr.untilMs < now.getTime();
+    const over = e.status === 'cancelled' || (!!rr && rr.untilMs !== undefined && rr.untilMs < now.getTime());
+    if (!over) return { ended: false };
+    if (cal.events.list) {
+      const { data } = await cal.events.list({
+        calendarId: 'primary', timeMin: now.toISOString(), timeMax: new Date(now.getTime() + 120 * DAY).toISOString(),
+        singleEvents: true, orderBy: 'startTime', maxResults: 250,
+      });
+      const base = baseOf(eventId);
+      const part = (data.items ?? []).find(i => i.status !== 'cancelled' && i.recurringEventId && i.recurringEventId !== eventId && baseOf(i.recurringEventId) === base);
+      if (part?.recurringEventId) return { ended: false, successor: part.recurringEventId };
+    }
+    return { ended: true };
   } catch (err) {
-    return httpStatus(err) === 410;
+    return { ended: httpStatus(err) === 410 };
   }
 }
 
@@ -1472,7 +1485,9 @@ export async function followGoogle(opts: {
     if (c24 === null || !day) return { status: 'skipped', reason: 'db' };
     if (actions.some(isCancelKind) && (plan.cancelInWindow > MAX_CANCEL_PER_RUN || c24 + plan.cancelInWindow > MAX_CANCEL_PER_DAY || plan.touched > MAX_TOUCHED_PER_RUN)) {
       await hold('cancellations', c24);
-      actions = actions.filter(a => !isCancelKind(a));
+      // No half-applied series move: a series change whose ending was held is held with it.
+      const heldSeries = new Set(actions.filter(a => a.kind === 'series_ended' && a.seriesId).map(a => (a as { seriesId: string }).seriesId));
+      actions = actions.filter(a => !isCancelKind(a) && !(a.kind === 'interval_changed' && heldSeries.has(a.seriesId)));
     }
     if (plan.addedCount && day.addedReinstated + plan.addedCount > MAX_ADDED_PER_DAY) {
       await hold('additions', day.addedReinstated);
@@ -1484,7 +1499,7 @@ export async function followGoogle(opts: {
     }
     if (deletes.length && day.googleDeleted + deletes.length > MAX_GOOGLE_DELETES_PER_DAY) {
       await hold('deletes', day.googleDeleted);
-      deletes = [];
+      deletes = deletes.slice(0, Math.max(0, MAX_GOOGLE_DELETES_PER_DAY - day.googleDeleted));   // what is left of today's allowance
     }
     if (heldReasons.length && actions.length === 0 && deletes.length === 0) {
       return { status: 'held', wouldCancel: plan.cancelInWindow, touched: plan.touched, last24h: c24, reason: heldReasons[0], heldReasons };

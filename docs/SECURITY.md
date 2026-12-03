@@ -204,6 +204,10 @@ Numbers 1–20 match the "20 ways someone hacks your vibecoded app" list.
   after `cancelled_at`; the one Google write is deleting the session's own
   event id (or its series occurrence at its original start), not edited since,
   logged as `google_deleted`.
+- **Residual risk, accepted:** after an app cancellation, an occurrence edited
+  in Google WITHOUT being moved looks untouched (an unmodified occurrence's
+  `updated` is the series' stamp, so it is unknown) and its own event is deleted
+  again. It is logged as `google_deleted` and capped at 20 a day.
 - **Trust only Owen's own events:** `organizer.self === true` (a missing
   organiser counts as someone else's), `creator.self` for additions,
   `eventType` default, and no moves for guests-can-modify events.

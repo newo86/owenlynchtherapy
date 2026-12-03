@@ -211,7 +211,7 @@ export interface ExtendOutcome { series: number; added: number; errors: string[]
 
 /** Top up every active series. Safe to run any number of times. */
 /** `ended(gcalId)` says whether the series' Google event is known to be deleted or ended: then nothing is added. */
-export async function extendAllSeries(now = new Date(), opts: { ended?: (gcalId: string) => Promise<boolean> } = {}): Promise<ExtendOutcome> {
+export async function extendAllSeries(now = new Date(), opts: { ended?: (gcalId: string) => Promise<{ ended: boolean; successor?: string }> } = {}): Promise<ExtendOutcome> {
   // '*' so change_lock_until is read once its migration is applied.
   const { data: series, error } = await supabaseAdmin
     .from('session_series')
@@ -231,7 +231,17 @@ export async function extendAllSeries(now = new Date(), opts: { ended?: (gcalId:
   for (const s of series as SeriesRow[]) {
     if (!activeClients.has(s.client_id) || !s.gcal_event_id) continue;
     const base = baseId(s.gcal_event_id)!;
-    if (opts.ended && await opts.ended(s.gcal_event_id)) { console.log(`[sessionSeries] ${s.id}: its Google event has ended; added nothing`); continue; }
+    if (opts.ended) {
+      const g = await opts.ended(s.gcal_event_id);
+      if (g.ended) { console.log(`[sessionSeries] ${s.id}: its Google event has ended; added nothing`); continue; }
+      if (g.successor) {
+        // "This and following" moved the repeat to a later part of the same event: follow it.
+        const { data: moved } = await supabaseAdmin.from('session_series').update({ gcal_event_id: g.successor })
+          .eq('id', s.id).eq('gcal_event_id', s.gcal_event_id).select('id');
+        if (!moved?.length) continue;
+        s.gcal_event_id = g.successor;
+      }
+    }
     // Read per series and per client, each well inside the API's row limit.
     const [{ data: mine, error: e1 }, { data: ahead, error: e2 }] = await Promise.all([
       supabaseAdmin.from('sessions')

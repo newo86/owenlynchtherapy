@@ -875,9 +875,58 @@ describe('review round 3: evidence, independent caps, extend defence', () => {
     const gone = cal.addSeries({ summary: 'Session — Aoife Example', startLocal: '2026-12-01T18:00', rrule: 'RRULE:FREQ=WEEKLY' });
     cal.deleteEvent(gone);
     const later = new Date('2027-02-01T12:00:00Z');
-    expect(await googleSeriesEnded(cal.api, live, later)).toBe(false);
-    expect(await googleSeriesEnded(cal.api, ended, later)).toBe(true);
-    expect(await googleSeriesEnded(cal.api, gone, later)).toBe(true);
-    expect(await googleSeriesEnded(cal.api, 'nosuchevent', later)).toBe(false);   // unknown is not "ended"
+    expect((await googleSeriesEnded(cal.api, live, later)).ended).toBe(false);
+    expect((await googleSeriesEnded(cal.api, ended, later)).ended).toBe(true);
+    expect((await googleSeriesEnded(cal.api, gone, later)).ended).toBe(true);
+    expect((await googleSeriesEnded(cal.api, 'nosuchevent', later)).ended).toBe(false);   // unknown is not "ended"
+  });
+
+  it('a "this and following" split is NOT an ended series: the live `<base>_R…` part is named as its successor', async () => {
+    const cal = new FakeGoogleCalendar();
+    const orig = cal.addSeries({ summary: 'Session — Aoife Example', startLocal: '2026-12-01T16:00', rrule: 'RRULE:FREQ=WEEKLY' });
+    const part = cal.splitSeries(orig, '2026-12-15T16:00', 'RRULE:FREQ=WEEKLY;INTERVAL=2');
+    const now = new Date('2026-12-20T12:00:00Z');
+    expect(await googleSeriesEnded(cal.api, orig, now)).toEqual({ ended: false, successor: part });
+    cal.deleteEvent(part);                                                    // the continuation deleted too: now it really ended
+    expect((await googleSeriesEnded(cal.api, orig, now)).ended).toBe(true);
+  });
+
+  it('a series_ended held by the cancellation cap takes its interval_changed with it (no half-applied move)', async () => {
+    const cal = new FakeGoogleCalendar();
+    const a = book(cal, AOIFE, '2026-12-01T16:00', 11);
+    const t = book(cal, TEST, '2026-12-01T17:00', 11);
+    const store = new MemoryFollowStore({ sessions: [...a.sessions, ...t.sessions], series: [a.series, t.series], clients: CLIENTS });
+    cal.endBefore(a.gid, '2026-12-08T16:00');
+    cal.addSeries({ summary: 'Session — Aoife Example', startLocal: '2026-12-10T16:00', rrule: 'RRULE:FREQ=WEEKLY' });
+    cal.deleteEvent(t.gid);                                                   // 10 more cancellations: over the cap, so held
+    const { outcome } = await run(cal, store);
+    expect(outcome).toMatchObject({ heldReasons: ['cancellations'] });
+    expect(store.changes.filter(c => c.kind === 'interval_changed')).toEqual([]);
+    expect(store.series[0]).toMatchObject({ gcal_event_id: a.gid, active: true });
+  });
+
+  it('a new event NOT created by Owen\'s own account never reinstates a cancelled session', async () => {
+    const cal = new FakeGoogleCalendar();
+    cal.setClock('2026-11-10T09:00:00Z');
+    const gone = cal.addOneOff({ summary: 'Session — Aoife Example', startLocal: '2026-12-15T16:00' });
+    const old = session(AOIFE.id, '2026-12-15T16:00', gone, { status: 'cancelled', cancelled_at: '2026-11-20T10:00:00.000Z' });
+    const store = new MemoryFollowStore({ sessions: [old], clients: CLIENTS });
+    cal.deleteEvent(gone);
+    cal.setClock('2026-12-02T10:00:00Z');
+    cal.rawEvent(cal.addOneOff({ summary: 'Session — Aoife Example', startLocal: '2026-12-15T16:00' }))!.creatorSelf = false;
+    await run(cal, store);
+    expect(store.statusOf(old.id)).toBe('cancelled');
+  });
+
+  it('the Google-delete cap trims to what is left of the daily allowance', async () => {
+    const cal = new FakeGoogleCalendar();
+    cal.setClock('2026-11-10T09:00:00Z');
+    const b = book(cal, AOIFE, '2026-12-01T16:00', 11);
+    for (const k of [1, 2, 3]) Object.assign(b.sessions[k], { status: 'cancelled', cancelled_at: '2026-12-01T09:00:00.000Z' });
+    const store = new MemoryFollowStore({ sessions: b.sessions, series: [b.series], clients: CLIENTS });
+    for (let k = 0; k < 18; k++) store.changes.push({ id: `g${k}`, kind: 'google_deleted', client_id: AOIFE.id, session_id: null, series_id: null, before: {}, after: {}, applied_at: new Date(NOW.getTime() - 3600_000).toISOString(), undone_at: null });
+    const { reasons } = await run(cal, store);
+    expect(reasons).toEqual(['deletes']);
+    expect(cal.calls.filter(c => c.op === 'delete')).toHaveLength(2);      // 20 - 18
   });
 });

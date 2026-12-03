@@ -52,6 +52,8 @@ interface StoredEvent {
   /** 'default' unless a test sets another type (birthday, outOfOffice…). */
   eventType?: string;
   guestsCanModify?: boolean;
+  /** Override creator.self (default: the same as the organiser). */
+  creatorSelf?: boolean;
 }
 
 interface Exception {
@@ -268,7 +270,7 @@ export class FakeGoogleCalendar {
         recurringEventId: m.id, start, end, originalStartTime: dt(local),
         // Like Google: an unmodified occurrence carries the whole series' stamps.
         updated: ex?.updated ?? m.updated, created: m.created,
-        organizer: { self: !m.foreign }, creator: { self: !m.foreign }, eventType: m.eventType ?? 'default', guestsCanModify: m.guestsCanModify,
+        organizer: { self: !m.foreign }, creator: { self: m.creatorSelf ?? !m.foreign }, eventType: m.eventType ?? 'default', guestsCanModify: m.guestsCanModify,
         ...(m.free ? { transparency: 'transparent' } : {}),
       } as EventLike);
     }
@@ -303,7 +305,7 @@ export class FakeGoogleCalendar {
   private toApi(e: StoredEvent): EventLike & { organizer?: { self: boolean }; transparency?: string } {
     return {
       id: e.id, status: e.status, summary: e.summary, description: e.description, location: e.location,
-      start: e.start, end: e.end, recurrence: e.recurrence, organizer: { self: !e.foreign }, creator: { self: !e.foreign },
+      start: e.start, end: e.end, recurrence: e.recurrence, organizer: { self: !e.foreign }, creator: { self: e.creatorSelf ?? !e.foreign },
       updated: e.updated, created: e.created, eventType: e.eventType ?? 'default', guestsCanModify: e.guestsCanModify,
       ...(e.free ? { transparency: 'transparent' } : {}),
     };
