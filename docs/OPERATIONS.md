@@ -402,12 +402,48 @@ intake and questionnaire link tokens are blanked in the file. OAuth/MFA secret
 tables are deliberately excluded; a missing table is reported in the file,
 never fatal.
 
+## Sign in with Face ID / Touch ID (passkeys)
+
+Owen's trusted iPhone and MacBook can sign in with Face ID or Touch ID alone;
+any other device uses the password and Authenticator code exactly as before.
+
+- **Add a device:** on that device, sign in (password and code), then Settings,
+  Account, **Sign-in devices, Add this device**. Name it, type the password
+  (and code), and approve Face ID / Touch ID. Up to 10 devices. The practice
+  address gets a "new device added" email.
+- **Remove a device:** the same list, **Remove** (it then needs the password and
+  code again). Removing does not end a session already open on it; for a lost
+  device also use **Sign out on all devices** (see "Lost or stolen phone").
+- **Only the device in your hand:** a passkey used from another computer via
+  a QR code or cable is refused when the browser reports it as cross-platform.
+- **Recovery removes them:** "Forgot password" removes every device;
+  Change password and **Sign out everywhere** have an "Also remove all Face
+  ID / Touch ID devices" tick (off for change, on for sign-out everywhere).
+- The "New sign-in to your dashboard" email (every sign-in, password or Face ID / Touch ID) now also says to remove any sign-in device you don't recognise.
+- **Local development:** `next dev` allows `http://localhost:3000`; if you run
+  on another port, set `PORT` to match.
+- **iCloud Keychain** syncs a passkey between Apple devices on one Apple
+  account, so a passkey added on the iPhone may already work on the MacBook; if
+  adding says the device is already added, nothing more is needed.
+- **Only on the live site** (`owenlynchtherapy.com`). Vercel preview
+  deployments have a different address, so passkeys are switched off there and
+  the sign-in screen shows the password form. Under `next dev` they work on
+  `http://localhost:3000`.
+- **Needs the optional migration** `supabase/migrations/admin_passkeys.sql`.
+  Without it the sign-in screen and Settings simply don't show passkeys.
+- The wrong-password lock doesn't apply to a valid passkey (see SECURITY.md).
+  Break-glass for everything: `update admin_passkeys set revoked_at = now();`.
+
 ## Lost or stolen phone
 
 1. **From another device** (laptop, a family member's phone): sign in, then
-   Settings, Account, **Sign out on all devices**. That ends every signed-in
-   session, including the lost phone's.
-2. **If you can't sign in anywhere:** in Supabase, set
+   Settings, Account, **Sign out everywhere** with "Also remove all Face ID /
+   Touch ID devices" ticked. That ends every signed-in session, including the
+   lost phone's, and stops its Face ID sign-in. (To remove just one device:
+   Settings, Account, Sign-in devices, **Remove**.)
+2. **If you can't sign in anywhere:** in Supabase, run
+   `update admin_passkeys set revoked_at = now() where revoked_at is null;`
+   (removes every Face ID / Touch ID device), then set
    `admin_session_state.valid_after` to now (this ends every session), or
    rotate `INTAKE_ADMIN_SECRET` in Vercel and redeploy (it keys the session
    cookie, so every session stops working).

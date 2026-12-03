@@ -323,6 +323,57 @@ Check these on every security review; each has a test or a place to look.
   break-glass rows next to it.** For the sign-in cap: delete `rate_limits`
   rows `admin-login-fail:all`, `admin-login-locked:admin`,
   `admin-login-mfa:admin`, then redeploy.
+- **Passkeys (Face ID / Touch ID) = possession plus biometric**
+  (`src/lib/adminPasskeys.ts`, `api/admin/passkey/*`, migration
+  `admin_passkeys.sql`). A trusted device signs in with its passkey alone;
+  every other device still needs password plus Authenticator code. Rules to
+  keep: `userVerification: 'required'` on registration and sign-in (that is
+  what makes the face or finger the second factor), discoverable credentials,
+  attestation none, only ES256/RS256. The expected origin and rpID come from
+  `SITE_URL` (or localhost under `next dev`), never from `Host` or
+  `X-Forwarded-Host`; on Vercel previews passkeys are off. Challenges are
+  single use (a conditional update on `used_at is null and expires_at > now()`),
+  last 5 minutes, and are bound to a purpose, so a sign-in challenge can't
+  register a device and vice versa. Adding a device needs a session AND the
+  password (and code when 2FA is on) in the same flow, with the same limits as
+  "Change password"; adding or removing one emails the practice address. The
+  signature counter must rise once non-zero (Apple passkeys report 0, which is
+  accepted). All sign-in failures (unknown or removed key, used challenge, bad
+  signature) give one identical reply; failures are capped at 10 per 15
+  minutes account-wide (`passkey-login-fail:all`) plus per IP. The session is
+  issued by the same function as password sign-in (`issueAdminSession`).
+  **Why a passkey sign-in ignores the wrong-password lock:** that lock stops
+  password guessing; a passkey can't be guessed (it needs the device's private
+  key and Owen's face or finger), and honouring the lock would let a stranger
+  lock Owen out of his own phone. **No cross-platform authenticators:** sign-in
+  and registration refuse `authenticatorAttachment: 'cross-platform'` (a phone
+  or key used through a QR code or cable) and send hints `client-device`; a
+  missing value is accepted, because older Safari may omit it and the field is
+  unsigned, so refusing it would add no security. The real protection is the
+  registered key plus required user verification. **Register
+  challenge is bound to the browser:** register/options sets an httpOnly,
+  SameSite=Strict nonce cookie (path `/api/admin/passkey/register`, 5 minutes)
+  and stores only its SHA-256 on the challenge row; register/verify must send
+  the same cookie. **Failure cap counts only failed signature checks against
+  an active key** (not missing challenges, unknown keys or junk), so strangers
+  can't pause Owen's own sign-in; tripping it emails the practice address once
+  per window. Challenges made are capped account-wide (200 per 15 minutes).
+  **Recovery removes devices:** a password reset removes every passkey; change
+  password and Sign out everywhere offer "Also remove all Face ID / Touch ID
+  devices" (off for change, on for sign-out everywhere).
+  **Trust boundary (synced passkeys):** Apple syncs passkeys through iCloud
+  Keychain, so the passkey is only as safe as Owen's Apple Account. Keep Apple
+  Account two-factor on, and on the iPhone turn on **Stolen Device
+  Protection** (Settings, Face ID & Passcode) so a thief who knows the
+  passcode still can't change the Apple Account or use saved passkeys without
+  biometrics. A synced passkey is recorded as "synced" and sign-in notices
+  don't name its device. **Revoke:** Settings, Account, Sign-in
+  devices, Remove; or break-glass in Supabase:
+  `update admin_passkeys set revoked_at = now() where revoked_at is null;`
+  (then Sign out on all devices, as a removed device's existing session lasts up
+  to 12 hours). The passkey tables hold credentials, not client data, so they
+  are deliberately NOT in the backup export.
+- **Every bulk removal of passkeys is announced to the practice address, and every account-wide cap that can lock out a sign-in method sends a once-per-window notice.** (Reset, change password and Sign out everywhere email "All Face ID / Touch ID sign-in devices were removed"; the passkey failure cap and the sign-in challenge cap send the "Face ID / Touch ID sign-in paused" notice; `removeAllPasskeys` and `announcePasskeyPaused` in `src/lib/adminPasskeys.ts`.) Sessions are always ended before passkeys are removed, so a failure message is never untrue, and a password reset removes devices only after its token is claimed.
 - **Lost-device runbook** exists and is current: docs/OPERATIONS.md, "Lost or
   stolen phone".
 - **Legacy opt-out signature end date**: links signed with the old

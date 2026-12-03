@@ -5,6 +5,7 @@ import { claimResetToken, passwordChangesAllowed, passwordProblem, resetTokenOpe
 import { isMfaEnabled } from '@/lib/adminMfa';
 import { checkSecondFactor, SECOND_FACTOR_MESSAGE } from '@/lib/adminSecondFactor';
 import { revokeAllAdminSessions } from '@/lib/adminAuth';
+import { removeAllPasskeys } from '@/lib/adminPasskeys';
 import { changedEmail, sendAdminPasswordEmail } from '@/lib/adminPasswordEmail';
 
 // Finishes "Forgot password?". Public (the emailed single-use token is the
@@ -45,6 +46,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: SIGN_OUT_FAILED_MESSAGE }, { status: 503, headers: noCache });
   }
   if (!(await claimResetToken(token))) return gone();
+  // A recovered account must not keep trusted devices. Only after the token is
+  // really claimed, so a failed claim changes nothing.
+  if (!(await removeAllPasskeys()).ok) {
+    return NextResponse.json({ error: 'Could not remove the Face ID / Touch ID devices, so the password was not changed. Please ask for a new link and try again.' }, { status: 503, headers: noCache });
+  }
   if (!(await savePassword(password))) {
     return NextResponse.json({ error: 'Could not save the new password. Please ask for a new link and try again.' }, { status: 500, headers: noCache });
   }

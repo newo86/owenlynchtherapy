@@ -2,36 +2,20 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   ADMIN_COOKIE,
   adminSecretValid,
-  createSessionToken,
   requireAdmin,
   revokeAllAdminSessions,
   sessionCookieOptions,
-  SESSION_TTL_SECONDS,
 } from '@/lib/adminAuth';
+import { issueAdminSession } from '@/lib/adminSession';
+import { removeAllPasskeys } from '@/lib/adminPasskeys';
 import { rateLimit } from '@/lib/rateLimit';
 import { rateLimitDurable } from '@/lib/rateLimitDurable';
 import { isMfaEnabled, verifyStored } from '@/lib/adminMfa';
 import { loginLocked, recordFailedLogin, LOGIN_PAUSED_MESSAGE } from '@/lib/adminLoginLock';
-import { sendAdminPasswordEmail, signInEmail } from '@/lib/adminPasswordEmail';
-import { createHash } from 'node:crypto';
 
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
 
-async function signedIn(): Promise<NextResponse> {
-  const token = createSessionToken();
-  if (!token) {
-    return NextResponse.json({ error: 'Server auth not configured' }, { status: 500 });
-  }
-
-  // Tell the practice address about every sign-in. Never blocks signing in:
-  // sendAdminPasswordEmail swallows failures. No IP or device is included.
-  const key = createHash('sha256').update(token).digest('hex').slice(0, 32);
-  await sendAdminPasswordEmail(signInEmail(new Date()), `admin-sign-in/${key}`);
-
-  const res = NextResponse.json({ ok: true }, { headers: noCache });
-  res.cookies.set(ADMIN_COOKIE, token, sessionCookieOptions(SESSION_TTL_SECONDS));
-  return res;
-}
+const signedIn = () => issueAdminSession();
 
 /**
  * Admin session endpoint.
@@ -132,8 +116,18 @@ export async function DELETE(req: NextRequest) {
   // revocation can't be recorded we say so (and keep the cookie, so the
   // button can be tried again) rather than claim a sign-out that didn't happen.
   if ((await requireAdmin(req)) === null) {
+    // Optional body {removePasskeys: true}: also remove every Face ID / Touch ID device.
+    let removePasskeys = false;
+    try { removePasskeys = (await req.json())?.removePasskeys === true; } catch { /* no body */ }
     if (!(await revokeAllAdminSessions())) {
       return NextResponse.json({ error: 'Could not sign out on all devices. Nothing was changed; try again.' }, { status: 503, headers: noCache });
+    }
+    // Sessions are ended first; only then are the devices removed, so the
+    // message above is never untrue. If this fails we say exactly what happened.
+    if (removePasskeys && !(await removeAllPasskeys()).ok) {
+      const res = NextResponse.json({ error: 'You were signed out everywhere, but the Face ID / Touch ID devices could not be removed. Sign in and remove them under Settings, Account, Sign-in devices.', signedOut: true }, { status: 503, headers: noCache });
+      res.cookies.set(ADMIN_COOKIE, '', sessionCookieOptions(0));
+      return res;
     }
   }
   const res = NextResponse.json({ ok: true }, { headers: noCache });
