@@ -38,10 +38,10 @@ function businessJsonLd(p: Awaited<ReturnType<typeof getPractice>>) {
         address: {
           '@type': 'PostalAddress',
           streetAddress: p.hasInPerson
-            ? `${p.address.venue}, ${p.address.streetAddress}`
+            ? [p.address.venue, p.address.streetAddress].filter(Boolean).join(', ')
             : p.address.streetAddress,
           addressLocality: p.address.addressLocality,
-          postalCode: p.address.postalCode,
+          ...(p.address.postalCode ? { postalCode: p.address.postalCode } : {}),
           addressCountry: p.address.addressCountry,
         },
         geo: {

@@ -1,4 +1,4 @@
-import { otherVenues } from '@/lib/venues';
+import { otherVenues, addressLine } from '@/lib/venues';
 import Image from 'next/image';
 import Link from 'next/link';
 import { getPractice } from '@/lib/practiceSettings';
@@ -32,12 +32,12 @@ export default async function Footer() {
   // defaults — the footer NAP block is the canonical public copy of them.
   const p = await getPractice();
 
-  const addressLine = [
-    p.hasInPerson ? p.address.venue : null,
-    p.hasInPerson ? p.address.streetAddress : null,
-    p.address.addressLocality,
-    p.address.postalCode,
-  ].filter(Boolean).join(', ');
+  // addressLine() skips empty parts (no venue name, no Eircode yet).
+  const addressText = addressLine({
+    ...p.address,
+    venue: p.hasInPerson ? p.address.venue : '',
+    streetAddress: p.hasInPerson ? p.address.streetAddress : '',
+  });
 
   return (
     <footer style={{ backgroundColor: '#2A4D3C' }} className="text-cream" role="contentinfo">
@@ -126,7 +126,7 @@ export default async function Footer() {
               Contact
             </p>
             <address className="text-sm text-cream/60 not-italic leading-relaxed">
-              {addressLine}
+              {addressText}
               <br />
               {p.hasInPerson && otherVenues().map(v => (
                 <span key={v.day}>{v.day}: {v.address}<br /></span>

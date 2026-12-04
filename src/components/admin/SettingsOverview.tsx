@@ -77,7 +77,7 @@ export function SettingsOverview({ clients, calendar, onGo, phone = false }: Pro
     [
       ['Working hours', hours, 'practice'],
       ['Fees', `Online ${euro(p.fees.onlineCents)}, in person ${euro(p.fees.inPersonCents)}, low cost ${euro(p.fees.lowCostCents)}`, 'practice'],
-      ['In-person address', p.hasInPerson ? `${p.address.venue}, ${p.address.streetAddress}` : 'Online only', 'practice'],
+      ['In-person address', p.hasInPerson ? [p.address.venue, p.address.streetAddress].filter(Boolean).join(', ') : 'Online only', 'practice'],
       ['Payment link', PRACTICE.revolutLink ? 'Revolut' : p.stripeLinks.online || p.stripeLinks.inPerson ? 'Stripe' : 'Not set', 'practice'],
       ['Video link', host, 'practice'],
     ],

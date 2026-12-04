@@ -1,5 +1,5 @@
 // Rooms that differ from the main venue by weekday (practice.config
-// venuesByWeekday, e.g. Fridays at Baggot Street), as short phrases for the
+// venuesByWeekday; none now, there is one address every day), as short phrases for the
 // public site. Generated from config so clones stay right; empty when none.
 import { PRACTICE } from '@/practice.config';
 
@@ -20,12 +20,23 @@ export function otherVenuesBracket(): string {
   return otherVenues().map(v => `on ${v.day}, ${v.address}`).join('; ');
 }
 
-/** "In person (Dublin 1, or Dublin 2 on Fridays)": the main room's postal district from the
- *  Eircode routing key (D01 = Dublin 1), plus each weekday room's district. Without a
- *  district it falls back to the plain "In person". */
+/** The main in-person address as one line, skipping empty parts (no venue, no
+ *  Eircode yet): "124 Baggot Street Lower, Dublin 2". */
+export function addressLine(a: { venue?: string; streetAddress: string; addressLocality: string; postalCode?: string }): string {
+  return [a.venue, a.streetAddress, a.addressLocality, a.postalCode].map(x => (x ?? '').trim()).filter(Boolean).join(', ');
+}
+
+/** The configured main address as one line (public-site copy). */
+export const MAIN_ADDRESS_LINE = addressLine(PRACTICE.address);
+
+/** "In person (Dublin 2)": the main address's postal district, from the Eircode
+ *  routing key (D02 = Dublin 2) or a "Dublin N" locality, plus (if any) each weekday
+ *  room's district. Without a district it falls back to the plain "In person". */
 export function inPersonLabel(): string {
   const m = /^D0?(\d{1,2})\b/i.exec(PRACTICE.address.postalCode ?? '');
-  const main = m ? `Dublin ${Number(m[1])}` : '';
+  const loc = /Dublin\s+0?(\d{1,2})\b/i.exec(PRACTICE.address.addressLocality ?? '');
+  const n = m?.[1] ?? loc?.[1];
+  const main = n ? `Dublin ${Number(n)}` : '';
   const others = otherVenues().map(v => {
     const d = /Dublin \d+/.exec(v.address)?.[0] ?? v.address;
     return `${d} on ${v.day}`;

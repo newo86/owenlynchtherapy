@@ -126,7 +126,7 @@ export function buildDemoWorld(nowMs: number, opts: { calendarConnected?: boolea
   const clients: ClientRow[] = [];
   const events: CalendarEvent[] = [];
   const prompts: DemoWorld['prompts'] = [];
-  const venue = PRACTICE.address.venue;
+  const venue = PRACTICE.address.venue || PRACTICE.address.streetAddress;
 
   const missed = missedDemo(nowMs);
   for (const spec of SPECS) {

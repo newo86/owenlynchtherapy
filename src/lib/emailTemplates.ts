@@ -9,6 +9,7 @@ import { PRACTICE } from '@/practice.config';
 import { missedReceiptLine } from '@/lib/cancellations';
 import { messageBlocks } from './waitlistMessage';
 import { escapeHtml } from '@/lib/sanitise';
+import { addressLine } from '@/lib/venues';
 
 /** Video platform name (e.g. "Google Meet") and optional fixed room URL.
  *  TELEHEALTH_URL is '' when each session gets its own link (shared via the
@@ -23,19 +24,28 @@ export const ONLINE_LOCATION = PRACTICE.telehealthUrl || `Online (${PRACTICE.tel
 export const ONLINE_JOIN_LINE = PRACTICE.telehealthUrl
   ? `Join: ${PRACTICE.telehealthUrl}`
   : `Online session (${PRACTICE.telehealthPlatform})`;
-export const INSIGHT_MATTERS_ADDRESS =
-  `${PRACTICE.address.venue}, ${PRACTICE.address.streetAddress}, ${PRACTICE.address.addressLocality}, ${PRACTICE.address.postalCode}`;
+/** The practice's in-person address, empty parts skipped
+ *  ("124 Baggot Street Lower, Dublin 2"). */
+export const MAIN_ADDRESS = addressLine(PRACTICE.address);
+/** Old name, kept so existing imports keep working. */
+export const INSIGHT_MATTERS_ADDRESS = MAIN_ADDRESS;
 /**
- * Where an in-person session on this date takes place. Some days use another
- * room (`PRACTICE.venuesByWeekday`, e.g. Fridays at Baggot Street); every
- * other day is the main venue. Judged on the Dublin calendar day.
+ * Where an in-person session on this date takes place (or took place: receipts
+ * for past sessions keep their real venue via `PRACTICE.venueHistory`). Dates on
+ * or after the last history entry, and any practice with no history, get the
+ * current address (plus `PRACTICE.venuesByWeekday`, empty now). Judged on the
+ * Dublin calendar day.
  */
 export function inPersonAddressFor(when: string | Date): string {
   const d = typeof when === 'string' ? new Date(when) : when;
   const day = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'Europe/Dublin' }).format(d);
   const idx = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(day);
+  const dublinDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Dublin' }).format(d);   // YYYY-MM-DD
+  const history = (PRACTICE as { venueHistory?: { until: string; address: string; byWeekday?: Record<number, string> }[] }).venueHistory ?? [];
+  const past = history.find(h => dublinDate < h.until);
+  if (past) return past.byWeekday?.[idx] ?? past.address;
   const byDay = (PRACTICE as { venuesByWeekday?: Record<number, string> }).venuesByWeekday ?? {};
-  return byDay[idx] ?? INSIGHT_MATTERS_ADDRESS;
+  return byDay[idx] ?? MAIN_ADDRESS;
 }
 /** From-address for all outgoing mail (Resend-verified domain). */
 export const EMAIL_FROM = PRACTICE.emailFrom;
@@ -255,7 +265,7 @@ export function buildReceiptHtml(input: ReceiptEmailInput): string {
     ? (TELEHEALTH_URL
         ? `Online &mdash; <a href="${TELEHEALTH_URL}" style="color:#4F8A68;text-decoration:none;font-weight:500;">${TELEHEALTH_URL.replace("https://", "")}</a>`
         : `Online (${TELEHEALTH_PLATFORM})`)
-    : `In Person &mdash; ${escapeHtml(input.inPersonAddress ?? `${PRACTICE.address.streetAddress}, ${PRACTICE.address.addressLocality}`)}`;
+    : `In Person &mdash; ${escapeHtml(input.inPersonAddress ?? MAIN_ADDRESS)}`;
 
   return emailShell(`
     <p style="color:#2A4D3C;font-size:16px;margin:0 0 16px;font-weight:400;">Hi ${firstName},</p>
