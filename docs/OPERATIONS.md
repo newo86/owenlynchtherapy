@@ -334,8 +334,17 @@ Everything Owen reads (the dashboard on desktop and phone, the "Did they pay?" d
   src/lib/venues.ts). `PRACTICE.venuesByWeekday` is empty; it still works if a
   day ever needs another room. Applied by
   `inPersonAddressFor()` (src/lib/emailTemplates.ts) to reminders, bookings,
-  calendar events, welcome emails and the agreement PDF. Not editable in the
-  Settings page yet: change it in the config.
+  calendar events, welcome emails and the agreement PDF.
+- **Which surfaces follow Settings:** the contact page, footer, privacy page and
+  the site JSON-LD read the live Settings (Settings > Practice). Emails, PDFs,
+  the FAQ and Services copy read `src/practice.config.ts`, so changing the
+  address in Settings alone does not change those: change the config too.
+- **Past receipts keep their real venue.** `PRACTICE.venueHistory` (config,
+  oldest first; `until` is an exclusive Dublin date) lists where sessions were
+  before: before 27 Nov 2026 Capel Street; Fridays 27 Nov to 6 Dec Baggot Street
+  (no Eircode, as clients were told then); from Mon 7 Dec 2026 the current
+  address with Eircode. Empty history (a new practice) = always the current
+  address. Add an entry here whenever the address changes again.
 
 ## Ongoing clients (sessions keep coming)
 - A client booked "ongoing" weekly or every 2 weeks gets a `session_series`

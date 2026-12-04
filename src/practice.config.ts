@@ -82,6 +82,19 @@ export const PRACTICE = {
   /** Optional: in-person rooms that differ by weekday (Dublin; 0 = Sunday … 6 =
    *  Saturday), as the full line clients see. Empty: one address every day. */
   venuesByWeekday: {} as Record<number, string>,
+  /** Where in-person sessions WERE, so a receipt for a past session keeps the venue it
+   *  was really at. Oldest first; each entry applies to Dublin calendar dates BEFORE
+   *  `until` (YYYY-MM-DD, exclusive) and the first match wins; `byWeekday` (0 = Sunday)
+   *  overrides `address` on those days. Dates on/after the last `until` use `address`
+   *  above. Empty (a new practice) = always the current address. */
+  venueHistory: [
+    { until: '2026-11-27', address: 'Insight Matters, 106 Capel Street, Dublin, D01 WY40' },
+    {
+      until: '2026-12-07',
+      byWeekday: { 5: '124 Baggot Street Lower, Dublin 2' } as Record<number, string>,
+      address: 'Insight Matters, 106 Capel Street, Dublin, D01 WY40',
+    },
+  ] as { until: string; address: string; byWeekday?: Record<number, string> }[],
   geo: { latitude: '53.3367', longitude: '-6.2462' },
   /** Where the practitioner serves clients, in prose. */
   serviceArea: 'Dublin & Online · Ireland & the UK',

@@ -40,11 +40,13 @@ describe('welcomePaymentStep (new-client welcome email)', () => {
 });
 
 describe('inPersonAddressFor', () => {
-  it('every day is the one Baggot Street address', async () => {
+  it('past sessions keep their venue; from 7 Dec 2026 every day is the current address', async () => {
     const { inPersonAddressFor, INSIGHT_MATTERS_ADDRESS } = await import('./emailTemplates');
-    expect(INSIGHT_MATTERS_ADDRESS).toBe('124 Baggot Street Lower, Dublin 2, D02 FT67');
-    expect(inPersonAddressFor('2026-11-27T16:00:00Z')).toBe('124 Baggot Street Lower, Dublin 2, D02 FT67');   // Fri 4pm
-    expect(inPersonAddressFor('2026-11-24T17:00:00Z')).toBe(INSIGHT_MATTERS_ADDRESS);               // Tue
-    expect(inPersonAddressFor('2027-07-02T23:30:00Z')).toBe(INSIGHT_MATTERS_ADDRESS);               // 00:30 Saturday in Dublin (summer time)
+    const NEW = '124 Baggot Street Lower, Dublin 2, D02 FT67';
+    expect(INSIGHT_MATTERS_ADDRESS).toBe(NEW);
+    expect(inPersonAddressFor('2026-11-27T16:00:00Z')).toBe('124 Baggot Street Lower, Dublin 2');   // Fri 27 Nov, as told then
+    expect(inPersonAddressFor('2026-11-24T17:00:00Z')).toContain('Capel Street');                    // Tue 24 Nov
+    expect(inPersonAddressFor('2026-12-07T10:00:00Z')).toBe(NEW);                                    // Mon 7 Dec
+    expect(inPersonAddressFor('2027-07-02T23:30:00Z')).toBe(NEW);                                    // 00:30 Saturday in Dublin (summer time)
   });
 });
