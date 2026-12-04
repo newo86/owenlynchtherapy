@@ -9,6 +9,7 @@ import { PRACTICE } from '@/practice.config';
 import { missedReceiptLine } from '@/lib/cancellations';
 import { messageBlocks } from './waitlistMessage';
 import { escapeHtml } from '@/lib/sanitise';
+import { addressLine } from '@/lib/venues';
 
 /** Video platform name (e.g. "Google Meet") and optional fixed room URL.
  *  TELEHEALTH_URL is '' when each session gets its own link (shared via the
@@ -23,12 +24,15 @@ export const ONLINE_LOCATION = PRACTICE.telehealthUrl || `Online (${PRACTICE.tel
 export const ONLINE_JOIN_LINE = PRACTICE.telehealthUrl
   ? `Join: ${PRACTICE.telehealthUrl}`
   : `Online session (${PRACTICE.telehealthPlatform})`;
-export const INSIGHT_MATTERS_ADDRESS =
-  `${PRACTICE.address.venue}, ${PRACTICE.address.streetAddress}, ${PRACTICE.address.addressLocality}, ${PRACTICE.address.postalCode}`;
+/** The practice's in-person address, empty parts skipped
+ *  ("124 Baggot Street Lower, Dublin 2"). */
+export const MAIN_ADDRESS = addressLine(PRACTICE.address);
+/** Old name, kept so existing imports keep working. */
+export const INSIGHT_MATTERS_ADDRESS = MAIN_ADDRESS;
 /**
  * Where an in-person session on this date takes place. Some days use another
- * room (`PRACTICE.venuesByWeekday`, e.g. Fridays at Baggot Street); every
- * other day is the main venue. Judged on the Dublin calendar day.
+ * room (`PRACTICE.venuesByWeekday`, empty now); every other day is the main
+ * address. Judged on the Dublin calendar day.
  */
 export function inPersonAddressFor(when: string | Date): string {
   const d = typeof when === 'string' ? new Date(when) : when;

@@ -62,7 +62,7 @@ export default async function PrivacyPage() {
             <a href={`mailto:${email}`} className="text-orange h-hover:underline">{email}</a>
             {telephoneDisplay ? ` or ${telephoneDisplay}` : ''}.
             {hasInPerson
-              ? ` In-person sessions take place at ${address.venue}, ${address.streetAddress}, ${address.addressLocality}${address.postalCode ? ` ${address.postalCode}` : ''}${extraVenues ? `, and ${extraVenues}` : ''}.`
+              ? ` In-person sessions take place at ${[address.venue, address.streetAddress, address.addressLocality, address.postalCode].filter(Boolean).join(', ')}${extraVenues ? `, and ${extraVenues}` : ''}.`
               : ''}
           </p>
 

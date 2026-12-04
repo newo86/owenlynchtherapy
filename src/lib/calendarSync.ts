@@ -83,7 +83,7 @@ export function inferSessionFormat(
 ): { format: 'online' | 'in_person'; confirmed: boolean } {
   if (event.hasVideo) return { format: 'online', confirmed: true };
   const text = `${event.title ?? ''} ${event.location ?? ''}`.toLowerCase();
-  if (/\bin[ -]?person\b|capel|insight matters/.test(text)) return { format: 'in_person', confirmed: true };
+  if (/\bin[ -]?person\b|capel|baggot|insight matters/.test(text)) return { format: 'in_person', confirmed: true };
   if (/\bonline\b|\bvideo\b|google meet|\bzoom\b/.test(text)) return { format: 'online', confirmed: true };
   return { format: lastFormat === 'online' ? 'online' : 'in_person', confirmed: false };
 }

@@ -1,4 +1,4 @@
-import { otherVenuesBracket } from '@/lib/venues';
+import { otherVenuesBracket, MAIN_ADDRESS_LINE } from '@/lib/venues';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import PageHeroCircles from '@/components/sections/PageHeroCircles';
@@ -168,8 +168,8 @@ export default function ServicesPage() {
 
           <p className="font-normal text-base text-gray-600 leading-[1.8] mb-5">
             A session is one therapeutic hour, which is 50 minutes, and sessions run between 50
-            minutes and an hour. They take place in person at Insight Matters, 106 Capel Street,
-            Dublin 1{otherVenuesBracket() ? ` (${otherVenuesBracket()})` : ''}, or online via a secure video call. I work with adults only.
+            minutes and an hour. They take place in person at {MAIN_ADDRESS_LINE}
+            {otherVenuesBracket() ? ` (${otherVenuesBracket()})` : ''}, or online via a secure video call. I work with adults only.
           </p>
           <p className="font-normal text-base text-gray-600 leading-[1.8] mb-5">
             I don&apos;t follow a fixed model or programme. We work at a pace that feels right for

@@ -1,7 +1,7 @@
 import { renderToBuffer, View, Text } from '@react-pdf/renderer';
 import { BrandedDoc, H1, P, Bullet, HighlightBox, HighlightP, pdfStyles } from './PdfLayout';
 import { loadHorizontalLogoPng } from './loadLogo';
-import { INSIGHT_MATTERS_ADDRESS } from '@/lib/emailTemplates';
+import { MAIN_ADDRESS } from '@/lib/emailTemplates';
 import { PRACTICE, SITE_URL } from '@/practice.config';
 import { otherVenuesPhrase } from '@/lib/venues';
 
@@ -57,7 +57,7 @@ export async function generateTherapeuticAgreementPDF(): Promise<Buffer> {
         A session is one therapeutic hour, which is 50 minutes. Sessions run
         between 50 minutes and one hour. They take place:
       </P>
-      <Bullet>In person at {INSIGHT_MATTERS_ADDRESS}{otherVenuesPhrase() ? `, and ${otherVenuesPhrase()}` : ''}</Bullet>
+      <Bullet>In person at {MAIN_ADDRESS}{otherVenuesPhrase() ? `, and ${otherVenuesPhrase()}` : ''}</Bullet>
       <Bullet>
         Online via {PRACTICE.telehealthPlatform}, a secure, encrypted video
         service

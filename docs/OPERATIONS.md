@@ -328,9 +328,11 @@ The session panel (desktop) and session page (phone) end with **Edit** (time, fo
 Everything Owen reads (the dashboard on desktop and phone, the "Did they pay?" digest, held-reminder alerts, the weekly report, the short-Stripe-payment alert, the income CSV) shows `16:00`, not `4:00pm` (`formatShortWhen`/`formatClock24` in `src/lib/dateUtils.ts`; `formatTime`/`formatDateTime` in `components/admin/api.ts`; `Clock24Context` defaults to true). Emails and PDFs to **clients** (reminders, receipts incl. the receipt PDF and test receipt, the welcome email, questionnaire links) keep their 12-hour format on purpose; all of them format through `formatClientTime` in `src/lib/dateUtils.ts` (unchanged options), and `src/lib/clientEmailTimes.test.ts` pins the exact output (`6:00 pm`, `8:05 am`) for the reminder and receipt emails and the reminder template. The receipt PDF, test receipt, welcome email and Stripe receipt use the same function but are not separately tested. The public site's availability slots (Settings > Available slots) are free text and are also left as typed.
 
 ## In-person venue by weekday
-- Fridays in person are at 124 Baggot Street Lower, Dublin 2 (from 27 Nov
-  2026); other days at Insight Matters, Capel Street. Set in
-  `PRACTICE.venuesByWeekday` (src/practice.config.ts) and applied by
+- One in-person address every day: 124 Baggot Street Lower, Dublin 2 (Insight
+  Matters, Capel Street is no longer used). Eircode D02 FT67 is `PRACTICE.address.postalCode` (editable in Settings); every place that
+  shows the address picks it up (empty parts are skipped by `addressLine()` in
+  src/lib/venues.ts). `PRACTICE.venuesByWeekday` is empty; it still works if a
+  day ever needs another room. Applied by
   `inPersonAddressFor()` (src/lib/emailTemplates.ts) to reminders, bookings,
   calendar events, welcome emails and the agreement PDF. Not editable in the
   Settings page yet: change it in the config.

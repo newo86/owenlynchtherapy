@@ -1,7 +1,6 @@
-import { otherVenues, otherVenuesPhrase } from '@/lib/venues';
+import { otherVenues, otherVenuesPhrase, addressLine } from '@/lib/venues';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import Image from 'next/image';
 import Script from 'next/script';
 import ContactForm from './ContactForm';
 import WaitlistForm from './WaitlistForm';
@@ -99,7 +98,7 @@ export default async function ContactPage() {
         </div>
       </section>
 
-      {/* ── Section 2: Availability + Venue image ── */}
+      {/* ── Section 2: Availability ── */}
       <section
         style={{ backgroundColor: '#F5F0E8' }}
         className="relative overflow-hidden py-20 px-4 sm:px-6 lg:px-8"
@@ -117,8 +116,8 @@ export default async function ContactPage() {
             {open ? 'Current Availability' : 'Not currently taking new clients'}
           </h2>
 
-          {/* Two-column: stacked cards left, image right */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+          {/* Stacked cards + note */}
+          <div className="grid grid-cols-1 gap-8 items-start max-w-2xl">
 
             {/* Left — stacked cards (only when open) + note */}
             <div className="flex flex-col gap-6">
@@ -137,29 +136,14 @@ export default async function ContactPage() {
                 </div>
               ))}
               <p className="font-normal text-base leading-[1.8]" style={{ color: '#555555' }}>
-                In-person sessions take place at Insight Matters, 106 Capel Street,
-                Dublin 1{otherVenuesPhrase() ? `, and ${otherVenuesPhrase()}` : ''}. Online sessions are available to clients across Ireland and
+                In-person sessions take place at {addressLine(practice.address)}
+                {otherVenuesPhrase() ? `, and ${otherVenuesPhrase()}` : ''}. Online sessions are available to clients across Ireland and
                 the UK.{' '}
                 {open
                   ? "If none of these times suit, join the waiting list below and I'll be in touch when another space opens up."
                   : practice.waitlistNotice}
               </p>
               <WaitlistForm hasInPerson={practice.hasInPerson} />
-            </div>
-
-            {/* Right — venue image, proportional */}
-            <div
-              className="w-full overflow-hidden"
-              style={{ borderRadius: '12px', boxShadow: '0 4px 24px rgba(0,0,0,0.10)' }}
-            >
-              <Image
-                src="/images/capel-street.jpg"
-                alt="106 Capel Street, Dublin 1, where Owen Lynch sees clients in person at Insight Matters."
-                width={1600}
-                height={1042}
-                className="w-full h-auto block"
-                sizes="(max-width: 768px) 100vw, 50vw"
-              />
             </div>
 
           </div>
@@ -201,9 +185,9 @@ export default async function ContactPage() {
               <div>
                 <p className={labelClass}>Address</p>
                 <address className="font-normal text-base text-gray-700 not-italic leading-[1.8]">
-                  Insight Matters<br />
-                  106 Capel Street<br />
-                  Dublin 1, D01 WY40
+                  {practice.address.venue && <>{practice.address.venue}<br /></>}
+                  {practice.address.streetAddress}<br />
+                  {[practice.address.addressLocality, practice.address.postalCode].filter(Boolean).join(', ')}
                 </address>
               </div>
               {otherVenues().map(v => (
@@ -225,7 +209,7 @@ export default async function ContactPage() {
             </div>
 
             <a
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${practice.address.streetAddress}, ${practice.address.addressLocality}, ${practice.address.postalCode}`)}`}
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressLine(practice.address))}`}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-[44px] items-center w-fit font-normal text-base text-orange underline underline-offset-2 h-hover:opacity-80"

@@ -67,25 +67,29 @@ export const PRACTICE = {
 
   /** Set hasInPerson false for an online-only practice (hides the venue). */
   hasInPerson: true,
+  /** The one in-person address (Baggot Street Lower, from Dec 2026). `venue` is a
+   *  building name, '' when there is none. `postalCode` (Eircode) can be added
+   *  here or in Settings later; every place that shows the address skips it
+   *  while it is empty. */
   address: {
-    venue: 'Insight Matters',
-    streetAddress: '106 Capel Street',
-    addressLocality: 'Dublin',
+    venue: '',
+    streetAddress: '124 Baggot Street Lower',
+    addressLocality: 'Dublin 2',
     addressRegion: 'Dublin',
-    postalCode: 'D01 WY40',
+    postalCode: 'D02 FT67',
     addressCountry: 'IE',
   },
-  /** In-person rooms that change by weekday (Dublin; 0 = Sunday … 6 = Saturday),
-   *  as the full line clients see. Days not listed use `address` above. */
-  venuesByWeekday: { 5: '124 Baggot Street Lower, Dublin 2' } as Record<number, string>,
-  geo: { latitude: '53.3488', longitude: '-6.2687' },
+  /** Optional: in-person rooms that differ by weekday (Dublin; 0 = Sunday … 6 =
+   *  Saturday), as the full line clients see. Empty: one address every day. */
+  venuesByWeekday: {} as Record<number, string>,
+  geo: { latitude: '53.3367', longitude: '-6.2462' },
   /** Where the practitioner serves clients, in prose. */
   serviceArea: 'Dublin & Online · Ireland & the UK',
 
   // Google Maps embed src for the /contact map (from Google Maps → Share →
   // Embed a map → copy the src="..." URL).
   mapsEmbedUrl:
-    'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2381.894320464544!2d-6.270040684229736!3d53.34883197997623!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x48670e87a5b8b8b7%3A0x1234567890abcdef!2s106%20Capel%20Street%2C%20Dublin%201%2C%20D01%20WY40!5e0!3m2!1sen!2sie!4v1234567890123',
+    'https://www.google.com/maps?q=124+Baggot+Street+Lower,+Dublin+2,+D02+FT67&output=embed',
 
   // ── Practice facts (money in CENTS) ──────────────────────────────────
   fees: {

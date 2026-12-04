@@ -13,6 +13,7 @@ describe('inferSessionFormat (calendar import)', () => {
       { title: 'Niamh in-person' },
       { title: 'Niamh session', location: '106 Capel Street, Dublin 1' },
       { title: 'Session at Insight Matters' },
+      { title: 'Niamh session', location: '124 Baggot Street Lower, Dublin 2' },
     ]) {
       expect(inferSessionFormat(ev, 'online')).toEqual({ format: 'in_person', confirmed: true });
     }

@@ -364,7 +364,7 @@ export default function IntakeForm({ token, clientName, clientEmail }: Props) {
                 <FormField label="Preferred session format" htmlFor="session_format" required error={errors.session_format}>
                   <div className="space-y-3 mt-1">
                     {[
-                      { value: 'in_person', label: 'In person (106 Capel Street, Dublin 1)' },
+                      { value: 'in_person', label: 'In person (124 Baggot Street Lower, Dublin 2)' },
                       { value: 'online', label: 'Online' },
                       { value: 'no_preference', label: 'No preference' },
                     ].map(opt => (
