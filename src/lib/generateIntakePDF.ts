@@ -222,11 +222,17 @@ export async function generateIntakePDF(data: SubmissionData): Promise<Buffer> {
       doc.switchToPage(range.start + i);
       const footerY = doc.page.height - 32;
       const pageLabel = range.count > 1 ? `Page ${i + 1} of ${range.count}  ·  ` : '';
+      // The footer sits inside the bottom margin. Without lifting the margin
+      // (and line breaks) PDFKit starts a new, empty page for each footer.
+      const bottom = doc.page.margins.bottom;
+      doc.page.margins.bottom = 0;
       doc.font('Helvetica').fontSize(7.5).fillColor(MUTED)
         .text(`${pageLabel}${PRACTICE.businessName} · Confidential`, L, footerY, {
           align: 'center',
           width: W,
+          lineBreak: false,
         });
+      doc.page.margins.bottom = bottom;
     }
 
     doc.end();
