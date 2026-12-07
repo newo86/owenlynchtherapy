@@ -209,6 +209,27 @@ export async function generateIntakePDF(data: SubmissionData): Promise<Buffer> {
     }
 
     addSection('CONSENT & AGREEMENTS', () => {
+      if (data.id === 'blank') {
+        // The printable blank form: the same four statements as the online
+        // intake form, each with a box to tick, then signature and date.
+        const statements = [
+          'I confirm I have read and agree to the Therapeutic Agreement.',
+          'I confirm I have read and agree to the Privacy Policy.',
+          `I understand that the information I provide, including information about my health, will be stored securely and used only for my therapy with ${PRACTICE.businessName}. I can ask to see it, correct it or have it deleted at any time by contacting ${PRACTICE.email}. Some records may need to be kept for a set time, as the Privacy Policy explains.`,
+          'I confirm I am 18 years of age or over.',
+        ];
+        for (const text of statements) {
+          const y0 = doc.y;
+          doc.save().rect(L, y0 + 1, 9, 9).lineWidth(0.8).strokeColor(FOREST).stroke().restore();
+          doc.font('Helvetica').fontSize(10).fillColor(DARK)
+            .text(text, L + 18, y0, { width: W - 18, lineGap: 1 });
+          doc.text('', L, doc.y + 7);
+        }
+        doc.moveDown(0.8);
+        addField('Signature', '________________________________');
+        addField('Date', '________________________________');
+        return;
+      }
       addField('Therapeutic Agreement', data.consent_therapeutic_agreement);
       addField('Privacy Policy', data.consent_privacy_policy);
       addField('Data Storage', data.consent_data_storage);
