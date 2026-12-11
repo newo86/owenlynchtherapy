@@ -137,6 +137,13 @@ welcome if it never shouts.
   live elsewhere (client details belong on the client page) and no buttons
   that repeat the panel's actions. Rare corrections sit in a closed "Fix a
   mistake" section.
+- Client worksheets and handouts (11 Dec 2026, Owen's words: "make all
+  worksheet on white background as I will print them sometimes"): every
+  printable sheet has a plain white page and white cards, never the cream
+  or linen ground, so it doesn't waste ink. Cards keep a visible hairline
+  edge so they still read on white; small accents (gold pills, the logo,
+  one light-gold highlight box) are fine. Applies to all future sheets
+  unless Owen says otherwise.
 
 ## Open questions
 - His therapy site uses Poppins and Montserrat, and small-caps eyebrow
