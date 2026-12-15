@@ -78,7 +78,13 @@ async function readPdfItems(file: File): Promise<PdfItem[]> {
       // @ts-expect-error pdf.js ships no types for the bare worker module
       (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs');
     }
-    loadingTask = pdfjs.getDocument({ data: data.slice() });
+    // Text only: no eval'd font code, no scripting, no extra fetches.
+    loadingTask = pdfjs.getDocument({
+      data: data.slice(),
+      enableXfa: false,
+      disableFontFace: true,
+      verbosity: 0,
+    });
     return loadingTask.promise;
   };
   let doc;
