@@ -2,6 +2,7 @@ import { otherVenues, otherVenuesPhrase, addressLine } from '@/lib/venues';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import Script from 'next/script';
+import Image from 'next/image';
 import ContactForm from './ContactForm';
 import WaitlistForm from './WaitlistForm';
 import PageHeroCircles from '@/components/sections/PageHeroCircles';
@@ -36,6 +37,13 @@ const jsonLd = {
   '@type': 'ContactPage',
   url: `${SITE_URL}/contact`,
   mainEntity: { '@id': `${SITE_URL}/#business` },
+  primaryImageOfPage: {
+    '@type': 'ImageObject',
+    url: `${SITE_URL}/images/therapy-room-baggot-street-dublin.jpg`,
+    width: 1400,
+    height: 1846,
+    caption: 'The therapy room at 124 Baggot Street Lower, Dublin 2',
+  },
 };
 
 // The specific slots currently open to new clients come from the live
@@ -216,6 +224,20 @@ export default async function ContactPage() {
             >
               Open in Google Maps
             </a>
+
+            <figure className="mt-10">
+              <Image
+                src="/images/therapy-room-baggot-street-dublin.jpg"
+                alt="Owen Lynch's therapy room in Dublin 2: a lamp-lit room with a marble fireplace, a sofa and an armchair around a low table"
+                width={1400}
+                height={1846}
+                sizes="(max-width: 1024px) 100vw, 420px"
+                className="w-full h-auto rounded-xl aspect-[4/5] object-cover lg:aspect-auto"
+              />
+              <figcaption className="mt-3 text-sm text-ink-soft">
+                The therapy room{practice.address.streetAddress ? ` at ${practice.address.streetAddress}` : ''}
+              </figcaption>
+            </figure>
           </div>
 
           {/* Form column — client island so the page itself stays static */}
