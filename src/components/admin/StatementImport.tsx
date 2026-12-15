@@ -4,14 +4,17 @@ import { useRef, useState } from 'react';
 import { Upload, X } from 'lucide-react';
 import { adminFetch, displayFee, formatDateTime, dedupeSessions } from './api';
 import type { ClientRow, SessionRow } from './types';
+import { parseRevolutPdfItems, type PdfItem } from './revolutPdfStatement';
 
 // Revolut statement reconciliation (Phase 4).
 //
-// Privacy-first: the CSV is parsed entirely IN THE BROWSER — the statement
+// Privacy-first: the CSV or PDF is parsed entirely IN THE BROWSER — the statement
 // (which contains unrelated personal transactions) is never uploaded or
 // stored. Only the matches the practitioner explicitly confirms result in
 // mark-paid calls to the existing route, so every payment lands in the
 // ledger exactly like a manually recorded one.
+
+const PDF_UNREADABLE = "Couldn't read the transactions in this PDF. Try the CSV version (Revolut app → Statement → Excel).";
 
 interface Props {
   clients: ClientRow[];
@@ -55,6 +58,58 @@ function parseCsv(text: string): string[][] {
   return rows;
 }
 
+// Reads a Revolut PDF with pdf.js, in the browser only (the file and its text
+// never go anywhere). pdf.js is imported on demand so it stays out of the main
+// admin bundle. The worker is bundled from our own origin, which the admin CSP
+// allows (worker-src falls back to script-src 'self'); if a worker can't start
+// we parse on the main thread rather than loosening the CSP.
+class PdfPasswordError extends Error {}
+
+async function readPdfItems(file: File): Promise<PdfItem[]> {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const data = new Uint8Array(await file.arrayBuffer());
+  let loadingTask: ReturnType<typeof pdfjs.getDocument> | undefined;
+  const open = async (withWorker: boolean) => {
+    if (withWorker) {
+      pdfjs.GlobalWorkerOptions.workerSrc =
+        new URL('pdfjs-dist/legacy/build/pdf.worker.min.mjs', import.meta.url).toString();
+    } else {
+      // Main-thread fallback: load the worker module ourselves (same origin).
+      // @ts-expect-error pdf.js ships no types for the bare worker module
+      (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs');
+    }
+    // Text only: no eval'd font code, no scripting, no extra fetches.
+    loadingTask = pdfjs.getDocument({
+      data: data.slice(),
+      enableXfa: false,
+      disableFontFace: true,
+      verbosity: 0,
+    });
+    return loadingTask.promise;
+  };
+  let doc;
+  try {
+    try { doc = await open(true); }
+    catch (e) {
+      if ((e as { name?: string })?.name === 'PasswordException') throw e;
+      doc = await open(false);
+    }
+  } catch (e) {
+    if ((e as { name?: string })?.name === 'PasswordException') throw new PdfPasswordError();
+    throw e;
+  }
+  const items: PdfItem[] = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const content = await (await doc.getPage(p)).getTextContent();
+    for (const raw of content.items) {
+      if (!('str' in raw) || !raw.str.trim()) continue;
+      items.push({ str: raw.str, x: raw.transform[4], y: raw.transform[5], page: p, width: raw.width });
+    }
+  }
+  await loadingTask?.destroy();
+  return items;
+}
+
 const norm = (v: string) => v.toLowerCase().replace(/[^a-zà-ÿ ]/gi, ' ').replace(/\s+/g, ' ').trim();
 
 function nameMatches(clientName: string, description: string): boolean {
@@ -87,39 +142,53 @@ export function StatementImport({ clients, onReload }: Props) {
   async function handleFile(file: File) {
     reset();
     setOpen(true);
-    if (!/\.csv$/i.test(file.name)) {
-      setParseError('Please export the statement as CSV/Excel from the Revolut app (Account → Statement → Excel). PDF statements can\'t be read reliably.');
+    const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+    if (!isPdf && !/\.csv$/i.test(file.name)) {
+      setParseError('Please choose a Revolut statement as a PDF or CSV file.');
       return;
     }
-    const text = await file.text();
-    const rows = parseCsv(text);
-    if (rows.length < 2) { setParseError('That file looks empty.'); return; }
-
-    // Find columns by header name (Revolut: Type, Product, Started Date,
-    // Completed Date, Description, Amount, Fee, Currency, State, Balance).
-    const header = rows[0].map(h => h.trim().toLowerCase());
-    const col = (...names: string[]) => names.map(n => header.indexOf(n)).find(i => i !== undefined && i >= 0) ?? -1;
-    const iDate = col('completed date', 'started date', 'date');
-    const iDesc = col('description', 'reference', 'counterparty');
-    const iAmount = col('amount');
-    const iState = col('state');
-    if (iDate < 0 || iDesc < 0 || iAmount < 0) {
-      setParseError("Couldn't find the Date / Description / Amount columns. Is this a Revolut CSV export?");
-      return;
-    }
-
     const txns: Txn[] = [];
-    for (const r of rows.slice(1)) {
-      const amount = Math.round(parseFloat(r[iAmount]) * 100);
-      if (!isFinite(amount) || amount <= 0) continue; // incoming money only
-      if (iState >= 0 && r[iState] && !/completed/i.test(r[iState])) continue;
-      const date = new Date(r[iDate]);
-      if (isNaN(date.getTime())) continue;
-      txns.push({ date, description: r[iDesc] ?? '', amountCents: amount });
-    }
-    if (txns.length === 0) {
-      setParseError('No completed incoming payments found in that statement.');
-      return;
+    if (isPdf) {
+      try {
+        const items = await readPdfItems(file);
+        for (const t of parseRevolutPdfItems(items)) txns.push(t);
+      } catch (e) {
+        setParseError(e instanceof PdfPasswordError
+          ? 'This PDF is password-protected. Open it, save an unprotected copy, or use the CSV version (Revolut app → Statement → Excel).'
+          : PDF_UNREADABLE);
+        return;
+      }
+      if (txns.length === 0) { setParseError(PDF_UNREADABLE); return; }
+    } else {
+      const text = await file.text();
+      const rows = parseCsv(text);
+      if (rows.length < 2) { setParseError('That file looks empty.'); return; }
+
+      // Find columns by header name (Revolut: Type, Product, Started Date,
+      // Completed Date, Description, Amount, Fee, Currency, State, Balance).
+      const header = rows[0].map(h => h.trim().toLowerCase());
+      const col = (...names: string[]) => names.map(n => header.indexOf(n)).find(i => i !== undefined && i >= 0) ?? -1;
+      const iDate = col('completed date', 'started date', 'date');
+      const iDesc = col('description', 'reference', 'counterparty');
+      const iAmount = col('amount');
+      const iState = col('state');
+      if (iDate < 0 || iDesc < 0 || iAmount < 0) {
+        setParseError("Couldn't find the Date / Description / Amount columns. Is this a Revolut CSV export?");
+        return;
+      }
+
+      for (const r of rows.slice(1)) {
+        const amount = Math.round(parseFloat(r[iAmount]) * 100);
+        if (!isFinite(amount) || amount <= 0) continue; // incoming money only
+        if (iState >= 0 && r[iState] && !/completed/i.test(r[iState])) continue;
+        const date = new Date(r[iDate]);
+        if (isNaN(date.getTime())) continue;
+        txns.push({ date, description: r[iDesc] ?? '', amountCents: amount });
+      }
+      if (txns.length === 0) {
+        setParseError('No completed incoming payments found in that statement.');
+        return;
+      }
     }
 
     // Candidate sessions: unpaid, not cancelled, not Stripe-paid.
@@ -193,21 +262,20 @@ export function StatementImport({ clients, onReload }: Props) {
           style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
           onClick={() => fileRef.current?.click()}
         >
-          <Upload size={13} strokeWidth={1.8} /> Choose CSV
+          <Upload size={13} strokeWidth={1.8} /> Choose statement
         </button>
         <input
           ref={fileRef}
           type="file"
-          accept=".csv,text/csv"
+          accept=".csv,.pdf,text/csv,application/pdf"
           style={{ display: 'none' }}
           onChange={e => { const f = e.target.files?.[0]; if (f) void handleFile(f); e.target.value = ''; }}
         />
       </div>
       <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', margin: 0, maxWidth: 640 }}>
-        Export a statement from the Revolut app (Account → Statement → <strong>Excel/CSV</strong>),
-        drop it here, and incoming payments are matched to unpaid sessions by name, amount and
-        date. Nothing is marked paid until you confirm, and the file itself never leaves your
-        browser.
+        Add your Revolut statement (PDF or CSV). It&apos;s read on this device and never uploaded;
+        nothing is marked paid until you tick it. Incoming payments are matched to unpaid
+        sessions by name, amount and date.
       </p>
 
       {open && (

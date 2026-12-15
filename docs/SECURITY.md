@@ -78,6 +78,12 @@ Numbers 1–20 match the "20 ways someone hacks your vibecoded app" list.
 - **Read deny rules don't stop `cat` through Bash.** A `Read(...)` deny in
   settings blocks the Read tool only; an agent with Bash can still print the
   file. Don't rely on one to protect a secret.
+- **pdf.js (`pdfjs-dist`, Revolut PDF import):** stay at or above 6.2.108
+  (CVE-2026-16633) and 4.2.67 (CVE-2024-4367). Core text extraction only: no
+  viewer, no `enableScripting`, no `enableXfa`, no remote `cMapUrl` /
+  `standardFontDataUrl` / `wasmUrl` / `iccUrl`, so a statement can't run code
+  or make the browser fetch anything. Only the exact `pdfjs-dist` name from
+  Mozilla; look-alikes such as `pdfjs-dist-v5` (MAL-2026-1216) are malware.
 
 ### Secrets and keys
 - **No secrets in the repo or git history** (gitleaks in CI).
