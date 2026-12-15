@@ -118,11 +118,12 @@ function nameMatches(clientName: string, description: string): boolean {
   const desc = ' ' + norm(description) + ' ';
   if (tokens.length === 0) return false;
   // Full match: every name token appears in the description.
-  if (tokens.every(t => desc.includes(' ' + t + ' ') || desc.includes(' ' + t))) return true;
+  // Whole words only: "Ann Lee" must not match "Anne Leeson".
+  if (tokens.every(t => desc.includes(' ' + t + ' '))) return true;
   // Bank-style "J Smith": first initial + surname.
   const surname = tokens[tokens.length - 1];
   const initial = tokens[0][0];
-  return desc.includes(' ' + surname) && new RegExp(`(^| )${initial}[a-z]* `).test(desc);
+  return desc.includes(' ' + surname + ' ') && new RegExp(`(^| )${initial}[a-z]* `).test(desc);
 }
 
 export function StatementImport({ clients, onReload }: Props) {
