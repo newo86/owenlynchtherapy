@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { paymentDaysAfterSession, scorePair } from './statementMatch';
+import { paymentDaysAfterSession, scorePair, looksLikePersonTransfer } from './statementMatch';
 
 const days = (pay: string, session: string) => paymentDaysAfterSession(new Date(pay), session);
 
@@ -24,7 +24,12 @@ describe('statement payment ↔ session window', () => {
     expect(r).toMatchObject({ allowed: true, confident: false });
     expect(r.score).toBe(2);
   });
-  it('amount and date without the name is only a "check me"', () => {
-    expect(scorePair(days('2026-12-07', '2026-12-04T19:00:00Z'), false)).toMatchObject({ score: 1, confident: false });
+  it('never matches without the name, even on the same day (another client paying)', () => {
+    expect(scorePair(days('2026-12-07', '2026-12-07T16:00:00Z'), false)).toMatchObject({ allowed: false, score: 0, confident: false });
+  });
+  it('lists transfers from people, not top-ups or withdrawals', () => {
+    expect(looksLikePersonTransfer('Transfer from SAM TESTER Reference: Ther')).toBe(true);
+    expect(looksLikePersonTransfer('Apple Pay top-up by *1234')).toBe(false);
+    expect(looksLikePersonTransfer('Pocket Withdrawal')).toBe(false);
   });
 });
