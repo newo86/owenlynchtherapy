@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { paymentDaysAfterSession, scorePair } from './statementMatch';
 import { Upload, X } from 'lucide-react';
 import { adminFetch, displayFee, formatDateTime, dedupeSessions } from './api';
 import type { ClientRow, SessionRow } from './types';
@@ -205,23 +206,22 @@ export function StatementImport({ clients, onReload }: Props) {
     const usedSessions = new Set<string>();
     const leftovers: Txn[] = [];
     for (const txn of txns) {
-      // Prefer: name + exact amount + session within 21 days before payment.
+      // Exact amount, inside the payment window (statementMatch.ts); prefer
+      // the name, then the usual date range, then the nearest session.
       const scored = candidates
         .filter(({ s }) => !usedSessions.has(s.id) && (s.fee ?? 0) === txn.amountCents)
         .map(({ s, c }) => {
-          const days = (txn.date.getTime() - new Date(s.session_date).getTime()) / 86_400_000;
-          const dateOk = days >= -2 && days <= 21;
-          const nameOk = nameMatches(c.full_name, txn.description);
-          return { s, c, score: (nameOk ? 2 : 0) + (dateOk ? 1 : 0), nameOk, dateOk };
+          const days = paymentDaysAfterSession(txn.date, s.session_date);
+          return { s, c, ...scorePair(days, nameMatches(c.full_name, txn.description)) };
         })
-        .filter(x => x.score >= 1)
+        .filter(x => x.allowed && x.score >= 1)
         .sort((a, b) => b.score - a.score
           || Math.abs(txn.date.getTime() - new Date(a.s.session_date).getTime())
            - Math.abs(txn.date.getTime() - new Date(b.s.session_date).getTime()));
       const best = scored[0];
       if (best) {
         usedSessions.add(best.s.id);
-        found.push({ txn, session: best.s, client: best.c, confident: best.nameOk && best.dateOk });
+        found.push({ txn, session: best.s, client: best.c, confident: best.confident });
       } else {
         leftovers.push(txn);
       }
