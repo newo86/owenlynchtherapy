@@ -57,7 +57,8 @@ comes back poor, redo it one level up and log it under "Where the line is".
 
 - `src/app/(marketing)/` public site · `src/app/(admin)/admin/intake/` the dashboard
 - `src/components/admin/` dashboard UI (Dashboard, SessionsList,
-  SessionDoneOptions, StatementImport, SettingsPanel…)
+  SessionDoneOptions, StatementImport (CSV, or PDF read in-browser with
+  pdf.js via `revolutPdfStatement.ts`), SettingsPanel…)
 - `src/app/api/admin/*` dashboard API (auth: `requireAdmin`; crons: `CRON_SECRET` bearer)
 - `src/lib/` logic: `resend.ts` (email + kill switch), `emailTemplates.ts`,
   `sendSessionReminder.ts`, `calendarSync.ts`/`calendarDrift.ts`/`calendarFix.ts`,
