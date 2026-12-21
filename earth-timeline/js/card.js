@@ -9,10 +9,27 @@ export function createCard({ onPrev, onNext, onToggle }) {
   let open = false;
   let swiped = false;
 
+  // A long caption on a short screen scrolls inside the card, so keyboard users
+  // need to be able to focus it. Only focusable while it actually overflows.
+  function checkScroll() {
+    const scrolls = !body.hidden && body.scrollHeight > body.clientHeight + 1;
+    if (scrolls) {
+      body.tabIndex = 0;
+      body.setAttribute('role', 'region');
+      body.setAttribute('aria-label', 'Event details, scrollable');
+    } else {
+      body.removeAttribute('tabindex');
+      body.removeAttribute('role');
+      body.removeAttribute('aria-label');
+    }
+  }
+  if (window.ResizeObserver) new ResizeObserver(checkScroll).observe(body);
+
   function setOpen(o) {
     open = !!o;
     handle.setAttribute('aria-expanded', String(open));
     body.hidden = !open;
+    checkScroll();
     if (onToggle) onToggle(open);
   }
 
@@ -46,10 +63,12 @@ export function createCard({ onPrev, onNext, onToggle }) {
       next.setAttribute('aria-label', i === n - 1 ? 'Back to the start' : 'Next event');
       prev.setAttribute('aria-label', 'Previous event');
       body.scrollTop = 0;
+      checkScroll();
       if (announce) live.textContent = spoken(ev);
     },
     setOpen,
     isOpen: () => open,
+    hide() { root.hidden = true; },
     reveal() { root.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('is-arriving'))); },
     hideHint() { hint.classList.add('is-gone'); },
     setHint(text) { hint.textContent = text; },

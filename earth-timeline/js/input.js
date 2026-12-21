@@ -41,10 +41,12 @@ export function attachKeys(handlers) {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     const tag = e.target && e.target.tagName;
     switch (e.key) {
-      case 'ArrowRight': case 'ArrowDown': handlers.next(); break;
-      case 'ArrowLeft': case 'ArrowUp': handlers.prev(); break;
-      case 'Home': handlers.first(); break;
-      case 'End': handlers.last(); break;
+      case 'ArrowRight': handlers.next(); break;
+      case 'ArrowLeft': handlers.prev(); break;
+      // Up and Down are never captured, so they scroll a long caption normally.
+      // Home and End keep their scrolling job while the caption itself has focus.
+      case 'Home': if (e.target && e.target.id === 'cardBody') return; handlers.first(); break;
+      case 'End': if (e.target && e.target.id === 'cardBody') return; handlers.last(); break;
       case 'Enter':
         if (tag === 'BODY' || tag === 'CANVAS') handlers.toggle(); else return;
         break;

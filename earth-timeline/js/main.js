@@ -36,6 +36,9 @@ function setMode(mode) {
   const btn = $('viewBtn');
   btn.hidden = !canDo3d;
   btn.textContent = mode === '3d' ? 'Simple view' : '3D view';
+  // The card belongs to 3D mode only: hidden (so out of sight, out of the tab
+  // order and out of the accessibility tree) in Simple view.
+  if (card) { if (mode === '3d') card.reveal(); else card.hide(); }
   if (mode === 'simple') { if (scene) scene.pause(); window.scrollTo(0, 0); }
   if (mode === '3d' && scene) { scene.resume(); scene.setOpen(card.isOpen()); }
 }
@@ -80,7 +83,15 @@ const prev = () => { if (idx > 0) go(idx - 1); };
 
 function applyOpenDefault() { if (card) card.setOpen(wideMq.matches); }
 
-async function start3d() {
+// Load the 3D scene. The card and its controls are already usable by now; the
+// planet fades in on the dark ground when it is ready.
+let sceneLoading = null;
+function ensureScene() {
+  if (scene) return Promise.resolve();
+  if (!sceneLoading) sceneLoading = loadScene().catch((e) => { sceneLoading = null; throw e; });
+  return sceneLoading;
+}
+async function loadScene() {
   const mod = await import('./scene.js');
   scene = mod.createScene({
     canvas: $('gl'),
@@ -88,23 +99,10 @@ async function start3d() {
     reduced: reduceMq.matches,
     onLost: () => { canDo3d = false; setMode('simple'); },
   });
-  attachSwipe($('stage'), {
-    onDrag: (f) => scene.setDrag(f),
-    onEnd: (dir) => {
-      scene.setDrag(0);
-      if (dir > 0) next(); else if (dir < 0) prev();
-    },
-    onTap: (x, y) => {
-      if (card.isOpen()) { card.setOpen(false); return; }
-      const hit = scene.pick(x, y);
-      if (hit >= 0 && hit !== idx) go(hit);
-    },
-  });
-  card.setHint(coarseMq.matches ? 'Swipe to travel through time' : 'Drag or use the arrow keys to travel through time');
-  setMode('3d');
-  card.reveal();
-  go(0, { instant: true });
-  applyOpenDefault();
+  scene.goTo(idx, { instant: true });
+  scene.setOpen(card.isOpen());
+  if (root.dataset.mode !== '3d') scene.pause();
+  requestAnimationFrame(() => { root.dataset.scene = 'ready'; });
 }
 
 async function init() {
@@ -148,6 +146,27 @@ async function init() {
     escape: () => { if (!about.open && root.dataset.mode === '3d' && card.isOpen()) card.setOpen(false); },
   });
 
+  // Swipe works at once (it only needs the scene for the drag preview and bead taps).
+  attachSwipe($('stage'), {
+    onDrag: (f) => { if (scene && root.dataset.mode === '3d') scene.setDrag(f); },
+    onEnd: (dir) => {
+      if (root.dataset.mode !== '3d') return;
+      if (scene) scene.setDrag(0);
+      if (dir > 0) next(); else if (dir < 0) prev();
+    },
+    onTap: (x, y) => {
+      if (root.dataset.mode !== '3d') return;
+      if (card.isOpen()) { card.setOpen(false); return; }
+      const hit = scene ? scene.pick(x, y) : -1;
+      if (hit >= 0 && hit !== idx) go(hit);
+    },
+  });
+  card.setHint(coarseMq.matches ? 'Swipe to travel through time' : 'Drag or use the arrow keys to travel through time');
+
+  // The skip link lands on the list. In 3D mode the list is clipped away, so
+  // reveal it (Simple view for now; the saved choice is only changed by the toggle).
+  $('timeline').addEventListener('focusin', () => { if (root.dataset.mode === '3d') setMode('simple'); });
+
   reduceMq.addEventListener('change', () => { if (scene) scene.setReduced(reduceMq.matches); });
   wideMq.addEventListener('change', applyOpenDefault);
 
@@ -155,13 +174,16 @@ async function init() {
   $('viewBtn').addEventListener('click', async () => {
     if (root.dataset.mode === '3d') { store('et-view', 'simple'); setMode('simple'); return; }
     store('et-view', '3d');
-    try {
-      if (!scene) await start3d(); else setMode('3d');
-    } catch (_) { canDo3d = false; setMode('simple'); }
+    setMode('3d');
+    try { await ensureScene(); } catch (_) { canDo3d = false; setMode('simple'); }
   });
 
   if (!canDo3d || recall('et-view') === 'simple') { setMode('simple'); return; }
-  try { await start3d(); } catch (_) { canDo3d = false; scene = null; setMode('simple'); }
+  // Show the first event right away; the 3D scene arrives behind it.
+  setMode('3d');
+  go(0, { instant: true });
+  applyOpenDefault();
+  try { await ensureScene(); } catch (_) { canDo3d = false; scene = null; setMode('simple'); }
 }
 
 init();

@@ -109,7 +109,8 @@ html[data-mode="3d"] .bar, html[data-mode="loading"] .bar {
 /* Stage and canvas */
 .stage { position: fixed; inset: 0; z-index: 1; touch-action: pan-y; }
 html[data-mode="simple"] .stage { display: none; }
-.stage canvas { display: block; width: 100%; height: 100%; outline: none; }
+.stage canvas { display: block; width: 100%; height: 100%; outline: none; opacity: 0; transition: opacity 0.9s ease; }
+html[data-scene="ready"] .stage canvas { opacity: 1; }
 
 /* Progress rail */
 .rail {
@@ -141,6 +142,7 @@ html[data-mode="simple"] .stage { display: none; }
   .rail .dot::after { content: ""; position: absolute; inset: -14px -3px; }
 }
 html[data-mode="simple"] .rail, html[data-mode="loading"] .rail { display: none; }
+html[data-mode="simple"] .card, html[data-mode="loading"] .card { display: none; }
 
 /* Card (3D mode) */
 .card {
@@ -195,6 +197,8 @@ html[data-mode="simple"] .rail, html[data-mode="loading"] .rail { display: none;
 .caption { font-size: var(--t-body); line-height: 1.6; text-wrap: pretty; max-width: 60ch; }
 .card-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding-top: var(--s3); }
 .count { color: var(--ink-soft); font-size: var(--t-body); }
+
+.card-body:focus-visible { outline-offset: -2px; }
 
 .hint {
   position: absolute;

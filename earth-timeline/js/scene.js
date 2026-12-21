@@ -119,7 +119,9 @@ function buildStars() {
 export function createScene({ canvas, events, reduced, onLost }) {
   const stage = canvas.parentElement;
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false });
-  const pr = Math.min(window.devicePixelRatio || 1, 2);
+  // Phones and other coarse-pointer screens draw at most 1.5x; desktops keep 2x.
+  const smallScreen = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 700;
+  const pr = Math.min(window.devicePixelRatio || 1, smallScreen ? 1.5 : 2);
   renderer.setPixelRatio(pr);
   const deep = hex(css('--surface-deep'));
   renderer.setClearColor(new Color().setRGB(deep[0], deep[1], deep[2], 'srgb'));
@@ -162,7 +164,7 @@ export function createScene({ canvas, events, reduced, onLost }) {
   const glider = new Glider(events[0].t);
   let idx = 0, focusF = 0, drag = 0, openT = 0, openGoal = 0, ov = 0, intro = reduced ? 1 : 0;
   let prefersReduced = !!reduced;
-  let W = 1, Hh = 1, time = 0, raf = 0, running = false, lastFrame = 0, lastDraw = 0, lost = false;
+  let W = 1, Hh = 1, time = 0, spin = 0, lastActive = 0, raf = 0, running = false, lastFrame = 0, lastDraw = 0, lost = false;
 
   function resize() {
     const w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight);
@@ -192,7 +194,7 @@ export function createScene({ canvas, events, reduced, onLost }) {
     thread.position.y = lerp(Y_OFF - tDisp * H, -H / 2, ov);
     stars.rotation.y = -tDisp * 0.9;
     stars.rotation.x = 0.2;
-    if (!prefersReduced) planet.rotation.y += dt * 0.05;
+    if (!prefersReduced) planet.rotation.y = spin * 0.05;
     pointUniforms.uNow.value = lerp(tDisp, 1, ov);
     pointUniforms.uFocus.value = focusF;
     return tG;
@@ -200,8 +202,11 @@ export function createScene({ canvas, events, reduced, onLost }) {
 
   function draw(now, force) {
     const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
+    const lastFrame0 = lastFrame;
     lastFrame = now;
-    if (!prefersReduced) time += dt;
+    // Slow clocks use real elapsed time, so a slow idle tick keeps the same speed.
+    const real = Math.min(1, Math.max(0, (now - lastFrame0) / 1000));
+    if (!prefersReduced) { time += real; spin += real; }
     planetState.uniforms.uTime.value = time;
     const wasMoving = glider.moving;
     pose(now, dt);
@@ -223,8 +228,10 @@ export function createScene({ canvas, events, reduced, onLost }) {
     const busy = glider.moving || drag !== 0 || intro < 1 || Math.abs(openT - openGoal) > 0.002
       || Math.abs(focusF - idx) > 0.002 || Math.abs((idx === last ? 1 : 0) - ov) > 0.002 || stateBusy;
     if (prefersReduced && !busy && now - lastDraw < 1000) return;
-    // Calm idle: about 30 frames a second when nothing is travelling.
-    if (!prefersReduced && !busy && now - lastDraw < 30) return;
+    // Full rate while something is moving or has just moved; after about 3 s
+    // of stillness, a slow tick (about 10 a second) for the idle planet turn.
+    if (busy) lastActive = now;
+    if (!prefersReduced && !busy && now - lastActive > 3000 && now - lastDraw < 100) return;
     lastDraw = now;
     draw(now);
   }
