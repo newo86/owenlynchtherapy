@@ -1,0 +1,145 @@
+{
+  "generatedFor": 2026,
+  "events": [
+    {
+      "id": "earth-forms",
+      "title": "Earth forms",
+      "yearsAgo": 4540000000,
+      "endYearsAgo": null,
+      "dateLabel": "4.54 billion years ago",
+      "caption": "Scientists estimate that Earth formed about 4.54 billion years ago, from dust and gas left over when the Sun was born. The young planet was so hot that its surface was molten rock.",
+      "earthState": "molten",
+      "approximate": false
+    },
+    {
+      "id": "moon-forms",
+      "title": "The Moon forms",
+      "yearsAgo": 4500000000,
+      "endYearsAgo": null,
+      "dateLabel": "About 4.5 billion years ago",
+      "caption": "Most scientists think a young Earth was hit by an object about the size of Mars. Debris from the collision gathered in orbit and formed the Moon. This is the leading theory, not settled fact.",
+      "earthState": "molten",
+      "approximate": true
+    },
+    {
+      "id": "first-single-celled-life",
+      "title": "First single-celled life",
+      "yearsAgo": 3500000000,
+      "endYearsAgo": null,
+      "dateLabel": "About 3.5 billion years ago",
+      "caption": "The oldest widely accepted fossils are tiny single-celled organisms, called prokaryotes, that have no nucleus. They lived in the oceans, and for a long time they were the only life on Earth. Some scientists think life may be older, but that evidence is disputed.",
+      "earthState": "ocean",
+      "approximate": true
+    },
+    {
+      "id": "oxygen-builds-up",
+      "title": "Oxygen builds up",
+      "yearsAgo": 2400000000,
+      "endYearsAgo": null,
+      "dateLabel": "About 2.4 billion years ago",
+      "caption": "Microbes called cyanobacteria release oxygen as a by-product of photosynthesis, which uses sunlight to make food. Over a long period the gas builds up in the air. Scientists call this the Great Oxidation Event, and it changed the planet's chemistry.",
+      "earthState": "rust",
+      "approximate": true
+    },
+    {
+      "id": "first-cells-with-a-nucleus",
+      "title": "First cells with a nucleus",
+      "yearsAgo": 2000000000,
+      "endYearsAgo": null,
+      "dateLabel": "About 2 billion years ago",
+      "caption": "Eukaryotes are cells with a nucleus, a sealed inner compartment that holds their genetic material. All animals, plants and fungi are made of them, and so are we. Scientists debate the exact date, so treat this one as a rough estimate.",
+      "earthState": "rust",
+      "approximate": true
+    },
+    {
+      "id": "complex-multicellular-life",
+      "title": "Complex multicellular life",
+      "yearsAgo": 600000000,
+      "endYearsAgo": null,
+      "dateLabel": "About 600 million years ago",
+      "caption": "Multicellular life means living things made of many cells. Around 600 million years ago, soft-bodied creatures appear in the seas, some shaped like fronds or quilted discs. Scientists still debate how these creatures were related to animals alive today.",
+      "earthState": "ice",
+      "approximate": true
+    },
+    {
+      "id": "cambrian-explosion",
+      "title": "Cambrian explosion",
+      "yearsAgo": 540000000,
+      "endYearsAgo": null,
+      "dateLabel": "540 million years ago",
+      "caption": "Around 540 million years ago, many animals with shells and skeletons first appear in the fossil record. This burst of variety is called the Cambrian explosion. It unfolded over roughly 20 million years, which is fast by geological standards.",
+      "earthState": "shallow-seas",
+      "approximate": false
+    },
+    {
+      "id": "age-of-dinosaurs",
+      "title": "Age of dinosaurs",
+      "yearsAgo": 230000000,
+      "endYearsAgo": 66000000,
+      "dateLabel": "230 to 66 million years ago",
+      "caption": "Dinosaurs appear in the fossil record about 230 million years ago and spread across the land for more than 150 million years. Most die out 66 million years ago, when a huge asteroid is widely thought to have struck Earth. Birds are their living descendants.",
+      "earthState": "green",
+      "approximate": false
+    },
+    {
+      "id": "first-hominins",
+      "title": "First hominins",
+      "yearsAgo": 7000000,
+      "endYearsAgo": null,
+      "dateLabel": "About 7 million years ago",
+      "caption": "Hominins are the group that includes modern humans and our closest extinct relatives. The earliest candidates come from Africa, and they probably walked upright on two legs. Scientists still debate which fossils belong at the very start of the family.",
+      "earthState": "modern",
+      "approximate": true
+    },
+    {
+      "id": "homo-sapiens",
+      "title": "Our species, Homo sapiens",
+      "yearsAgo": 300000,
+      "endYearsAgo": null,
+      "dateLabel": "About 300,000 years ago",
+      "caption": "Homo sapiens is the scientific name for our species, meaning 'wise human'. The oldest widely accepted fossils come from Morocco, at around 300,000 years old. Over the following tens of thousands of years, people spread across Africa and then the world.",
+      "earthState": "modern",
+      "approximate": true
+    },
+    {
+      "id": "farming-begins",
+      "title": "Farming begins",
+      "yearsAgo": 12000,
+      "endYearsAgo": null,
+      "dateLabel": "About 12,000 years ago",
+      "caption": "Around 12,000 years ago, people in several parts of the world begin to grow crops and keep animals. Settled farming lets communities grow larger and stay in one place. Scientists think it began independently in more than one region.",
+      "earthState": "modern",
+      "approximate": true
+    },
+    {
+      "id": "writing-is-invented",
+      "title": "Writing is invented",
+      "yearsAgo": 5200,
+      "endYearsAgo": null,
+      "dateLabel": "About 5,200 years ago",
+      "caption": "Writing first appears in Mesopotamia, in what is now Iraq, where it is used to keep records of trade. Early writing used pictures, which slowly turned into symbols for sounds and words. Writing was also invented separately elsewhere, such as China and Central America.",
+      "earthState": "modern",
+      "approximate": true
+    },
+    {
+      "id": "industrial-revolution",
+      "title": "The industrial revolution",
+      "yearsAgo": 250,
+      "endYearsAgo": null,
+      "dateLabel": "About 250 years ago",
+      "caption": "Machines powered by coal and steam begin to change how goods are made, starting in Britain. Factories and cities grow quickly as people move from farms to work in them. Burning coal starts to add carbon dioxide, a heat-trapping gas, to the air.",
+      "earthState": "lit",
+      "approximate": true
+    },
+    {
+      "id": "anthropocene",
+      "title": "The Anthropocene",
+      "yearsAgo": 76,
+      "endYearsAgo": null,
+      "dateLabel": "Since about 1950",
+      "caption": "The Anthropocene is a proposed name for the time in which humans shape the planet's land, seas and air. Many scientists use the word informally, but it is not an official geological epoch. In 2024, a proposal to adopt it as one was rejected.",
+      "earthState": "lit",
+      "approximate": true
+    }
+  ]
+}
