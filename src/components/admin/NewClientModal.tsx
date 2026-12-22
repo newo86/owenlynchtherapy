@@ -315,7 +315,8 @@ export function NewClientModal({ asModal = false, initialClientName, onClose, on
             copied={copiedKey === 'intake'}
             onCopy={() => copy(generated.url, 'intake')}
           />
-          {generated.paymentLinkUrl && (
+          {/* Stripe only where there is no Revolut link, the same rule as the emails. */}
+          {!PRACTICE.revolutLink && generated.paymentLinkUrl && (
             <LinkRow
               label="Stripe payment link"
               value={generated.paymentLinkUrl}

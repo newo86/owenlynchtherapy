@@ -46,11 +46,10 @@ export function SendReminderModal({ session: initialSession, client, onClose, on
   const [channel, setChannel] = useState<'email' | null>(null);
   // Mirror of the server-side logic in lib/sendSessionReminder.ts so the
   // practitioner can see what the email will contain before sending.
-  // Payment: Revolut is the main "Pay for your session" button when a Revolut
-  // link is set (lib/emailTemplates.ts buildReminderHtml), with a small
-  // "pay by card" Stripe line underneath; otherwise Stripe is the button.
+  // Payment: the "Pay for your session" button is Revolut when a Revolut link is
+  // set (lib/emailTemplates.ts buildReminderHtml), otherwise Stripe.
   const payment = PRACTICE.revolutLink
-    ? 'your Revolut payment link (with a small "pay by card" option underneath)'
+    ? 'your Revolut payment link'
     : 'the Stripe payment link';
   const place = session.session_format === 'online'
     ? 'Says the video link is in their calendar invite'
