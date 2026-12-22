@@ -22,7 +22,7 @@ const noCache = { 'Cache-Control': 'no-store, no-cache' };
 type SessionRowDb = PromptSession & {
   client_id: string;
   receipt_sent_at: string | null;
-  clients: { full_name: string; email: string | null } | null;
+  clients: { full_name: string; email: string | null; is_low_cost?: boolean | null } | null;
 };
 
 export async function GET(req: NextRequest) {
@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
   const now = new Date();
   const since = new Date(now.getTime() - PROMPT_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
   const { data: sessions, error } = await fetchPromptSessions(
-    'id, session_date, status, payment_status, fee, client_id, receipt_sent_at, clients(full_name, email)',
+    'id, session_date, status, payment_status, fee, client_id, receipt_sent_at, clients(full_name, email, is_low_cost)',
     since, now.toISOString());
   if (error) {
     console.error('[payment-prompts] sessions query failed:', dbError(error));
@@ -80,6 +80,7 @@ export async function GET(req: NextRequest) {
       label: promptLabel({ full_name: s.clients?.full_name ?? '' }),
       client_name: s.clients?.full_name ?? '',
       client_email: s.clients?.email ?? null,
+      client_low_cost: Boolean(s.clients?.is_low_cost),
       receipt_sent_at: s.receipt_sent_at ?? null,
       snoozed: Boolean(until && new Date(until).getTime() > now.getTime()),
       receipt_failed: false,
@@ -94,6 +95,7 @@ export async function GET(req: NextRequest) {
       label: promptLabel({ full_name: f.clients?.full_name ?? '' }),
       client_name: f.clients?.full_name ?? '',
       client_email: f.clients?.email ?? null,
+      client_low_cost: false,
       receipt_sent_at: null,
       snoozed: false,
       receipt_failed: true,

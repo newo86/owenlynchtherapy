@@ -5,7 +5,8 @@
 // sessions/update (move), questionnaires/send (forms), mark-paid and
 // mark-attended (with how they paid), SendReminderModal (its own preview and
 // confirm), send-receipt, sessions/delete (the record is kept, status cancelled).
-// Every email to a client waits for an explicit tap that names the address;
+// Every email to a client waits for an explicit tap that names the address
+// (the line above "Mark paid & email receipt", or the receipt and forms steps);
 // opening a page or choosing an option emails nobody.
 
 import { useEffect, useId, useRef, useState } from 'react';
@@ -16,6 +17,8 @@ import { adminFetch, displayFee } from '../api';
 import { SessionDoneOptions, type SessionDoneChoice } from '../SessionDoneOptions';
 import { SendReminderModal } from '../SendReminderModal';
 import { PayHow } from '../PayHow';
+import { MarkPaidChoice, markPaidSub } from '../MarkPaidChoice';
+import { receiptFailedText } from '@/lib/paidAction';
 import { PaidAmount, paidAmountCents } from '../PaidAmount';
 import { defaultPayChoice, type PayChoice } from '../paymentMethods';
 import { clockTime, dublinYmd, firstName, longDay, shortDay } from '../desktopToday';
@@ -182,12 +185,25 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
     } catch { offline(); } finally { setBusy(false); setConfirmForms(false); }
   }
 
-  async function markPaid() {
+  async function markPaid(sendReceipt: boolean) {
     setBusy(true); setMsg(null);
     try {
-      const { res, json } = await post('/api/admin/mark-paid', { session_id: session.id, paid_via: payVia, ...(amountCents !== null ? { amount_eur: amountCents / 100 } : {}) });
+      const { res, json } = await post('/api/admin/mark-paid', { session_id: session.id, paid_via: payVia, ...(amountCents !== null ? { amount_eur: amountCents / 100 } : {}), ...(sendReceipt ? { send_receipt: true } : {}) });
       if (!res.ok) { fail(json); return; }
       onChanged();
+      if (sendReceipt) {
+        if (json.receipt_sent) {
+          // No Undo: the receipt can't be called back. "Mark as not paid" is still on the page.
+          onToast(`Marked paid (${PAY_LABEL[payVia]}) and receipt emailed: ${first}.`);
+          onClose();
+        } else {
+          // Stay on the page, which now shows "No receipt sent" and "Email receipt".
+          const text = receiptFailedText(json.receipt_error);
+          setMsg({ ok: false, text });
+          onToast(text, undefined, true);
+        }
+        return;
+      }
       onToast(`Marked paid (${PAY_LABEL[payVia]}): ${first}. No receipt emailed.`, async () => {
         await post('/api/admin/mark-paid', { session_id: session.id, action: 'unmark' });
         onChanged();
@@ -221,6 +237,12 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
       if (choice.record_payment && json.paid) parts.push('payment recorded');
       if (json.receipt_sent) parts.push('receipt emailed');
       onChanged();
+      if (choice.send_receipt && json.paid && !json.receipt_sent) {
+        const text = receiptFailedText(undefined, choice.record_payment ? 'Marked attended and paid' : 'Marked attended');
+        setMsg({ ok: false, text });
+        onToast(text, undefined, true);
+        return;
+      }
       onToast(`${parts.join(', ')}: ${first}.`);
       onClose();
     } catch { offline(); } finally { setBusy(false); }
@@ -307,11 +329,11 @@ export function PhoneSessionPage({ session, client, initialOption, free, onClose
               {!viaStripe && <button type="button" className="ph-quiet" disabled={busy} onClick={() => void markUnpaid()}>Mark as not paid</button>}
             </PhoneOpt>
           ) : canMarkPaid && (
-            <PhoneOpt icon={<IconMoney />} title="Mark as paid" sub={`${fee} · no receipt is emailed`} open={openOpt === 'paid'} onToggle={() => toggle('paid')} headRef={reg('paid')}>
+            <PhoneOpt icon={<IconMoney />} title="Mark as paid" sub={markPaidSub(client, session.receipt_sent_at, fee)} open={openOpt === 'paid'} onToggle={() => toggle('paid')} headRef={reg('paid')}>
               <PayHow value={payVia} onChange={setPayVia} disabled={busy} />
               <PaidAmount phone open={amountOpen} text={amountText} onOpen={setAmountOpen} onText={setAmountText} usualCents={session.fee} disabled={busy} />
-              <button type="button" className="ph-do" disabled={busy || (amountOpen && amountCents === null)} onClick={() => void markPaid()}>{busy ? 'Saving…' : amountOpen && amountCents === null ? 'Mark as paid' : `Mark ${amountCents !== null ? displayFee(amountCents) : fee} as paid`}</button>
-              <p className="ph-note">No email goes to <span className="pii">{first}</span>.</p>
+              <MarkPaidChoice phone client={client} receiptSentAt={session.receipt_sent_at} amountCents={amountCents ?? session.fee}
+                busy={busy} amountBad={amountOpen && amountCents === null} onPay={send => void markPaid(send)} />
             </PhoneOpt>
           )}
           {!paid && canMarkPaid && prompt.inPrompt && (prompt.snoozed

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { paymentDaysAfterSession, scorePair } from './statementMatch';
+import { paymentDaysAfterSession, scorePair, looksLikePersonTransfer } from './statementMatch';
 import { Upload, X } from 'lucide-react';
 import { adminFetch, displayFee, formatDateTime, dedupeSessions } from './api';
 import type { ClientRow, SessionRow } from './types';
@@ -118,11 +118,12 @@ function nameMatches(clientName: string, description: string): boolean {
   const desc = ' ' + norm(description) + ' ';
   if (tokens.length === 0) return false;
   // Full match: every name token appears in the description.
-  if (tokens.every(t => desc.includes(' ' + t + ' ') || desc.includes(' ' + t))) return true;
+  // Whole words only: "Ann Lee" must not match "Anne Leeson".
+  if (tokens.every(t => desc.includes(' ' + t + ' '))) return true;
   // Bank-style "J Smith": first initial + surname.
   const surname = tokens[tokens.length - 1];
   const initial = tokens[0][0];
-  return desc.includes(' ' + surname) && new RegExp(`(^| )${initial}[a-z]* `).test(desc);
+  return desc.includes(' ' + surname + ' ') && new RegExp(`(^| )${initial}[a-z]* `).test(desc);
 }
 
 export function StatementImport({ clients, onReload }: Props) {
@@ -130,13 +131,14 @@ export function StatementImport({ clients, onReload }: Props) {
   const [open, setOpen] = useState(false);
   const [matches, setMatches] = useState<Match[]>([]);
   const [unmatched, setUnmatched] = useState<Txn[]>([]);
+  const [ignoredCount, setIgnoredCount] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [parseError, setParseError] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
   const [result, setResult] = useState<string | null>(null);
 
   function reset() {
-    setMatches([]); setUnmatched([]); setSelected(new Set());
+    setMatches([]); setUnmatched([]); setIgnoredCount(0); setSelected(new Set());
     setParseError(null); setResult(null);
   }
 
@@ -205,6 +207,7 @@ export function StatementImport({ clients, onReload }: Props) {
     const found: Match[] = [];
     const usedSessions = new Set<string>();
     const leftovers: Txn[] = [];
+    let otherCount = 0;
     for (const txn of txns) {
       // Exact amount, inside the payment window (statementMatch.ts); prefer
       // the name, then the usual date range, then the nearest session.
@@ -222,13 +225,16 @@ export function StatementImport({ clients, onReload }: Props) {
       if (best) {
         usedSessions.add(best.s.id);
         found.push({ txn, session: best.s, client: best.c, confident: best.confident });
-      } else {
+      } else if (looksLikePersonTransfer(txn.description)) {
         leftovers.push(txn);
+      } else {
+        otherCount++;
       }
     }
 
     setMatches(found);
     setUnmatched(leftovers);
+    setIgnoredCount(otherCount);
     // Pre-tick only the confident (name+amount+date) matches.
     setSelected(new Set(found.filter(m => m.confident).map(m => m.session.id)));
   }
@@ -288,7 +294,7 @@ export function StatementImport({ clients, onReload }: Props) {
             <p style={{ fontSize: 13, color: 'var(--sd-rail)', margin: 0, fontWeight: 500 }}>{result}</p>
           )}
 
-          {!parseError && !result && matches.length === 0 && unmatched.length === 0 && (
+          {!parseError && !result && matches.length === 0 && unmatched.length === 0 && ignoredCount === 0 && (
             <p style={{ fontSize: 13, color: 'var(--ink-muted)', margin: 0 }}>Reading statement…</p>
           )}
 
@@ -360,11 +366,18 @@ export function StatementImport({ clients, onReload }: Props) {
             </>
           )}
 
-          {!result && unmatched.length > 0 && (
+          {!result && matches.length === 0 && unmatched.length === 0 && ignoredCount > 0 && (
+            <p style={{ fontSize: 13, color: 'var(--ink-muted)', margin: 0 }}>
+              No payments from clients matched an unpaid session.
+            </p>
+          )}
+
+          {!result && (unmatched.length > 0 || ignoredCount > 0) && (
             <div style={{ marginTop: 14 }}>
+              {unmatched.length > 0 && <>
               <p style={{ fontSize: 12, color: 'var(--ink-muted)', margin: '0 0 6px' }}>
-                {unmatched.length} incoming payment{unmatched.length === 1 ? '' : 's'} didn&apos;t
-                match any unpaid session (left for you):
+                {unmatched.length} transfer{unmatched.length === 1 ? '' : 's'} from people
+                didn&apos;t match an unpaid session (left for you):
               </p>
               <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: 'var(--ink-muted)' }}>
                 {unmatched.slice(0, 8).map((t, i) => (
@@ -375,6 +388,13 @@ export function StatementImport({ clients, onReload }: Props) {
                 ))}
                 {unmatched.length > 8 && <li>…and {unmatched.length - 8} more</li>}
               </ul>
+              </>}
+              {ignoredCount > 0 && (
+                <p style={{ fontSize: 12, color: 'var(--ink-muted)', margin: '6px 0 0' }}>
+                  {ignoredCount} other incoming item{ignoredCount === 1 ? '' : 's'} (top-ups,
+                  withdrawals, refunds) skipped.
+                </p>
+              )}
             </div>
           )}
         </div>

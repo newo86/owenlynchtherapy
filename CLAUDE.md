@@ -97,6 +97,7 @@ Source: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering
   `seriesInterval.ts` ("How often" change), `generateReceiptPDF.ts`,
   `sendReceiptEmail.ts`, `closeOutSession.ts` (shared "Session done" close-out),
   `paymentPrompts.ts` ("Did they pay?" rules), `signingKeys.ts`, `practiceSettings.ts`
+- Mark paid + receipt: `src/lib/paidAction.ts` (the one "which button is main" rule: "Mark paid & email receipt", except low cost / no email / already sent), `MarkPaidChoice.tsx` (desktop panel, phone session page, row menu), `send_receipt: true` on `api/admin/mark-paid`
 - "Did they pay?": `api/admin/payment-prompts` (+ `/run` cron), card
   `PaymentPromptsCard.tsx` + `PaymentPromptsPanel.tsx`; read-only
   `api/admin/schedule-snapshot` (bearer `SCHEDULE_READ_TOKEN`); dev-only

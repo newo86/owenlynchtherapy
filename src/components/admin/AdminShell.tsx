@@ -267,7 +267,7 @@ export function AdminShell() {
   );
 
   return (
-    <OpenSessionContext.Provider value={isPhone ? null : id => sp.open(id)}>
+    <OpenSessionContext.Provider value={isPhone ? null : (id, option) => sp.open(id, option)}>
     <div className={`admin-root${privacy ? ' is-private' : ''}`}>
       <div className="admin-bg-shapes" aria-hidden>
         <div className="admin-blob admin-blob-1" />
