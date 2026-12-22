@@ -61,9 +61,7 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
       </Bullet>
       <Bullet>
         Payment information: session fees, whether a session has been paid and
-        how (Revolut transfer, cash or card). Revolut transfers go directly to my
-        account, and card payments are processed by Stripe. I never see or store
-        your card details
+        how (for example, by Revolut or cash). I do not store your card details
       </Bullet>
       <Bullet>
         Your agreement: a record of when you agreed to my therapeutic agreement
@@ -122,10 +120,6 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
         Online sessions are conducted via {PRACTICE.telehealthPlatform}, an
         encrypted video service, subject to the provider&rsquo;s privacy terms
       </Bullet>
-      <Bullet>
-        Payment processing is handled by Stripe, which is PCI DSS compliant.
-        I do not store your card details
-      </Bullet>
       <Bullet>Emails such as reminders and receipts are sent via Resend</Bullet>
       <Bullet>The website is hosted on Vercel</Bullet>
       <Bullet>
@@ -140,9 +134,20 @@ export async function generatePrivacyPolicyPDF(): Promise<Buffer> {
       <P>
         I have a data-processing agreement with each of these providers, which
         means they may use your information only to provide their service to me.
-        Stripe is also responsible in its own right for the payment details it
-        handles. Some of these providers are based in the United States; where
-        your information leaves the EU, it is protected by the safeguards GDPR
+      </P>
+      <P>
+        Most payments are made through Revolut, which handles your payment
+        details under its own privacy policy. I keep a record that you paid,
+        when, how and how much, and for past Stripe payments, Stripe&rsquo;s
+        reference number. I do not store your card details. I no longer offer
+        card payments through Stripe. If you have paid that way, Stripe still
+        holds a record of the payment. I have a data-processing agreement with
+        Stripe, and it is also responsible in its own right for the payment
+        details it handles.
+      </P>
+      <P>
+        Some of these providers are based in the United States; where your
+        information leaves the EU, it is protected by the safeguards GDPR
         requires, such as the EU-US Data Privacy Framework or standard contractual
         clauses.
       </P>
