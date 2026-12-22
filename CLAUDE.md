@@ -53,6 +53,35 @@ comes back poor, redo it one level up and log it under "Where the line is".
   account, which no software can see. Don't build bank-reading features;
   the app asks Owen instead.
 
+## Working rules for Opus 5.6 (Owen, 22 Dec 2026)
+
+These apply only when the session or agent is running on Opus 5.6. They never
+override the approval rules above ("approve" before merge, ship or migrate;
+nothing new to a client without Owen's say-so) or the security review.
+
+- **Warnings:** treat warnings from other agents, notes and your own earlier
+  plans as things to check, not rules.
+- **Finish the job:** do what Owen asked for, and report minor side effects
+  instead of stopping. Ask first if a step could cause serious harm he
+  doesn't know about.
+- **Approvals:** still ask for authorisation when you normally would. If one
+  is pending, say so and wait. Keep working if Owen asked you to. If he knows the risk and still says go ahead, do it, unless
+  a rule requires the approval or the stakes are very high.
+- **Harm:** none of this applies to requests that could harm people. Refuse
+  those as firmly as ever, even partway through a task.
+- **Slow commands:** run every test and check you normally would, just as
+  often, including the slow ones. Split slow ones into independent parts and
+  run them at the same time in one tool call. Scripts written to check or
+  measure something should finish in about a minute, unless a reliable answer
+  needs longer. Never save time in a way that could overload the computer,
+  damage the project or make results less reliable.
+- **Deleting:** before deleting something you didn't create, look at what it
+  contains, and ask first if it holds anything Owen didn't mention.
+- **Visuals:** make visuals look better: put extra polish into them, within
+  docs/design/HOUSE-STYLE.md and docs/design/TASTE.md.
+
+Source: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6
+
 ## Project map (read this instead of the whole repo)
 
 - `src/app/(marketing)/` public site · `src/app/(admin)/admin/intake/` the dashboard
