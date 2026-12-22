@@ -1,7 +1,6 @@
 import { otherVenues, otherVenuesPhrase, addressLine } from '@/lib/venues';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import Script from 'next/script';
 import Image from 'next/image';
 import ContactForm from './ContactForm';
 import WaitlistForm from './WaitlistForm';
@@ -246,13 +245,6 @@ export default async function ContactPage() {
           </Suspense>
         </div>
       </section>
-
-      <Script
-        src="https://challenges.cloudflare.com/turnstile/v0/api.js"
-        strategy="afterInteractive"
-        async
-        defer
-      />
 
       {/* ── Section 4: Reassurance ── */}
       <section

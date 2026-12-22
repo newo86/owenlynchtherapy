@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useActionState, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import Script from 'next/script';
 import { unstable_rethrow, useSearchParams } from 'next/navigation';
 import { submitContactForm } from './actions';
 import {
@@ -117,14 +118,15 @@ function Fields({ turnstileSiteKey }: { turnstileSiteKey?: string }) {
   const alertRef = useRef<HTMLDivElement>(null);
   const widgetRef = useRef<HTMLDivElement>(null);
 
-  // The script only finds widgets present when it first loads, so draw it here
-  // when arriving from another page.
-  useEffect(() => {
+  // Drawn by us once the script is ready (it is told not to look for widgets
+  // itself): the form is in the static HTML, and a widget added before React
+  // has taken over would make it throw the page away and start again.
+  const drawWidget = () => {
     const el = widgetRef.current;
     if (el && turnstileSiteKey && el.childElementCount === 0) {
       window.turnstile?.render(el, { sitekey: turnstileSiteKey, theme: 'light' });
     }
-  }, [turnstileSiteKey]);
+  };
 
   useEffect(() => {
     if (state === initialContactState) return;
@@ -224,7 +226,16 @@ function Fields({ turnstileSiteKey }: { turnstileSiteKey?: string }) {
         </div>
 
         {turnstileSiteKey && (
-          <div ref={widgetRef} id="contact-turnstile" className="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="light" />
+          <>
+            <div ref={widgetRef} id="contact-turnstile" />
+            {/* onReady runs on first load and again each time the form appears */}
+            <Script
+              id="turnstile"
+              src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+              strategy="afterInteractive"
+              onReady={drawWidget}
+            />
+          </>
         )}
 
         <button
