@@ -1,11 +1,4 @@
-import { createHash } from 'node:crypto';
 import { matchOneActiveClient, type MappedEvent } from '@/lib/calendarSync';
-
-/** Resend idempotency keys must be 1-256 characters, so ids are hashed. */
-export function paymentPromptIdempotencyKey(sessionIds: string[], hourBucket: number): string {
-  const digest = createHash('sha256').update([...sessionIds].sort().join(',')).digest('hex');
-  return `payprompt:${digest}:${hourBucket}`;
-}
 
 const SAFE_LABEL = /^[\p{L}][\p{L}\p{M}'’ -]*(?: \p{L}\.)?$/u;
 

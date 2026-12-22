@@ -81,7 +81,7 @@ export function attentionNotices(
   if (unpaid.length > 0) out.push({
     key: 'unpaid', count: unpaid.length, action: 'Open Money',
     line: `${unpaid.length} past ${plural(unpaid.length, 'session', 'sessions')} not marked paid.`,
-    hint: `${displayFee(unpaidCents)} in all · older than a week, so no prompt is coming`,
+    hint: `${displayFee(unpaidCents)} in all · older than two weeks, so no prompt is coming`,
     short: `${unpaid.length} older, not marked paid · ${displayFee(unpaidCents)}`,
   });
   if (receipts.length > 0) out.push({

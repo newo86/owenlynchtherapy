@@ -20,6 +20,7 @@ export const demoPrompts: PaymentPromptItem[] = [
     label: 'Ciara S.',
     client_name: 'Ciara Sample',
     client_email: 'ciara@example.com',
+    client_low_cost: true,
     receipt_sent_at: null,
     snoozed: false,
   },

@@ -42,7 +42,7 @@ export function MarkPaidChoice({ client, receiptSentAt, amountCents, busy, amoun
     <>
       <p className={note}>
         {primaryEmails ? <>Records {amount} as paid and emails the receipt to {address}.</>
-          : reason === 'low_cost' ? <>Records {amount} as paid. Low-cost client, so no receipt unless you choose it. A receipt would go to {address}.</>
+          : reason === 'low_cost' ? <>Records {amount} as paid. No receipt for low-cost clients unless you want one; it would go to {address}.</>
             : reason === 'no_email' ? <>Records {amount} as paid. No email address on file, so no receipt can be sent.</>
               : <>Records {amount} as paid. A receipt already went{receiptSentAt ? ` on ${formatShortDay(receiptSentAt)}` : ''}, so none is sent.</>}
       </p>
@@ -56,5 +56,5 @@ export function MarkPaidChoice({ client, receiptSentAt, amountCents, busy, amoun
 export function markPaidSub(client: Props['client'], receiptSentAt: string | null | undefined, fee: string): string {
   const { action, reason } = defaultPaidAction(client, { receipt_sent_at: receiptSentAt });
   if (action === 'paid_receipt') return `${fee} · and email the receipt`;
-  return `${fee} · ${reason === 'no_email' ? 'no email on file' : reason === 'already_sent' ? 'receipt already sent' : 'low cost, no receipt'}`;
+  return `${fee} · ${reason === 'no_email' ? 'no email on file' : reason === 'already_sent' ? 'receipt already sent' : 'low-cost, no receipt by default'}`;
 }

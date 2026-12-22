@@ -59,7 +59,7 @@ export function SessionDoneOptions({ session, client, busy, onChoose, onCancel, 
   const note = (text: React.ReactNode) => (
     <p className={panel ? 'dt-hint' : undefined} style={panel ? undefined : { margin: 0, fontSize: 10.5, color: 'var(--ink-muted)' }}>{text}</p>
   );
-  const emailNote = canEmail ? note(<>A receipt goes to <span className="pii">{client.email}</span> only if the button says so.</>)
+  const emailNote = canEmail ? note(<>Receipts go to <span className="pii">{client.email}</span>.</>)
     : reason === 'no_email' ? note('No email address on file, so no receipt can be sent.')
       : reason === 'already_sent' && !isPaid ? note('A receipt already went for this session.') : null;
   const paidWords = isLowCost ? `Done, cash received (${fee})` : `Done, paid ${fee}`;

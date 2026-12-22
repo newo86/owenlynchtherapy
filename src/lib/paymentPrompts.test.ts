@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  sessionsNeedingPrompt, nextMorning, promptLabel, withinSendingHours,
+  sessionsNeedingPrompt, nextMorning, promptLabel, withinSendingHours, isWeeklyDigestTime, dublinIsoWeek,
   type PromptSession, type PromptRow,
 } from './paymentPrompts';
 
@@ -24,8 +24,8 @@ describe('sessionsNeedingPrompt', () => {
   it('ignores sessions still in progress or in the future', () => {
     expect(sessionsNeedingPrompt([sess('a', '2026-12-02T17:30:00Z'), sess('b', '2026-12-03T16:00:00Z')], [], now)).toHaveLength(0);
   });
-  it('ignores sessions that started more than 7 days ago', () => {
-    expect(sessionsNeedingPrompt([sess('old', '2026-11-24T16:00:00Z'), sess('ok', '2026-11-26T16:00:00Z')], [], now).map(s => s.id)).toEqual(['ok']);
+  it('covers 14 days: an 8-day-old session is in, a 15-day-old one is not', () => {
+    expect(ids(sessionsNeedingPrompt([sess('old', '2026-11-17T16:00:00Z'), sess('ok', '2026-11-24T16:00:00Z')], [], now))).toEqual(['ok']);
   });
   it('scheduled, attended, no-show and late cancellations; never free or waived ones', () => {
     const list = [
@@ -116,5 +116,31 @@ describe('withinSendingHours', () => {
     expect(withinSendingHours(new Date('2026-07-10T06:59:00Z'))).toBe(false); // 07:59 IST
     expect(withinSendingHours(new Date('2026-07-10T07:00:00Z'))).toBe(true);
     expect(withinSendingHours(new Date('2026-07-10T21:00:00Z'))).toBe(false); // 22:00 IST
+  });
+});
+
+describe('isWeeklyDigestTime', () => {
+  const at = (iso: string) => isWeeklyDigestTime(new Date(iso));
+  it('starts at 10:00 Dublin on Sunday in winter (UTC+0)', () => {
+    expect(at('2026-12-06T09:59:00Z')).toBe(false);
+    expect(at('2026-12-06T10:00:00Z')).toBe(true);
+    expect(at('2026-12-06T21:59:00Z')).toBe(true);
+    expect(at('2026-12-06T22:00:00Z')).toBe(false);
+  });
+  it('starts at 10:00 Dublin on Sunday in summer (UTC+1)', () => {
+    expect(at('2026-07-12T08:59:00Z')).toBe(false);
+    expect(at('2026-07-12T09:00:00Z')).toBe(true);
+  });
+  it('is never true on another day', () => {
+    expect(at('2026-12-05T12:00:00Z')).toBe(false); // Saturday
+    expect(at('2026-12-07T12:00:00Z')).toBe(false); // Monday
+  });
+});
+
+describe('dublinIsoWeek', () => {
+  it('names the ISO week the Sunday closes, including across New Year', () => {
+    expect(dublinIsoWeek(new Date('2026-12-20T10:00:00Z'))).toBe('2026-W51');
+    expect(dublinIsoWeek(new Date('2027-01-03T10:00:00Z'))).toBe('2026-W53');
+    expect(dublinIsoWeek(new Date('2027-01-10T10:00:00Z'))).toBe('2027-W01');
   });
 });

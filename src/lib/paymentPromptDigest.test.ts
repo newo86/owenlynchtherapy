@@ -20,4 +20,15 @@ describe('payment prompt digest', () => {
   it('after a receipt already went, says so', () => {
     expect(build({ canEmailReceipt: false, receiptAlreadySent: true })).toContain('A receipt already went.');
   });
+  it('puts plain Paid first when that is the main choice', () => {
+    const html = build({ canEmailReceipt: true, plainPaidFirst: true });
+    expect(html.indexOf('Paid, no receipt')).toBeLessThan(html.indexOf('Paid, email receipt'));
+    const usual = build({ canEmailReceipt: true });
+    expect(usual.indexOf('Paid, email receipt')).toBeLessThan(usual.indexOf('Paid, no receipt'));
+  });
+  it('does not promise to ask tomorrow', () => {
+    const html = build({ canEmailReceipt: true });
+    expect(html).not.toMatch(/tomorrow/i);
+    expect(html).toContain('next Sunday');
+  });
 });
