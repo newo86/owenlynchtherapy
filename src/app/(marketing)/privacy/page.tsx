@@ -71,7 +71,7 @@ export default async function PrivacyPage() {
             <li className={li}><strong>Contact and waiting-list enquiries</strong>: your name, email and phone number, whether you&apos;d prefer online or in-person sessions, and anything you choose to tell me about what brings you to therapy, so I can reply to you. Waiting-list entries are kept only until you become a client, ask to be removed, or 12 months have passed since you joined or last told me you&apos;re still looking, whichever comes first.</li>
             <li className={li}><strong>Intake information</strong>: when you become a client you complete an intake form covering your contact details, relevant history and consent. This is clinical information and is treated with the highest level of care.</li>
             <li className={li}><strong>Questionnaires</strong>: during therapy I may send you an optional questionnaire, such as a values worksheet or a short form about how you would like therapy to work. Your answers are stored with your clinical record so we can talk them through together, and for the values worksheet I email you a copy of your own results. You never have to complete one.</li>
-            <li className={li}><strong>Session and payment records</strong>: appointment dates, attendance, cancellations, fees, whether and how you paid (Revolut transfer, cash or card) and receipts, kept because I am professionally and legally required to keep accurate records.</li>
+            <li className={li}><strong>Session and payment records</strong>: appointment dates, attendance, cancellations, fees, whether and how you paid (for example, by Revolut or cash) and receipts, kept because I am professionally and legally required to keep accurate records.</li>
             <li className={li}><strong>Your agreement</strong>: a record of when you agreed to my therapeutic agreement and this policy, kept with your clinical record.</li>
             <li className={li}><strong>Website analytics</strong>: Google Analytics and Vercel Web Analytics show me which pages are visited and roughly how people find the site. Google Analytics only runs if you accept cookies; it uses cookies and a random ID, so it is not anonymous, though it does not tell me who you are. Vercel&apos;s analytics uses no cookies. Private pages such as your intake form and agreement page are never tracked.</li>
           </ul>
@@ -92,12 +92,19 @@ export default async function PrivacyPage() {
             Records are stored in a private, access-controlled database hosted in
             Ireland, in the European Union (Supabase). Clinical notes are kept on paper only and are never
             stored digitally. My calendar and practice email run on Google Workspace.
-            Reminder and receipt emails are sent through Resend. Most clients pay by Revolut
-            transfer directly to my account, and I record only that you paid and how. Card
-            payments are processed by Stripe: your card details go directly to Stripe and are
-            never seen or stored by this practice. The website is hosted on Vercel. I have a data-processing agreement with each of these
-            providers, which means they may use your information only to provide their service to
-            me. Stripe is also responsible in its own right for the payment details it handles.
+            Reminder and receipt emails are sent through Resend. The website is hosted on
+            Vercel. I have a data-processing agreement with each of these providers, which means
+            they may use your information only to provide their service to me.
+          </p>
+          <p className={p}>
+            Most payments are made through Revolut, which handles your payment details under
+            its own privacy policy. I record only that you paid, how, and the amount, and I do
+            not store your card details. I no longer offer card payments through Stripe. If you
+            paid that way in the past, Stripe still holds a record of the payment. I have a
+            data-processing agreement with Stripe, and it is also responsible in its own right
+            for the payment details it handles.
+          </p>
+          <p className={p}>
             Some of these providers are based in the United States; where your information leaves
             the EU, it is protected by the safeguards GDPR requires, such as the EU-US Data Privacy
             Framework or standard contractual clauses. Your information is never sold or shared for
