@@ -7,6 +7,8 @@ import { useClock24 } from './clock24';
 import { adminFetch, formatTime, isSameDay, startOfWeek, dedupeSessions } from './api';
 import type { ClientRow, SessionRow, CalendarEvent, GcalRef } from './types';
 import { PRACTICE } from '@/practice.config';
+import { defaultPaidAction } from '@/lib/paidAction';
+import { useOpenSession } from './sessionOpen';
 
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -169,6 +171,7 @@ export function CalendarWeekGrid({
   clients, events, weekOffset, onClickSession, onScheduleDay, onReload, onReminderSession, onEditGcalEvent,
 }: CalendarWeekGridProps) {
   const h23 = useClock24();
+  const openSession = useOpenSession();
   const [openCardId, setOpenCardId] = useState<string | null>(null);
   const [busyDeleteId, setBusyDeleteId] = useState<string | null>(null);
   // Quick-pay tick: optimistic per-session paid override + a brief confirmation
@@ -267,8 +270,15 @@ export function CalendarWeekGrid({
     return o ? o === 'paid' : s.payment_status === 'paid';
   }
 
-  async function togglePaid(session: SessionRow) {
+  async function togglePaid(session: SessionRow, client: ClientRow) {
     const next: 'paid' | 'unpaid' = isPaid(session) ? 'unpaid' : 'paid';
+    // Where "Mark paid & email receipt" is the default, a tick has no room for
+    // the choice: open the session on it. Nothing is changed or sent by this.
+    if (next === 'paid' && openSession && defaultPaidAction(client, session).action === 'paid_receipt') {
+      setOpenCardId(null);
+      openSession(session.id, 'paid');
+      return;
+    }
     setPaidOverride(prev => ({ ...prev, [session.id]: next }));
     setFlash({ id: session.id, text: next === 'paid' ? 'Marked as paid' : 'Marked as unpaid' });
     setBusyPaidId(session.id);
@@ -446,7 +456,7 @@ export function CalendarWeekGrid({
                         )}
                         <button
                           className={`admin-event-action-btn${isPaid(e.session!) ? ' is-paid' : ''}`}
-                          onClick={ev => { ev.stopPropagation(); void togglePaid(e.session!); }}
+                          onClick={ev => { ev.stopPropagation(); void togglePaid(e.session!, e.client!); }}
                           disabled={busyPaidId === e.session!.id}
                           title={isPaid(e.session!) ? 'Paid — click to mark unpaid' : 'Mark as paid'}
                         >

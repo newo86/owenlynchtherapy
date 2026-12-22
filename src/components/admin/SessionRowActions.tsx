@@ -8,12 +8,15 @@
 // PayHow, OutcomeChooser), so nothing here is new behaviour.
 //
 // Email: only "Email receipt" (its step names the address and waits for a tap on
-// "Send receipt") and "Session done" (every choice says whether a receipt goes)
+// "Send receipt"), "Mark paid" (its step names the address above "Mark paid &
+// email receipt") and "Session done" (every choice says whether a receipt goes)
 // can email a client; "Remind" opens the reminder preview, which has its own
 // confirm. Choosing an item never sends anything by itself.
 
 import { useMemo, useState } from 'react';
 import { adminFetch, displayFee } from './api';
+import { MarkPaidChoice } from './MarkPaidChoice';
+import { receiptFailedText } from '@/lib/paidAction';
 import { PayHow } from './PayHow';
 import { defaultPayChoice, type PayChoice } from './paymentMethods';
 import { OutcomeChooser, type OutcomeDone } from './OutcomeChooser';
@@ -65,18 +68,22 @@ export function SessionRowActions({ session: s, client: c, onNote, onChanged, on
       const parts = ['Marked attended'];
       if (choice.record_payment && json.paid) parts.push('payment recorded');
       if (json.receipt_sent) parts.push('receipt emailed');
-      onNote({ text: `${first}: ${parts.join(', ')}.` });
+      if (choice.send_receipt && json.paid && !json.receipt_sent) {
+        onNote({ error: true, text: `${first}: ${receiptFailedText(undefined, choice.record_payment ? 'Marked attended and paid' : 'Marked attended')}` });
+      } else onNote({ text: `${first}: ${parts.join(', ')}.` });
       onChanged();
       return null;
     } catch { return NO_CONNECTION; } finally { setBusy(false); }
   }
 
-  async function markPaid(via: PayChoice): Promise<string | null> {
+  async function markPaid(via: PayChoice, sendReceipt: boolean): Promise<string | null> {
     setBusy(true);
     try {
-      const { res, json } = await post('/api/admin/mark-paid', { session_id: s.id, paid_via: via });
+      const { res, json } = await post('/api/admin/mark-paid', { session_id: s.id, paid_via: via, ...(sendReceipt ? { send_receipt: true } : {}) });
       if (!res.ok) return (json.error as string) ?? 'That did not work. Nothing was changed.';
-      onNote({ text: `${first}: marked paid (${PAY_LABEL[via]}). No receipt was emailed.` });
+      if (!sendReceipt) onNote({ text: `${first}: marked paid (${PAY_LABEL[via]}). No receipt was emailed.` });
+      else if (json.receipt_sent) onNote({ text: `${first}: marked paid (${PAY_LABEL[via]}) and the receipt was emailed.` });
+      else onNote({ error: true, text: `${first}: ${receiptFailedText(json.receipt_error)}` });
       onChanged();
       return null;
     } catch { return NO_CONNECTION; } finally { setBusy(false); }
@@ -123,7 +130,7 @@ export function SessionRowActions({ session: s, client: c, onNote, onChanged, on
         // Paid and receipted already: nothing left to choose, close it out.
         if (paid && s.receipt_sent_at) return { ...base, onSelect: () => void doneDirect() };
         return { ...base, view: api => <DoneStep s={s} c={c} busy={busy} api={api} onDone={done} /> };
-      case 'paid': return { ...base, view: api => <PaidStep s={s} c={c} busy={busy} api={api} first={first} onPay={markPaid} /> };
+      case 'paid': return { ...base, view: api => <PaidStep s={s} c={c} busy={busy} api={api} onPay={markPaid} /> };
       case 'receipt':
         return { ...base, label: s.receipt_sent_at ? 'Resend receipt' : 'Email receipt',
           view: api => <ReceiptStep s={s} c={c} busy={busy} api={api} onSend={() => sendReceipt()} /> };
@@ -166,7 +173,7 @@ function DoneStep({ s, c, busy, api, onDone }: {
   return (
     <>
       {s.payment_status !== 'paid' && <PayHow value={via} onChange={setVia} disabled={busy} label="If they paid, how?" />}
-      <SessionDoneOptions variant="panel" quiet session={s} client={c} busy={busy}
+      <SessionDoneOptions variant="panel" session={s} client={c} busy={busy}
         onChoose={async choice => { setErr(null); const e = await onDone(choice, via); if (e) setErr(e); else api.close(); }}
         onCancel={api.back} />
       <Err text={err} />
@@ -174,20 +181,17 @@ function DoneStep({ s, c, busy, api, onDone }: {
   );
 }
 
-function PaidStep({ s, c, busy, api, first, onPay }: {
-  s: SessionRow; c: ClientRow; busy: boolean; api: RowActionApi; first: string;
-  onPay: (via: PayChoice) => Promise<string | null>;
+function PaidStep({ s, c, busy, api, onPay }: {
+  s: SessionRow; c: ClientRow; busy: boolean; api: RowActionApi;
+  onPay: (via: PayChoice, sendReceipt: boolean) => Promise<string | null>;
 }) {
   const [via, setVia] = useState<PayChoice>(() => defaultPayChoice(c));
   const [err, setErr] = useState<string | null>(null);
   return (
     <>
       <PayHow value={via} onChange={setVia} disabled={busy} />
-      <p className="dt-hint">Records that this session was paid. No email goes to <span className="pii">{first}</span>.</p>
-      <button type="button" className="dt-btn" disabled={busy}
-        onClick={async () => { setErr(null); const e = await onPay(via); if (e) setErr(e); else api.close(); }}>
-        {busy ? 'Saving…' : `Mark ${displayFee(s.fee)} as paid`}
-      </button>
+      <MarkPaidChoice client={c} receiptSentAt={s.receipt_sent_at} amountCents={s.fee} busy={busy}
+        onPay={async send => { setErr(null); const e = await onPay(via, send); if (e) setErr(e); else api.close(); }} />
       <Err text={err} />
     </>
   );

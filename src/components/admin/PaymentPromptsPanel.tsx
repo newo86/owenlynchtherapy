@@ -116,7 +116,7 @@ export function PaymentPromptsPanel({ onChanged, compact = false, bare = false, 
       if (json.alreadyPaid) setMessage({ kind: 'ok', text: <>{who} was already marked paid. Nothing was sent.</> });
       else if (json.outcome === 'snoozed') setMessage({ kind: 'ok', text: <>OK, I&apos;ll ask again tomorrow morning about {who}.</> });
       else if (json.receipt_requested && json.receipt_sent) setMessage({ kind: 'ok', text: <>{who} is marked paid, and the receipt was emailed.</> });
-      else if (json.receipt_requested) setMessage({ kind: 'alert', text: <>{who} is marked paid, but the receipt didn&apos;t go out (it may have gone already, or emails are paused). You can send it from the session.</> });
+      else if (json.receipt_requested) setMessage({ kind: 'alert', text: <>{who} is marked paid. The receipt didn&apos;t send: it may have gone already, or emails are paused. You can send it from the session.</> });
       else setMessage({ kind: 'ok', text: <>{who} is marked paid. No receipt sent.</> });
       await reload();
       onChanged();

@@ -246,7 +246,7 @@ export function PhoneApp(p: Props) {
   const frame = page ? pageFrame(page) : null;
 
   return (
-    <OpenSessionContext.Provider value={id => openSession(id)}>
+    <OpenSessionContext.Provider value={(id, option) => openSession(id, option)}>
     <div className="ph-app">
       {/* Screens behind a layer are inert and not announced. */}
       <div className="ph-screens" inert={locked} aria-hidden={locked || undefined}>

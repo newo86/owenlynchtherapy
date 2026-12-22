@@ -6,6 +6,7 @@ import { onlyIfStillPayable } from '@/lib/feePaidGuard';
 import { cantBePaidMessage, feeCanBePaid } from '@/lib/cancellations';
 import { insertPaymentRow, parsePaidVia } from '@/lib/paidVia';
 import { WHOLE_EURO_MESSAGE, parseEuroAmount } from '@/lib/sessionFee';
+import { sendReceiptEmail } from '@/lib/sendReceiptEmail';
 
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
 
@@ -21,12 +22,18 @@ const noCache = { 'Cache-Control': 'no-store, no-cache' };
 // paid_via (optional): 'revolut' | 'cash' | 'card' | 'stripe' | 'other', how the
 // client actually paid. Stored on the ledger row; anything else is a 400. Absent
 // = unchanged behaviour. The `method` column keeps its old meaning.
+//
+// send_receipt (optional, only `true` counts): the "Mark paid & email receipt"
+// button. After this request's update flips the row to paid, the receipt goes
+// through the same sendReceiptEmail() as send-receipt (once only, kill switch
+// respected). The payment stands if the email fails; the response then carries
+// receipt_sent: false and receipt_error. Without it nothing is emailed.
 
 export async function POST(req: NextRequest) {
   const denied = await requireAdmin(req);
   if (denied) return denied;
 
-  let body: { session_id: string; action?: 'mark' | 'unmark'; paid_via?: unknown; amount_eur?: unknown };
+  let body: { session_id: string; action?: 'mark' | 'unmark'; paid_via?: unknown; amount_eur?: unknown; send_receipt?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -163,5 +170,38 @@ export async function POST(req: NextRequest) {
   }
 
   console.log(`[mark-paid] Session ${session_id} marked paid (${method}, ${kind})`);
-  return NextResponse.json({ success: true, method, session_type: kind, paid_via: via.value ?? null }, { headers: noCache });
+  const receipt = body.send_receipt === true
+    ? await emailReceipt(session, (flipped[0] as { fee?: number | null }).fee ?? (session.fee as number))
+    : null;
+  return NextResponse.json({ success: true, method, session_type: kind, paid_via: via.value ?? null, ...receipt }, { headers: noCache });
+}
+
+type ReceiptOutcome = { receipt_sent: true } | { receipt_sent: false; receipt_error: string };
+
+/** The receipt for a session this request has just marked paid. Never throws:
+ *  the payment is already recorded, so a failure is reported, not raised. */
+async function emailReceipt(session: Record<string, unknown>, fee: number): Promise<ReceiptOutcome> {
+  const failed = (receipt_error: string): ReceiptOutcome => ({ receipt_sent: false, receipt_error });
+  const client = session.clients as { full_name: string; email: string | null } | null;
+  if (!client?.email) return failed('there is no email address on file.');
+  if (session.receipt_sent_at) return failed('a receipt already went out for this session.');
+  try {
+    const sent = await sendReceiptEmail(
+      {
+        id: session.id as string,
+        fee,
+        session_date: session.session_date as string,
+        session_format: session.session_format as string,
+        status: session.status as string,
+        cancellation_notice: (session.cancellation_notice as string | null) ?? null,
+        cancelled_by: (session.cancelled_by as string | null) ?? null,
+      },
+      { full_name: client.full_name, email: client.email },
+    );
+    if (sent === 'sent') return { receipt_sent: true };
+    if (sent === 'already_sent') return failed('a receipt already went out for this session.');
+  } catch (err) {
+    console.error('[mark-paid] receipt error:', err instanceof Error ? err.message : err);
+  }
+  return failed(process.env.EMAILS_ENABLED !== 'true' ? 'emails are switched off.' : 'the email service did not accept it.');
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { defaultPaidAction } from '@/lib/paidAction';
 import { displayFee } from './api';
 import type { SessionRow, ClientRow } from './types';
 
@@ -16,8 +17,6 @@ interface Props {
   onCancel: () => void;
   /** Inside the desktop session panel: full-size buttons from desktop.css. */
   variant?: 'panel';
-  /** In a menu step: every option is a plain button (no yellow). */
-  quiet?: boolean;
 }
 
 const btn: React.CSSProperties = {
@@ -33,9 +32,11 @@ const btnMuted: React.CSSProperties = {
 /**
  * The "Session done" inline options — one explicit choice instead of the old
  * order-dependent Mark Attended / Mark Paid / Receipt dance. Every button
- * says exactly what will happen; nothing is emailed implicitly.
+ * says exactly what will happen; nothing is emailed implicitly. The main button
+ * comes first and follows defaultPaidAction(): paid + receipt, except for
+ * low-cost clients, no email address, or a receipt already sent.
  */
-export function SessionDoneOptions({ session, client, busy, onChoose, onCancel, variant, quiet }: Props) {
+export function SessionDoneOptions({ session, client, busy, onChoose, onCancel, variant }: Props) {
   const isPaid = session.payment_status === 'paid';
   // A waived fee is not charged: no "paid" choices, only Done.
   const waived = Boolean(session.fee_waived_at);
@@ -45,66 +46,45 @@ export function SessionDoneOptions({ session, client, busy, onChoose, onCancel, 
   const panel = variant === 'panel';
   // Inline styles for the small inline version; classes for the panel.
   const look = (mute: boolean) => panel
-    ? { className: `dt-btn${quiet || mute ? '' : ' is-main'}` }
+    ? { className: `dt-btn${mute ? '' : ' is-main'}` }
     : { style: mute ? btnMuted : btn };
+  const { action, reason, canEmail } = defaultPaidAction(client, session);
+  const receiptFirst = action === 'paid_receipt';
+  const option = (label: string, choice: SessionDoneChoice, main: boolean) => (
+    <button key={label} type="button" {...look(!main)} disabled={busy} onClick={() => onChoose(choice)}>{label}</button>
+  );
+  // The main choice goes first.
+  const ordered = (withReceipt: React.ReactNode, without: React.ReactNode) =>
+    receiptFirst ? <>{withReceipt}{without}</> : <>{without}{withReceipt}</>;
+  const note = (text: React.ReactNode) => (
+    <p className={panel ? 'dt-hint' : undefined} style={panel ? undefined : { margin: 0, fontSize: 10.5, color: 'var(--ink-muted)' }}>{text}</p>
+  );
+  const emailNote = canEmail ? note(<>A receipt goes to <span className="pii">{client.email}</span> only if the button says so.</>)
+    : reason === 'no_email' ? note('No email address on file, so no receipt can be sent.')
+      : reason === 'already_sent' && !isPaid ? note('A receipt already went for this session.') : null;
+  const paidWords = isLowCost ? `Done, cash received (${fee})` : `Done, paid ${fee}`;
 
   return (
     <div
       className={panel ? 'dt-done-options' : undefined}
       style={panel ? undefined : { marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}
     >
+      {!waived && emailNote}
       {isPaid ? (
-        <>
-          {!hasReceipt && (
-            <button
-              {...look(false)}
-              disabled={busy}
-              onClick={() => onChoose({ record_payment: false, send_receipt: true })}
-            >
-              Mark attended + email receipt
-            </button>
-          )}
-          <button
-            {...look(!hasReceipt)}
-            disabled={busy}
-            onClick={() => onChoose({ record_payment: false, send_receipt: false })}
-          >
-            {hasReceipt ? 'Mark attended (paid ✓ · receipt sent ✓)' : 'Mark attended only'}
-          </button>
-        </>
+        ordered(
+          canEmail && option('Mark attended + email receipt', { record_payment: false, send_receipt: true }, receiptFirst),
+          option(hasReceipt ? 'Mark attended (paid ✓ · receipt sent ✓)' : 'Mark attended only', { record_payment: false, send_receipt: false }, !receiptFirst),
+        )
       ) : waived ? (
-        <button
-          {...look(false)}
-          disabled={busy}
-          onClick={() => onChoose({ record_payment: false, send_receipt: false })}
-        >
-          Done, not charged
-        </button>
+        option('Done, not charged', { record_payment: false, send_receipt: false }, true)
       ) : (
         <>
-          <button
-            {...look(false)}
-            disabled={busy}
-            onClick={() => onChoose({ record_payment: true, send_receipt: true })}
-          >
-            {isLowCost
-              ? `Done, cash received (${fee}) + email receipt`
-              : `Done, paid ${fee} + email receipt`}
-          </button>
-          <button
-            {...look(true)}
-            disabled={busy}
-            onClick={() => onChoose({ record_payment: true, send_receipt: false })}
-          >
-            {isLowCost ? 'Done, cash received, no receipt' : 'Done, paid, no receipt'}
-          </button>
-          <button
-            {...look(true)}
-            disabled={busy}
-            onClick={() => onChoose({ record_payment: false, send_receipt: false })}
-          >
-            Done, not paid yet
-          </button>
+          {ordered(
+            canEmail && option(`${paidWords} + email receipt`, { record_payment: true, send_receipt: true }, receiptFirst),
+            option(receiptFirst ? (isLowCost ? 'Done, cash received, no receipt' : 'Done, paid, no receipt') : `${paidWords}, no receipt`,
+              { record_payment: true, send_receipt: false }, !receiptFirst),
+          )}
+          {option('Done, not paid yet', { record_payment: false, send_receipt: false }, false)}
         </>
       )}
       <button

@@ -167,7 +167,7 @@ export function buildDemoWorld(nowMs: number, opts: { calendarConnected?: boolea
         prompts.push({
           session_id: s.id, session_date: when, fee: spec.fee,
           label: `${spec.name.split(' ')[0]} ${spec.name.split(' ')[1][0]}.`,
-          client_name: spec.name, client_email: spec.email, receipt_sent_at: null, snoozed: false,
+          client_name: spec.name, client_email: spec.email, client_low_cost: Boolean(spec.lowCost), receipt_sent_at: null, snoozed: false,
         });
       }
       if (s.gcal_event_id && when) {
@@ -248,6 +248,11 @@ export function demoRoute(world: DemoWorld, method: string, rawUrl: string, body
     if (path === '/api/admin/passkey/register/options') return ok({ options: { challenge: 'demo-challenge', rp: { id: 'localhost', name: 'Demo' }, user: { id: 'ZGVtbw', name: 'dashboard', displayName: 'Dashboard' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }], hints: ['client-device'] }, label: 'Test device' });
     if (path === '/api/admin/passkey/register/verify') return ok({ ok: true, demo: true });
     if (path === '/api/admin/mark-attended') return ok({ ok: true, demo: true, paid: false, receipt_sent: false });
+    if (path === '/api/admin/mark-paid') {
+      let send = false;
+      try { send = JSON.parse(String(body ?? '{}')).send_receipt === true; } catch { /* plain */ }
+      return ok({ ok: true, demo: true, success: true, ...(send ? { receipt_sent: true } : {}) });
+    }
     if (path === '/api/admin/clients/fee') {
       let dry = false;
       try { dry = JSON.parse(String(body ?? '{}')).dry_run === true; } catch { /* apply */ }

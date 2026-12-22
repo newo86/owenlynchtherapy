@@ -3,8 +3,9 @@
 // "Did they pay?" card. Purely presentational: it takes the open prompts and
 // reports the practitioner's choice, so it can render with fake data (see the
 // dev-only /admin-demo page). Fetching and saving live in PaymentPromptsPanel.
-// Nothing here emails anyone: "Paid, email receipt" first asks for an explicit
-// confirmation that names the amount, date, client and address.
+// Nothing here emails anyone: "Mark paid & email receipt" first asks for an
+// explicit confirmation that names the amount, date, client and address. It is
+// the main button except where defaultPaidAction() says plain "Mark paid".
 //
 // Desktop: each row carries the three choices. Phone (`compact`): each row is
 // one line plus one "Did they pay?" button that opens a bottom sheet holding
@@ -14,6 +15,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { formatShortWhen, formatShortDay } from '@/lib/dateUtils';
+import { defaultPaidAction } from '@/lib/paidAction';
 import { displayFee } from './api';
 
 export type PaymentChoice = 'paid_receipt' | 'paid_no_receipt' | 'remind_tomorrow';
@@ -28,6 +30,8 @@ export interface PaymentPromptItem {
   label: string;
   client_name: string;
   client_email: string | null;
+  /** Low-cost clients default to no receipt. */
+  client_low_cost?: boolean;
   receipt_sent_at: string | null;
   snoozed: boolean;
   /** Already marked paid and a receipt was asked for, but it didn't go out. */
@@ -63,7 +67,9 @@ export const promptWhen = formatShortWhen;
 const feeWords = (p: PaymentPromptItem) =>
   p.missed_kind === 'late_cancellation' ? 'the late cancellation fee for' : p.missed_kind === 'no_show' ? 'the missed session fee for' : 'for';
 
-const canReceiptFor = (p: PaymentPromptItem) => !p.receipt_sent_at && !!p.client_email;
+const paidDefault = (p: PaymentPromptItem) =>
+  defaultPaidAction({ email: p.client_email, is_low_cost: p.client_low_cost }, { receipt_sent_at: p.receipt_sent_at });
+const canReceiptFor = (p: PaymentPromptItem) => paidDefault(p).canEmail;
 
 /** The confirmation a deep link should open, or null for none. A link asking
  *  for a receipt that already went opens "paid, no receipt" instead. */
@@ -129,18 +135,25 @@ function PromptActions({ p, open, isBusy, onOpen, onBack, onConfirm }: ActionsPr
             )
           ) : (
             <>
-              {canReceipt && (
-                <button type="button" data-choice="paid_receipt" className="admin-btn-secondary pp-btn"
-                  aria-label={`Paid, email receipt: ${p.label}, ${day}, ${amount}`}
-                  onClick={() => pick('paid_receipt')}>
-                  Paid, email receipt
-                </button>
-              )}
-              <button type="button" data-choice="paid_no_receipt" className="admin-btn-secondary pp-btn"
-                aria-label={`Paid, no receipt: ${p.label}, ${day}, ${amount}`}
-                onClick={() => pick('paid_no_receipt')}>
-                Paid, no receipt
-              </button>
+              {(() => {
+                const receiptFirst = paidDefault(p).action === 'paid_receipt';
+                const look = (main: boolean) => `${main ? 'admin-btn-primary' : 'admin-btn-secondary'} pp-btn`;
+                const withReceipt = canReceipt && (
+                  <button key="r" type="button" data-choice="paid_receipt" className={look(receiptFirst)}
+                    aria-label={`Mark paid & email receipt: ${p.label}, ${day}, ${amount}`}
+                    onClick={() => pick('paid_receipt')}>
+                    Mark paid &amp; email receipt
+                  </button>
+                );
+                const without = (
+                  <button key="n" type="button" data-choice="paid_no_receipt" className={look(!receiptFirst)}
+                    aria-label={`${receiptFirst ? 'Mark paid, no receipt' : 'Mark paid'}: ${p.label}, ${day}, ${amount}`}
+                    onClick={() => pick('paid_no_receipt')}>
+                    {receiptFirst ? 'Mark paid, no receipt' : 'Mark paid'}
+                  </button>
+                );
+                return receiptFirst ? [withReceipt, without] : [without, withReceipt];
+              })()}
               <button type="button" data-choice="remind_tomorrow" className="admin-btn-secondary pp-btn"
                 aria-label={`Not yet, ask me tomorrow: ${p.label}, ${day}`}
                 onClick={() => pick('remind_tomorrow')}>
@@ -150,15 +163,16 @@ function PromptActions({ p, open, isBusy, onOpen, onBack, onConfirm }: ActionsPr
           )}
         </div>
         {quiet && <p className="pp-quiet">No email address on file, so no receipt can be sent.</p>}
+        {!p.receipt_failed && paidDefault(p).reason === 'low_cost' && <p className="pp-quiet">Low-cost client, so no receipt unless you choose it.</p>}
       </div>
     );
   }
 
-  const confirmLabel = open === 'paid_receipt' ? 'Send receipt' : open === 'paid_no_receipt' ? 'Mark paid' : 'Ask me tomorrow';
+  const confirmLabel = open === 'paid_receipt' ? (p.receipt_failed ? 'Send receipt' : 'Mark paid & email receipt') : open === 'paid_no_receipt' ? 'Mark paid' : 'Ask me tomorrow';
   return (
     <div className="pp-confirm" role="group" aria-labelledby={textId}>
       <p className="pp-confirm-text" id={textId}>
-        {open === 'paid_receipt' && <>Email a receipt for {amount} ({day}) to <span className="pii">{p.client_name}</span> at <span className="pii">{p.client_email}</span>?{p.missed_kind && <> The receipt will say it&apos;s a {p.missed_kind === 'late_cancellation' ? 'late cancellation fee' : 'missed session fee'}.</>}</>}
+        {open === 'paid_receipt' && <>{p.receipt_failed ? 'Email' : 'Mark as paid and email'} a receipt for {amount} ({day}) to <span className="pii">{p.client_name}</span> at <span className="pii">{p.client_email}</span>?{p.missed_kind && <> The receipt will say it&apos;s a {p.missed_kind === 'late_cancellation' ? 'late cancellation fee' : 'missed session fee'}.</>}</>}
         {open === 'paid_no_receipt' && (
           <>
             Mark {amount} ({day}) as paid by <span className="pii">{p.client_name}</span>? No receipt will be sent.

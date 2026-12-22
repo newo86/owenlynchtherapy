@@ -5,6 +5,8 @@ import { NextRequest } from 'next/server';
 const from = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/adminAuth', () => ({ requireAdmin: async () => null }));
 vi.mock('@/lib/supabase', () => ({ dbError: (e: unknown) => String(e), supabaseAdmin: { from } }));
+const sendReceiptEmail = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/sendReceiptEmail', () => ({ sendReceiptEmail }));
 
 import { POST } from './route';
 
@@ -136,4 +138,77 @@ describe('mark-paid: sessions that owe no fee', () => {
     const res = await mark();
     expect(res.status).toBe(409);
   });
+});
+
+describe('mark-paid: send_receipt', () => {
+  const session = (o: Record<string, unknown> = {}) => ({
+    id: 's1', client_id: 'c1', status: 'attended', payment_status: 'unpaid', session_format: 'online', fee: 7000,
+    session_date: '2026-12-08T16:00:00Z', receipt_sent_at: null,
+    clients: { id: 'c1', full_name: 'Aoife Example', email: 'aoife@example.com', is_low_cost: false }, ...o,
+  });
+  function setup(row: Record<string, unknown>, flipped: unknown[] = [{ id: 's1', fee: 6000 }]) {
+    sendReceiptEmail.mockReset();
+    sendReceiptEmail.mockResolvedValue('sent');
+    from.mockReset();
+    from.mockImplementation(() => {
+      const b: Record<string, unknown> = {};
+      let isUpdate = false;
+      b.select = () => (isUpdate ? Promise.resolve({ data: flipped, error: null }) : b);
+      b.update = () => { isUpdate = true; return b; };
+      b.eq = () => b; b.is = () => b; b.or = () => b;
+      b.insert = async () => ({ error: null });
+      b.single = async () => ({ data: row, error: null });
+      return b;
+    });
+  }
+  const mark = async (body: Record<string, unknown> = {}) => {
+    const res = await call({ session_id: 's1', ...body });
+    return { status: res.status, json: await res.json() };
+  };
+
+  it('emails nothing unless send_receipt is exactly true, and the response is unchanged', async () => {
+    for (const body of [{}, { send_receipt: false }, { send_receipt: 'true' }, { send_receipt: 1 }]) {
+      setup(session());
+      const r = await mark(body);
+      expect(r.status).toBe(200);
+      expect(r.json).not.toHaveProperty('receipt_sent');
+      expect(sendReceiptEmail).not.toHaveBeenCalled();
+    }
+  });
+  it('sends once, for the amount actually recorded', async () => {
+    setup(session());
+    const r = await mark({ send_receipt: true, amount_eur: 60 });
+    expect(r.json).toMatchObject({ success: true, receipt_sent: true });
+    expect(sendReceiptEmail).toHaveBeenCalledTimes(1);
+    expect(sendReceiptEmail.mock.calls[0][0]).toMatchObject({ id: 's1', fee: 6000 });
+    expect(sendReceiptEmail.mock.calls[0][1]).toEqual({ full_name: 'Aoife Example', email: 'aoife@example.com' });
+  });
+  it('sends nothing when the payment did not flip', async () => {
+    setup(session(), []);
+    const r = await mark({ send_receipt: true });
+    expect(r.status).toBe(409);
+    expect(sendReceiptEmail).not.toHaveBeenCalled();
+  });
+  it('sends nothing when a receipt already went', async () => {
+    setup(session({ receipt_sent_at: '2026-12-01T10:00:00Z' }));
+    const r = await mark({ send_receipt: true });
+    expect(r.json).toMatchObject({ success: true, receipt_sent: false });
+    expect(r.json.receipt_error).toMatch(/already/);
+    expect(sendReceiptEmail).not.toHaveBeenCalled();
+  });
+  it('sends nothing without an email address', async () => {
+    setup(session({ clients: { id: 'c1', full_name: 'Test Client', email: null } }));
+    const r = await mark({ send_receipt: true });
+    expect(r.json.receipt_error).toMatch(/no email/);
+    expect(sendReceiptEmail).not.toHaveBeenCalled();
+  });
+  it.each([['a failed send', () => sendReceiptEmail.mockResolvedValue('failed')], ['a thrown error', () => sendReceiptEmail.mockRejectedValue(new Error('boom'))]])(
+    '%s: still paid, and says the receipt did not go', async (_n, arrange) => {
+      setup(session());
+      arrange();
+      const r = await mark({ send_receipt: true });
+      expect(r.status).toBe(200);
+      expect(r.json).toMatchObject({ success: true, receipt_sent: false });
+      expect(r.json.receipt_error).toBeTruthy();
+    });
 });

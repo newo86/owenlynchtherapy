@@ -294,7 +294,7 @@ Most clients pay by Revolut transfer to Owen's personal account, which no softwa
 
 When Owen marks a session paid (desktop session panel, phone session page) he picks **Revolut, Cash or Card** (starts on Revolut, or Cash for a low-cost client). `POST /api/admin/mark-paid` and `POST /api/admin/mark-attended` (via `closeOutSession`) take an optional `paid_via` (`revolut | cash | card | other`; anything else, including `stripe`, is a 400; `stripe` is valid in the database column only, for the webhook) and store it on the `payments` ledger row. The old `method` column (`stripe | cash | manual`) is unchanged. Stripe payments stay automatic and show as "Card (Stripe)". `GET /api/admin/clients` adds `paid_via` to each session that has one; Money's "How people paid" uses it and falls back to the old derivation (Stripe intent = card, low-cost = cash, else "Not recorded") for sessions without. **Migration `supabase/migrations/payments_paid_via.sql` via `/db-migrate`; optional:** until it is applied the app detects the missing column, records the payment without it, and keeps working.
 
-**Changing a client's fee, and "Paid a different amount?" (Dec 2026).** The client record (desktop `ClientDetail`, phone client page) has a "Fee" row with Change. `POST /api/admin/clients/fee` (`{ client_id, fee_eur (whole euros, 1–500), dry_run? }`): the dry run returns `{ count, last }` and the page states it before Owen confirms; applying sets `clients.session_fee` and re-prices that client's sessions that are `scheduled` AND `unpaid` from the start of today (Europe/Dublin) on, as one conditional update (rule in `src/lib/sessionFee.ts`). Paid, refunded, cancelled, attended and past sessions are never touched, so receipts already sent stay true. This matters because the ongoing-series job copies the fee of the latest live session (`sessionSeries.ts`). The fee is not in Google Calendar events, so there is no Google write; nobody is emailed. `mark-paid` takes an optional `amount_eur` (whole euros 1–500, else 400): when it differs it sets `sessions.fee` in the same conditional unpaid-to-paid update and logs that amount in `payments.amount_cents`; the later receipt uses the real amount. Only "Mark as paid" in the two session panels offers it (the one-tap "Session done" and "Did they pay?" yes-path still record the session's own fee). Unmarking a session keeps the amount that was entered. Both inputs are whole euros only because receipts print whole euros (`Math.round(fee / 100)`). No migration.
+**Changing a client's fee, and "Paid a different amount?" (Dec 2026).** The client record (desktop `ClientDetail`, phone client page) has a "Fee" row with Change. `POST /api/admin/clients/fee` (`{ client_id, fee_eur (whole euros, 1–500), dry_run? }`): the dry run returns `{ count, last }` and the page states it before Owen confirms; applying sets `clients.session_fee` and re-prices that client's sessions that are `scheduled` AND `unpaid` from the start of today (Europe/Dublin) on, as one conditional update (rule in `src/lib/sessionFee.ts`). Paid, refunded, cancelled, attended and past sessions are never touched, so receipts already sent stay true. This matters because the ongoing-series job copies the fee of the latest live session (`sessionSeries.ts`). The fee is not in Google Calendar events, so there is no Google write; nobody is emailed. `mark-paid` takes an optional `amount_eur` (whole euros 1–500, else 400): when it differs it sets `sessions.fee` in the same conditional unpaid-to-paid update and logs that amount in `payments.amount_cents`; the later receipt uses the real amount. Only "Mark as paid" in the two session panels offers it, and a receipt sent from there is for that amount (the one-tap "Session done", the row menu and the "Did they pay?" yes-path still record the session's own fee). Unmarking a session keeps the amount that was entered. Both inputs are whole euros only because receipts print whole euros (`Math.round(fee / 100)`). No migration.
 
 **"No receipt needed" (Dec 2026).** Paid sessions whose receipt was never sent pile up in the "Needs receipt" filter and the "receipts not sent" notice in Needs a decision, and an old one is not worth emailing. `POST /api/admin/sessions/receipt-not-needed` (`{ session_ids: uuid[] (1..200), undo?: boolean }`) sets or clears `sessions.receipt_not_needed_at`, only for paid sessions with `receipt_sent_at` null (a conditional update), and returns `{ changed }`. It never emails anyone. "Needs receipt" is one rule everywhere (`needsReceipt()` in `src/lib/receiptNotNeeded.ts`): paid, not a free cancellation (paid late cancellations and no-shows still count), receipt not sent, `receipt_not_needed_at` null. The list has a per-row "No receipt needed" and a quiet "Clear all older than 30 days" (confirm states the exact number and date); the notice has the same "Clear all older than 30 days"; both session panels have "No receipt needed" beside Email receipt; each has Undo. **Migration `supabase/migrations/sessions_receipt_not_needed.sql` via `/db-migrate`; optional:** until it is applied the filters treat the column as null (nothing is hidden) and the route answers 503 "Needs a one-off database update".
 
@@ -382,13 +382,25 @@ Everything Owen reads (the dashboard on desktop and phone, the "Did they pay?" d
 
 ## Receipts & statements
 
-- **No receipt is ever emailed implicitly.** Marking a session paid never
-  auto-sends one, and (since Phase 2) neither does marking attended — the old
-  hidden auto-send on mark-attended is gone. The one-tap **"Session done"**
-  button states its outcome up front ("Done — paid €80 + email receipt") and
-  only does what the chosen option says. Stripe payments remain the automatic
-  path: the webhook marks paid AND emails the receipt, and rows show
-  "Paid · Stripe" with the receipt tick.
+- **No receipt is ever emailed implicitly.** A receipt goes only when the
+  button Owen taps says so (or through Stripe). Since 22 Dec 2026 the **main
+  choice** wherever he marks a session paid is **"Mark paid & email receipt"**,
+  with the amount and the client's address shown before the tap, and "Mark paid
+  without receipt" beside it. Plain **"Mark paid"** is the main choice for
+  low-cost clients (emailing is then the second choice), when there is no email
+  address, or when a receipt already went. One rule,
+  `defaultPaidAction()` in `src/lib/paidAction.ts`, used by the desktop session
+  panel, phone session page, row menu (all three via `MarkPaidChoice.tsx`),
+  "Session done", "Did they pay?" and the calendar week tick (which opens the
+  session on the choice instead of marking paid when the receipt is the
+  default). `POST /api/admin/mark-paid` takes an optional `send_receipt: true`:
+  only the request that flips unpaid to paid sends, through the same
+  `sendReceiptEmail()` as send-receipt. If the email fails the payment stands,
+  the response says `receipt_sent: false` with `receipt_error`, and the session
+  shows as needing a receipt. Marking attended alone still never emails. Stripe
+  payments remain the automatic path: the webhook marks paid AND emails the
+  receipt, and rows show "Paid · Stripe" with the receipt tick. The Revolut
+  statement import marks paid without emailing.
 - Receipts otherwise remain a separate, explicit action:
   - **Email** receipt: "Receipt" button in the sessions list and the Send-Reminder modal (`/api/admin/send-receipt`).
   - **PDF download** receipt (per paid session) and **PDF statement** (sessions that have started, plus any paid ahead, + total; rule in `src/lib/statementSessions.ts`): buttons in the client record modal.

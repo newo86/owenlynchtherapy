@@ -9,7 +9,8 @@
 // session editor stays the existing SessionEditModal, opened from here.
 //
 // Nothing is emailed by opening this panel or by any one tap here except the
-// buttons that say so ("Send receipt", and the reminder's own preview/confirm).
+// buttons that say so ("Mark paid & email receipt", "Send receipt", and the
+// reminder's own preview/confirm).
 // Keyboard: focus moves in on open, Tab stays inside, Escape closes (the caller
 // returns focus to the row).
 
@@ -23,6 +24,8 @@ import { OutcomeChooser, OutcomeNote, type OutcomeDone } from './OutcomeChooser'
 import { cancelKind, KIND_LABEL, feeCanBePaid } from '@/lib/cancellations';
 import { setReceiptNotNeeded } from './receiptActions';
 import { PayHow } from './PayHow';
+import { MarkPaidChoice, markPaidSub } from './MarkPaidChoice';
+import { receiptFailedText } from '@/lib/paidAction';
 import { PaidAmount, paidAmountCents } from './PaidAmount';
 import { DeleteSessionConfirm } from './DeleteSessionConfirm';
 import { defaultPayChoice, type PayChoice } from './paymentMethods';
@@ -166,19 +169,22 @@ export function SessionPanel({ session, client, clients, initialOption, onClose,
       const parts = ['Marked attended'];
       if (choice.record_payment && json.paid) parts.push('payment recorded');
       if (json.receipt_sent) parts.push('receipt emailed');
-      setMsg({ ok: true, text: parts.join(', ') + '.' });
+      if (choice.send_receipt && json.paid && !json.receipt_sent) setMsg({ ok: false, text: receiptFailedText(undefined, choice.record_payment ? 'Marked attended and paid' : 'Marked attended') });
+      else setMsg({ ok: true, text: parts.join(', ') + '.' });
       setOpenOpt(null);
       onChanged();
     } catch { setMsg({ ok: false, text: 'No connection. Nothing was changed.' }); }
     finally { setBusy(false); }
   }
 
-  async function markPaid() {
+  async function markPaid(sendReceipt: boolean) {
     setBusy(true); setMsg(null);
     try {
-      const { res, json } = await post('/api/admin/mark-paid', { session_id: session.id, paid_via: payVia, ...(amountCents !== null ? { amount_eur: amountCents / 100 } : {}) });
+      const { res, json } = await post('/api/admin/mark-paid', { session_id: session.id, paid_via: payVia, ...(amountCents !== null ? { amount_eur: amountCents / 100 } : {}), ...(sendReceipt ? { send_receipt: true } : {}) });
       if (!res.ok) { setMsg({ ok: false, text: (json.error as string) ?? 'That did not work. Nothing was changed.' }); return; }
-      setMsg({ ok: true, text: `Marked paid (${PAY_LABEL[payVia]}). No receipt was emailed.` });
+      if (!sendReceipt) setMsg({ ok: true, text: `Marked paid (${PAY_LABEL[payVia]}). No receipt was emailed.` });
+      else if (json.receipt_sent) setMsg({ ok: true, text: `Marked paid (${PAY_LABEL[payVia]}) and the receipt was emailed.` });
+      else setMsg({ ok: false, text: receiptFailedText(json.receipt_error) });
       setOpenOpt(null);
       onChanged();
     } catch { setMsg({ ok: false, text: 'No connection. Nothing was changed.' }); }
@@ -296,14 +302,12 @@ export function SessionPanel({ session, client, clients, initialOption, onClose,
 
           {!paid && canMarkPaid && (
             <>
-              <Opt id="paid" icon={<IconMoney />} title="Mark as paid" sub={`${displayFee(session.fee)} · no receipt is emailed`}
+              <Opt id="paid" icon={<IconMoney />} title="Mark as paid" sub={markPaidSub(client, session.receipt_sent_at, displayFee(session.fee))}
                 open={openOpt === 'paid'} onToggle={() => toggle('paid')} optRef={reg('paid')}>
                 <PayHow value={payVia} onChange={setPayVia} disabled={busy} />
                 <PaidAmount open={amountOpen} text={amountText} onOpen={setAmountOpen} onText={setAmountText} usualCents={session.fee} disabled={busy} />
-                <p className="dt-hint">Records that this session was paid. No email goes to <span className="pii">{first}</span>.</p>
-                <button type="button" className="dt-btn is-main" disabled={busy || amountBad} onClick={() => void markPaid()}>
-                  {busy ? 'Saving…' : amountBad ? 'Mark as paid' : `Mark ${displayFee(amountCents ?? session.fee)} as paid`}
-                </button>
+                <MarkPaidChoice client={client} receiptSentAt={session.receipt_sent_at} amountCents={amountCents ?? session.fee}
+                  busy={busy} amountBad={amountBad} onPay={send => void markPaid(send)} />
               </Opt>
               {prompt.inPrompt && (prompt.snoozed
                 ? <p className="dt-hint dt-quiet-line">Asking again tomorrow morning.</p>
