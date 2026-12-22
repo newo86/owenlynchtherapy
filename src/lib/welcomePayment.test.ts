@@ -32,6 +32,13 @@ describe('welcomePaymentStep (new-client welcome email)', () => {
     expect(html).toContain('will send you payment details separately');
   });
 
+  it('says cash, with no link, for a low-cost client', () => {
+    const html = welcomePaymentStep({ stripeUrl: STRIPE, feeEuros: 30, revolutUrl: REVOLUT, lowCost: true });
+    expect(html).toContain('>cash</strong>, before or at the end of the session');
+    expect(html).toContain('&euro;30');
+    expect(html).not.toMatch(/href=|revolut|stripe|secure your slot/i);
+  });
+
   it("uses the practice's configured Revolut link by default", () => {
     const html = welcomePaymentStep({ stripeUrl: STRIPE, feeEuros: 80 });
     expect(html).toContain('checkout.revolut.com');

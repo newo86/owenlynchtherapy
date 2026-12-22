@@ -63,14 +63,14 @@ export function NewClientModal({ asModal = false, initialClientName, onClose, on
             session_date: sessionDate,
             session_format: sessionFormat,
             session_fee: Number(sessionFee),
+            is_low_cost: isLowCost,
           }),
         });
         const json = await res.json();
         if (!res.ok) { setError(json.error ?? 'Failed to generate link.'); return; }
-        // Save optional contact fields + low-cost flag via update endpoint.
+        // Save optional contact fields via update endpoint.
         if (json.client_id) {
           const extras: Record<string, unknown> = {};
-          if (isLowCost) extras.is_low_cost = true;
           if (phone.trim()) extras.phone = phone.trim();
           if (dob.trim()) extras.date_of_birth = dob.trim();
           if (emergencyName.trim()) extras.emergency_contact_name = emergencyName.trim();
@@ -151,7 +151,7 @@ export function NewClientModal({ asModal = false, initialClientName, onClose, on
           </label>
           <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--ink-muted)' }}>
             {sendIntake
-              ? `New client gets an intake form and a welcome email with ${PRACTICE.revolutLink ? 'your Revolut payment link' : 'a Stripe payment link'}.`
+              ? `New client gets an intake form and a welcome email ${isLowCost ? 'that says payment is in cash' : `with ${PRACTICE.revolutLink ? 'your Revolut payment link' : 'a Stripe payment link'}`}.`
               : 'Quick add — just create the record. No intake link, payment link, or email sent. Useful for clients already onboarded outside this dashboard.'}
           </p>
         </div>

@@ -72,7 +72,7 @@ export async function generateTherapeuticAgreementPDF(): Promise<Buffer> {
       <H1>3. Fees &amp; Cancellation Policy</H1>
       <P>
         My fee per session is agreed individually with each client. Payment is
-        due in advance of each session.
+        due before or at the end of each session.
       </P>
       <P>Cancellation policy:</P>
       <Bullet>More than 48 hours&rsquo; notice: no charge</Bullet>
