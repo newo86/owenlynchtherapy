@@ -270,6 +270,12 @@ export function CalendarWeekGrid({
     return o ? o === 'paid' : s.payment_status === 'paid';
   }
 
+  /** "…" where the tick opens the session to choose, rather than marking it. */
+  function tickLabel(session: SessionRow, client: ClientRow): string {
+    if (isPaid(session)) return 'Paid — click to mark unpaid';
+    return openSession && defaultPaidAction(client, session).action === 'paid_receipt' ? 'Mark as paid…' : 'Mark as paid';
+  }
+
   async function togglePaid(session: SessionRow, client: ClientRow) {
     const next: 'paid' | 'unpaid' = isPaid(session) ? 'unpaid' : 'paid';
     // Where "Mark paid & email receipt" is the default, a tick has no room for
@@ -458,7 +464,8 @@ export function CalendarWeekGrid({
                           className={`admin-event-action-btn${isPaid(e.session!) ? ' is-paid' : ''}`}
                           onClick={ev => { ev.stopPropagation(); void togglePaid(e.session!, e.client!); }}
                           disabled={busyPaidId === e.session!.id}
-                          title={isPaid(e.session!) ? 'Paid — click to mark unpaid' : 'Mark as paid'}
+                          title={tickLabel(e.session!, e.client!)}
+                          aria-label={tickLabel(e.session!, e.client!)}
                         >
                           <CircleCheck size={13} strokeWidth={2.2} />
                         </button>
