@@ -162,8 +162,8 @@ export function buildDemoWorld(nowMs: number, opts: { calendarConnected?: boolea
         if (m.status === 'cancelled') s.gcal_event_id = null;
       }
       own.push(s);
-      // Did they pay? only asks about sessions from the last 7 days; older unpaid ones are counted elsewhere.
-      if (unpaid && new Date(when).getTime() >= nowMs - 7 * 86_400_000) {
+      // Did they pay? only asks about sessions from the last 14 days; older unpaid ones are counted elsewhere.
+      if (unpaid && new Date(when).getTime() >= nowMs - 14 * 86_400_000) {
         prompts.push({
           session_id: s.id, session_date: when, fee: spec.fee,
           label: `${spec.name.split(' ')[0]} ${spec.name.split(' ')[1][0]}.`,

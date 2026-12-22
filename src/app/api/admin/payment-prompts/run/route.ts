@@ -5,17 +5,19 @@ import { fetchPromptSessions } from '@/lib/promptSessions';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 import { getResend } from '@/lib/resend';
 import { EMAIL_FROM, CONTACT_EMAIL, buildPaymentPromptDigestHtml } from '@/lib/emailTemplates';
-import { paymentPromptIdempotencyKey } from '@/lib/scheduleSnapshot';
+import { defaultPaidAction } from '@/lib/paidAction';
 import { SITE_URL } from '@/practice.config';
 import { formatShortWhen } from '@/lib/dateUtils';
 import {
   sessionsNeedingPrompt, promptLabel, withinSendingHours, PROMPT_WINDOW_DAYS,
-  MAX_PROMPTS_PER_SESSION, REPROMPT_GAP_HOURS,
+  MAX_PROMPTS_PER_SESSION, REPROMPT_GAP_HOURS, isWeeklyDigestTime, dublinIsoWeek, dublinDayStartIso,
   type PromptSession, type PromptRow,
 } from '@/lib/paymentPrompts';
 
-// "Did they pay?" run. Called hourly by Vercel Cron (see vercel.json); also
-// callable by hand with the admin session cookie.
+// "Did they pay?" weekly email. Vercel Cron calls this hourly on Sundays (see
+// vercel.json); the first run at or after 10:00 Dublin sends it, later runs that
+// day only retry if it failed. Also callable by hand with the admin session
+// cookie (same Sunday rule). The dashboard card does not depend on this email.
 //
 // Clients mostly pay by Revolut transfer to a personal account no software can
 // see, so after each session we ASK THE PRACTITIONER. Safety rules, copied
@@ -27,17 +29,17 @@ import {
 //     (compare-and-swap on prompt_count, plus the gap/snooze/resolved checks)
 //     that returns the row, so two overlapping runs can't both claim it;
 //     only sessions actually claimed are emailed; fail-closed otherwise
-//   - the send carries an idempotency key (sessions + hour), so a retried or
-//     duplicate request can't produce a second digest
-//   - HARD CAP: at most 10 sessions per email, 5 prompts per session ever,
-//     and an unanswered prompt is repeated at most once every 18 hours
+//   - ONE PER WEEK: nothing is sent if any prompt was already claimed today
+//     (a Sunday), and the send carries an idempotency key for the ISO week, so
+//     overlapping or retried runs can't produce a second digest
+//   - HARD CAP: at most 25 sessions per email, 5 prompts per session ever
 //   - the links in the email carry no secret: the action happens only after
 //     the practitioner is logged in and confirms in the dashboard
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
-const MAX_PER_RUN = 10;
+const MAX_PER_RUN = 25;
 
 // Vercel Cron: GET + bearer only.
 export async function GET(req: NextRequest) {
@@ -56,7 +58,7 @@ export async function POST(req: NextRequest) {
 
 // Same pattern as the reminders' abort alert: best-effort, via getResend().
 async function sendDigestBrokenAlert(): Promise<void> {
-  // At most one alert per Dublin day, however many hourly runs hit the fault.
+  // At most one alert per Dublin day, however many runs hit the fault.
   const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Dublin' });
   try {
     const result = await getResend().emails.send({
@@ -64,7 +66,7 @@ async function sendDigestBrokenAlert(): Promise<void> {
       to: CONTACT_EMAIL,
       subject: "Heads-up: the 'Did they pay?' emails have stopped",
       html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#333;line-height:1.7;max-width:560px;">
-        <p>The hourly "Did they pay?" email was rejected by the email service as invalid, so nothing was sent. This is a fault in the website, not something you did, and retrying will not fix it.</p>
+        <p>The weekly "Did they pay?" email was rejected by the email service as invalid, so nothing was sent. This is a fault in the website, not something you did, and retrying will not fix it.</p>
         <p>You can still tick off payments in the dashboard: <a href="${SITE_URL}/admin/intake">${SITE_URL.replace('https://', '')}/admin/intake</a></p>
       </div>`,
     }, { idempotencyKey: `payprompt-digest-broken:${day}` });
@@ -83,6 +85,9 @@ async function run(): Promise<NextResponse> {
   if (!withinSendingHours(now)) {
     return NextResponse.json({ ok: true, skipped: 'quiet-hours', sent: 0 });
   }
+  if (!isWeeklyDigestTime(now)) {
+    return NextResponse.json({ ok: true, skipped: 'not-sunday-send-time', sent: 0 });
+  }
 
   // Kill switch: check before anything is claimed, so a switched-off window
   // never burns a session's prompts (getResend() would otherwise return a
@@ -94,23 +99,37 @@ async function run(): Promise<NextResponse> {
 
   const since = new Date(now.getTime() - PROMPT_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
   const { data: sessions, error } = await fetchPromptSessions(
-    'id, session_date, status, payment_status, fee, client_id, clients(full_name, email), receipt_sent_at',
+    'id, session_date, status, payment_status, fee, client_id, clients(full_name, email, is_low_cost), receipt_sent_at',
     since, now.toISOString());
   if (error) {
     console.error('[payment-prompts] sessions query failed:', dbError(error));
     return NextResponse.json({ error: 'Failed to fetch sessions' }, { status: 500 });
   }
 
-  const { data: prompts, error: promptErr } = await supabaseAdmin
+  // Has today's email already claimed anything? (A failed send gives its claims
+  // back, so this stays empty and a later run tries again.)
+  const { data: thisWeek, error: weekErr } = await supabaseAdmin
     .from('payment_prompts')
-    .select('session_id, prompt_count, last_prompted_at, snoozed_until, resolved_at');
+    .select('session_id')
+    .gte('last_prompted_at', dublinDayStartIso(now))
+    .limit(1);
+  if (!weekErr && thisWeek && thisWeek.length > 0) {
+    return NextResponse.json({ ok: true, skipped: 'already-sent-this-week', sent: 0 });
+  }
+
+  // Only the ledger rows for these sessions, so a long ledger is never cut off.
+  const { data: prompts, error: ledgerErr } = await supabaseAdmin
+    .from('payment_prompts')
+    .select('session_id, prompt_count, last_prompted_at, snoozed_until, resolved_at')
+    .in('session_id', ((sessions ?? []) as unknown as PromptSession[]).map(s => s.id));
+  const promptErr = weekErr ?? ledgerErr;
   if (promptErr) {
     // Fail closed: without the ledger we can't know what was already asked.
     console.error('[payment-prompts] prompt ledger unavailable — sending nothing:', dbError(promptErr));
     return NextResponse.json({ ok: false, aborted: 'ledger-unavailable', sent: 0 }, { status: 500 });
   }
 
-  type Row = PromptSession & { client_id: string; clients: { full_name: string; email: string | null } | null; receipt_sent_at: string | null };
+  type Row = PromptSession & { client_id: string; clients: { full_name: string; email: string | null; is_low_cost?: boolean | null } | null; receipt_sent_at: string | null };
   const due = sessionsNeedingPrompt((sessions ?? []) as unknown as Row[], (prompts ?? []) as PromptRow[], now);
   if (due.length === 0) return NextResponse.json({ ok: true, due: 0, sent: 0 });
 
@@ -164,8 +183,7 @@ async function run(): Promise<NextResponse> {
   let failed = false;
   let codeBug = false;
   try {
-    // Hashed: Resend keys are 1-256 chars and raw uuids overflow that at 7+ sessions.
-    const idempotencyKey = paymentPromptIdempotencyKey(claimed.map(c => c.id), Math.floor(now.getTime() / 3_600_000));
+    const idempotencyKey = `payprompt-weekly:${dublinIsoWeek(now)}`;
     const result = await getResend().emails.send({
       from: EMAIL_FROM,
       to: CONTACT_EMAIL,
@@ -173,14 +191,18 @@ async function run(): Promise<NextResponse> {
       html: buildPaymentPromptDigestHtml({
         origin: SITE_URL,
         moreCount: more,
-        items: claimed.map(s => ({
-          sessionId: s.id,
-          label: promptLabel({ full_name: s.clients?.full_name ?? '' }),
-          when: formatShortWhen(s.session_date),
-          canEmailReceipt: !s.receipt_sent_at && Boolean(s.clients?.email),
-          receiptAlreadySent: Boolean(s.receipt_sent_at),
-          missedKind: receiptKind(s) ?? undefined,
-        })),
+        items: claimed.map(s => {
+          const paid = defaultPaidAction(s.clients ?? {}, s);
+          return {
+            sessionId: s.id,
+            label: promptLabel({ full_name: s.clients?.full_name ?? '' }),
+            when: formatShortWhen(s.session_date),
+            canEmailReceipt: paid.canEmail,
+            plainPaidFirst: paid.action === 'paid_only',
+            receiptAlreadySent: Boolean(s.receipt_sent_at),
+            missedKind: receiptKind(s) ?? undefined,
+          };
+        }),
       }),
     }, { idempotencyKey });
     const err = result.error as { statusCode?: number | null; name?: string } | null;
@@ -207,7 +229,7 @@ async function run(): Promise<NextResponse> {
 
   if (failed) {
     // Give the claims back (count, last-asked time and snooze) so the next
-    // hourly run can try again.
+    // hourly run that Sunday can try again.
     for (const s of claimed) {
       const p = priorOf.get(s.id);
       await supabaseAdmin.from('payment_prompts')

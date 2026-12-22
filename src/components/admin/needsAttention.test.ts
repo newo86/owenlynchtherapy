@@ -21,10 +21,10 @@ describe('attentionNotices', () => {
     expect(attentionNotices([client([sess('a', { payment_status: 'paid', receipt_sent_at: day(-1) })])], [], [], NOW)).toEqual([]);
   });
 
-  it('unpaid counts only sessions older than the 7-day prompt window', () => {
+  it('unpaid counts only sessions older than the 14-day prompt window', () => {
     const c = client([
-      sess('recent', { session_date: day(-3) }),          // inside the window: a prompt handles it
-      sess('old1', { session_date: day(-9) }),
+      sess('recent', { session_date: day(-9) }),          // inside the window: a prompt handles it
+      sess('old1', { session_date: day(-16) }),
       sess('old2', { session_date: day(-20), fee: 6000 }),
       sess('cancelled', { session_date: day(-20), status: 'cancelled' }),
       sess('future', { session_date: day(3), status: 'scheduled' }),
@@ -53,7 +53,7 @@ describe('attentionNotices', () => {
   });
 
   it('keeps each notice out when its count is zero, and orders them unpaid, receipts, forms, unlinked', () => {
-    const c = client([sess('old', { session_date: day(-9), payment_status: 'unpaid' }), sess('r', { payment_status: 'paid' })]);
+    const c = client([sess('old', { session_date: day(-16), payment_status: 'unpaid' }), sess('r', { payment_status: 'paid' })]);
     const ev: CalendarEvent = { id: 'g1', title: 'Supervision', start: day(1, 12), end: day(1, 13) };
     const keys = attentionNotices([c], [{ id: 't', token: 't', client_name: null, client_email: null, created_at: day(-1), expires_at: day(5), is_used: false }], [ev], NOW).map(n => n.key);
     expect(keys).toEqual(['unpaid', 'receipts', 'forms', 'unlinked']);

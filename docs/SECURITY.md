@@ -70,8 +70,8 @@ Numbers 1–20 match the "20 ways someone hacks your vibecoded app" list.
   real controls are branch protection on `main` and the security-gate hook.
 - **WebFetch agents need Owen's OK per fetch (or a narrow domain allow rule)
   and never run in bypass/auto mode when reading text others wrote** (CVE-2026-54316, CVE-2026-24052).
-- **Resend idempotency keys are 1-256 characters.** Hash multi-id keys
-  (`paymentPromptIdempotencyKey`). An `invalid_idempotency_key` error alerts
+- **Resend idempotency keys are 1-256 characters.** Never join ids into a key
+  (hash them, or key on a period as "Did they pay?" does, one per ISO week). An `invalid_idempotency_key` error alerts
   Owen; it is never just retried.
 - **Environment network secrets reach every process** in the session, so
   only read-only, minimal-data tokens belong there.

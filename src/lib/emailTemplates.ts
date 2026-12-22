@@ -318,6 +318,8 @@ export interface PaymentPromptDigestItem {
   when: string;
   /** An email address is on file and no receipt has gone yet. */
   canEmailReceipt: boolean;
+  /** Plain "Paid" is the main button (see defaultPaidAction). */
+  plainPaidFirst?: boolean;
   /** A receipt was already emailed for this session. */
   receiptAlreadySent?: boolean;
   /** A late cancellation or no-show: the question and the receipt say so. */
@@ -345,15 +347,21 @@ export function buildPaymentPromptDigestHtml(input: PaymentPromptDigestInput): s
       ? 'background-color:#A64810;color:#FFFFFF;border:1px solid #A64810;'
       : 'background-color:#FFFFFF;color:#2A4D3C;border:1px solid #C3DDD0;'}">${text}</a>`;
 
+  const answers = (i: PaymentPromptDigestItem) => {
+    const receiptFirst = i.canEmailReceipt && !i.plainPaidFirst;
+    const receipt = i.canEmailReceipt
+      ? btn(paymentPromptLink(input.origin, i.sessionId, 'paid_receipt'), 'Paid, email receipt', receiptFirst) : '';
+    const plain = btn(paymentPromptLink(input.origin, i.sessionId, 'paid_no_receipt'), 'Paid, no receipt', !receiptFirst);
+    return receiptFirst ? receipt + plain : plain + receipt;
+  };
+
   const rows = input.items.map(i => `
     <div style="border:1px solid #E0D8CE;border-radius:8px;padding:18px 20px;background:#FAF7F2;margin:0 0 16px;">
       <p style="margin:0 0 12px;font-size:15px;color:#2A4D3C;line-height:1.5;">
         Did <strong>${escapeHtml(i.label)}</strong> pay ${i.missedKind === 'late_cancellation' ? 'the late cancellation fee' : i.missedKind === 'no_show' ? 'the missed session fee' : 'for'} ${i.missedKind ? 'for ' : ''}${escapeHtml(i.when)}?
       </p>
-      ${i.canEmailReceipt ? btn(paymentPromptLink(input.origin, i.sessionId, 'paid_receipt'), 'Paid, email receipt', true) : ''}
-      ${btn(paymentPromptLink(input.origin, i.sessionId, 'paid_no_receipt'), 'Paid, no receipt', !i.canEmailReceipt)}
+      ${answers(i)}
       ${i.canEmailReceipt ? '' : `<p style="margin:0 0 10px;font-size:14px;color:#555;line-height:1.5;">${i.receiptAlreadySent ? 'A receipt already went.' : 'No email address on file, so no receipt can be sent.'}</p>`}
-      ${btn(paymentPromptLink(input.origin, i.sessionId, 'remind_tomorrow'), 'Not yet, ask me tomorrow', false)}
     </div>`).join('');
 
   const more = input.moreCount > 0
@@ -363,7 +371,10 @@ export function buildPaymentPromptDigestHtml(input: PaymentPromptDigestInput): s
   return emailShell(`
     <p style="color:#2A4D3C;font-size:16px;margin:0 0 16px;font-weight:400;">Hi ${PRACTICE.practitionerFirstName},</p>
     <p style="color:#555;font-size:14px;line-height:1.7;margin:0 0 20px;">
-      A quick check on payments. Tap an answer and you&rsquo;ll be taken to your dashboard to confirm it. Nothing is sent to anyone until you do.
+      Your weekly check on payments. Tap an answer and you&rsquo;ll be taken to your dashboard to confirm it. Nothing is sent to anyone until you do.
+    </p>
+    <p style="color:#555;font-size:14px;line-height:1.7;margin:0 0 20px;">
+      Not paid yet? Just leave it: recent sessions come round again next Sunday.
     </p>
     ${rows}
     ${more}

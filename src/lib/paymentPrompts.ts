@@ -1,5 +1,5 @@
 // "Did they pay?" prompt rules. Pure functions only (no database, no email) so
-// the timing and eligibility rules are unit-tested. Used by the hourly cron
+// the timing and eligibility rules are unit-tested. Used by the weekly email
 // (/api/admin/payment-prompts/run) and the dashboard list
 // (/api/admin/payment-prompts).
 //
@@ -14,12 +14,13 @@ const DAY = 24 * 60 * MIN;
 
 /** Wait this long after a session ends before asking. */
 export const PROMPT_AFTER_END_MINUTES = 15;
-/** Only sessions that started within this many days are prompted (no backlog flood). */
-export const PROMPT_WINDOW_DAYS = 7;
+/** Only sessions that started within this many days are prompted (no backlog
+ *  flood). Two weeks, so one missed Sunday email is still caught by the next. */
+export const PROMPT_WINDOW_DAYS = 14;
 /** Stop asking after this many prompts for one session. */
 export const MAX_PROMPTS_PER_SESSION = 5;
-/** An unanswered prompt is repeated no sooner than this, so the hourly cron
- *  asks about the same session roughly once a day, not every hour. */
+/** A session is never claimed twice within this time. (The email itself goes
+ *  once a week: see isWeeklyDigestTime and the route's weekly claim.) */
 export const REPROMPT_GAP_HOURS = 18;
 /** Emails only go out between these Dublin hours (08:00 inclusive, 22:00 exclusive). */
 export const QUIET_START_HOUR = 22;
@@ -52,7 +53,7 @@ export interface DueOptions {
 
 /**
  * Sessions that need a "Did they pay?" prompt right now.
- * Due when: ended at least 15 min ago; started within the last 7 days; status
+ * Due when: ended at least 15 min ago; started within the last 14 days; status
  * scheduled or attended; unpaid; fee > 0; prompt not resolved; and the prompt
  * either doesn't exist yet or its snooze has passed. Stops after 5 prompts.
  */
@@ -121,6 +122,28 @@ export function promptLabel(client: { full_name: string }): string {
 export function withinSendingHours(now: Date): boolean {
   const { hour } = dublinParts(now);
   return hour >= QUIET_END_HOUR && hour < QUIET_START_HOUR;
+}
+
+/** The weekly email goes on Sunday, from 10:00 Dublin time until quiet hours. */
+export const DIGEST_HOUR = 10;
+
+/** True when this instant is in the Sunday send time (Europe/Dublin). */
+export function isWeeklyDigestTime(now: Date): boolean {
+  const { date, hour } = dublinParts(now);
+  return new Date(`${date}T12:00:00Z`).getUTCDay() === 0 && hour >= DIGEST_HOUR && hour < QUIET_START_HOUR;
+}
+
+/** ISO week of the Dublin date, e.g. "2026-W52". */
+export function dublinIsoWeek(now: Date): string {
+  const d = new Date(`${dublinParts(now).date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7)); // the week's Thursday names the year
+  const week = Math.floor((d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / (7 * DAY)) + 1;
+  return `${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
+}
+
+/** 00:00 Dublin on the Dublin date of `now`, as a UTC instant. */
+export function dublinDayStartIso(now: Date): string {
+  return localDublinToUtcIso(`${dublinParts(now).date}T00:00`);
 }
 
 export type PromptChoice = 'paid_receipt' | 'paid_no_receipt' | 'remind_tomorrow';

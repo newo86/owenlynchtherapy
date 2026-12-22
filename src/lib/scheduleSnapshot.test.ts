@@ -1,24 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { paymentPromptIdempotencyKey, snapshotLabel, busyBlocks } from './scheduleSnapshot';
+import { snapshotLabel, busyBlocks } from './scheduleSnapshot';
 import type { MappedEvent } from './calendarSync';
 
 const ev = (over: Partial<MappedEvent>): MappedEvent => ({
   id: 'e1', title: 'x', start: '2026-12-01T16:00:00Z', end: '2026-12-01T17:00:00Z', ...over,
 });
 const clients = [{ id: 'c1', full_name: 'Aoife Example' }];
-
-describe('paymentPromptIdempotencyKey', () => {
-  it('stays within Resend\'s 256 characters for 10 uuids', () => {
-    const ids = Array.from({ length: 10 }, (_, i) => `00000000-0000-4000-8000-00000000000${i}`);
-    const key = paymentPromptIdempotencyKey(ids, 492000);
-    expect(key.length).toBeLessThanOrEqual(256);
-    expect(key.length).toBeGreaterThan(0);
-  });
-  it('ignores id order and changes with the hour', () => {
-    expect(paymentPromptIdempotencyKey(['a', 'b'], 1)).toBe(paymentPromptIdempotencyKey(['b', 'a'], 1));
-    expect(paymentPromptIdempotencyKey(['a', 'b'], 1)).not.toBe(paymentPromptIdempotencyKey(['a', 'b'], 2));
-  });
-});
 
 describe('snapshotLabel', () => {
   it('keeps plain and accented names', () => {

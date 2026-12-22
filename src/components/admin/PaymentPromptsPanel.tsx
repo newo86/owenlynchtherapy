@@ -128,7 +128,7 @@ export function PaymentPromptsPanel({ onChanged, compact = false, bare = false, 
   }
 
   const initial = linked && prompts?.some(p => p.session_id === linked.sessionId) ? linked : null;
-  const shown = message ?? (staleLink ? { kind: 'ok' as const, text: "That one's already been dealt with. Nothing to do." } : null);
+  const shown = message ?? (staleLink ? { kind: 'ok' as const, text: "That one isn't waiting here any more. If it's still unpaid, you'll find it in Money." } : null);
 
   return (
     <>
