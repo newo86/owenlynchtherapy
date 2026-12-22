@@ -98,11 +98,12 @@ export default async function PrivacyPage() {
           </p>
           <p className={p}>
             Most payments are made through Revolut, which handles your payment details under
-            its own privacy policy. I record only that you paid, how, and the amount, and I do
-            not store your card details. I no longer offer card payments through Stripe. If you
-            paid that way in the past, Stripe still holds a record of the payment. I have a
-            data-processing agreement with Stripe, and it is also responsible in its own right
-            for the payment details it handles.
+            its own privacy policy. I keep a record that you paid, when, how and how much, and
+            for past Stripe payments, Stripe&apos;s reference number. I do not store your card
+            details. I no longer offer card payments through Stripe. If you have paid that
+            way, Stripe still holds a record of the payment. I have a data-processing
+            agreement with Stripe, and it is also responsible in its own right for the payment
+            details it handles.
           </p>
           <p className={p}>
             Some of these providers are based in the United States; where your information leaves

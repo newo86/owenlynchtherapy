@@ -181,6 +181,11 @@ Format: date · task · agent → caught by · why.
   comparing bytes. For any "client output must not change" rule, the lead (or
   an agent with Bash) runs that render diff; the reviewer judges wording.
 
+- 22 Dec 2026 · privacy policy payment wording · `reviewer-quick` (haiku)
+  passed it → `reviewer` (opus) found "I record only…" was untrue (payment
+  dates and Stripe references are stored too). Legal wording has to be checked
+  against what the code stores; keep the opus pass.
+
 ## End of every session
 
 Give Owen one line per agent used: what it did and which model it ran on.
