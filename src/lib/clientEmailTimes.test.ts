@@ -15,7 +15,7 @@ vi.mock('@/lib/supabase', () => {
   const q: Record<string, unknown> = {};
   const chain = () => q;
   Object.assign(q, {
-    select: chain, eq: chain, is: chain, limit: async () => ({ data: [], error: null }),
+    select: chain, eq: chain, is: chain, in: chain, limit: async () => ({ data: [], error: null }),
     single: async () => ({ data: session, error: null }),
     insert: async () => ({ error: null }),
     delete: chain,

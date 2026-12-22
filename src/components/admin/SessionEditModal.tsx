@@ -8,6 +8,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { adminFetch } from './api';
+import { sessionEditChanges, shownPayment, shownStatus } from './sessionEditDiff';
 import { DtDisclosure } from './DtDisclosure';
 import { DeleteSessionConfirm } from './DeleteSessionConfirm';
 import { SageButton, IconClose } from './sage';
@@ -63,23 +64,33 @@ export function SessionEditModal({ session, client, onClose, onSuccess }: Props)
   const timeRef = useRef<HTMLInputElement>(null);
   const feeRef = useRef<HTMLInputElement>(null);
 
-  const startYmd = dublinYmd(session.session_date);
+  // What the editor opened with, captured once (the session prop may refresh
+  // while it is open). Only fields changed from this are sent, and it moves on
+  // only when our own save succeeds.
+  const [opened, setOpened] = useState(() => ({
+    session_date: session.session_date,
+    fee: session.fee,
+    status: session.status,
+    payment_status: session.payment_status,
+    format: (session.session_format === 'online' ? 'online' : 'in_person') as 'in_person' | 'online',
+    formatConfirmed: session.format_confirmed !== false,
+    notes: session.notes ?? '',
+    isLowCost: client.is_low_cost ?? false,
+  }));
+  const startYmd = dublinYmd(opened.session_date);
   const [date, setDate] = useState(startYmd);
-  const [time, setTime] = useState(clockTime(session.session_date));
-  const [fee, setFee] = useState(String(Math.round(session.fee / 100)));
-  const [format, setFormat] = useState<'in_person' | 'online'>(session.session_format === 'online' ? 'online' : 'in_person');
+  const [time, setTime] = useState(clockTime(opened.session_date));
+  const [fee, setFee] = useState(String(Math.round(opened.fee / 100)));
+  const [format, setFormat] = useState<'in_person' | 'online'>(opened.format);
   const [applyFormatToAll, setApplyFormatToAll] = useState(false);
   // A calendar import that couldn't tell the format starts unconfirmed: nothing
   // is selected until Owen picks one, and only then is it sent as confirmed.
-  const formatWasConfirmed = session.format_confirmed !== false;
+  const formatWasConfirmed = opened.formatConfirmed;
   const [formatPicked, setFormatPicked] = useState(false);
-  const [isLowCost, setIsLowCost] = useState(client.is_low_cost ?? false);
-  const [paymentStatus, setPaymentStatus] = useState<'paid' | 'unpaid' | 'refunded'>(
-    session.payment_status === 'paid' ? 'paid' : session.payment_status === 'refunded' ? 'refunded' : 'unpaid');
-  const [status, setStatus] = useState<'scheduled' | 'attended' | 'cancelled' | 'no_show'>(
-    (['scheduled', 'attended', 'cancelled', 'no_show'] as const).includes(session.status as 'scheduled')
-      ? session.status as 'scheduled' | 'attended' | 'cancelled' | 'no_show' : 'scheduled');
-  const [notes, setNotes] = useState(session.notes ?? '');
+  const [isLowCost, setIsLowCost] = useState(opened.isLowCost);
+  const [paymentStatus, setPaymentStatus] = useState(() => shownPayment(opened.payment_status));
+  const [status, setStatus] = useState(() => shownStatus(opened.status));
+  const [notes, setNotes] = useState(opened.notes);
   const [followUpCadence, setFollowUpCadence] = useState<FollowUpCadence>('none');
   const [followUpCount, setFollowUpCount] = useState(6);
   const [followUpContinuous, setFollowUpContinuous] = useState(true);   // Ongoing is the default
@@ -139,28 +150,35 @@ export function SessionEditModal({ session, client, onClose, onSuccess }: Props)
     if (followUpCadence !== 'none' && !formatWasConfirmed && !formatPicked) return fail('Pick online or in person before scheduling follow-up sessions.');
 
     const sessionDate = `${date}T${time}`;
+    const changes = sessionEditChanges(opened, {
+      date, time, fee, status, payment: paymentStatus, format, formatPicked, applyFormatToAll, notes,
+    });
+
     setBusy(true); setError(''); setInvalid(null);
+    let saved = false;
     try {
       const res = await adminFetch('/api/admin/sessions/update', {
         method: 'POST',
-        body: JSON.stringify({
-          session_id: session.id,
-          client_id: client.id,
-          session_date: sessionDate,
-          fee: Number(fee), // sessions/update expects EUROS (converts to cents itself)
-          session_format: formatWasConfirmed || formatPicked ? format : undefined,
-          confirm_format: !formatWasConfirmed && formatPicked,
-          payment_status: paymentStatus,
-          status,
-          notes,
-          apply_format_to_all: applyFormatToAll,
-        }),
+        body: JSON.stringify({ session_id: session.id, client_id: client.id, ...changes.body }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) { fail(json.error ?? 'That did not save. Nothing was changed.'); return; }
+      if (!res.ok) {
+        fail(json.error ?? "We couldn't confirm that saved. Close it and open it again to check.");
+        if (res.status === 409) onSuccess(); // reload, so opening it again shows the latest
+        return;
+      }
+      // If a later step fails and Owen saves again, compare with what is saved now.
+      saved = true;
+      setOpened(o => ({ ...o, ...changes.next }));
 
-      if (isLowCost !== (client.is_low_cost ?? false)) {
-        await adminFetch('/api/admin/clients/update', { method: 'POST', body: JSON.stringify({ client_id: client.id, is_low_cost: isLowCost }) });
+      if (isLowCost !== opened.isLowCost) {
+        const lcRes = await adminFetch('/api/admin/clients/update', { method: 'POST', body: JSON.stringify({ client_id: client.id, is_low_cost: isLowCost }) });
+        if (!lcRes.ok) {
+          fail('Session saved, but the low cost setting did not save.');
+          onSuccess();
+          return;
+        }
+        setOpened(o => ({ ...o, isLowCost }));
       }
 
       if (followUpCadence !== 'none') {
@@ -186,7 +204,12 @@ export function SessionEditModal({ session, client, onClose, onSuccess }: Props)
       onSuccess();
       onClose();
     } catch {
-      fail('No connection. Nothing was changed.');
+      if (saved) {
+        fail('Session saved, but the connection dropped before everything finished. Check the low cost setting and any follow-up sessions before saving again.');
+        onSuccess();
+      } else {
+        fail('The connection dropped, so this may not have saved. Close it and open it again to check.');
+      }
     } finally {
       setBusy(false);
     }
@@ -203,7 +226,7 @@ export function SessionEditModal({ session, client, onClose, onSuccess }: Props)
         <div className="sem-head">
           <div>
             <h2 id={titleId} className="pii">{client.full_name}</h2>
-            <p>Editing {shownDay}, {clockTime(session.session_date)}</p>
+            <p>Editing {shownDay}, {clockTime(opened.session_date)}</p>
           </div>
           <button type="button" className="dt-close" onClick={onClose} aria-label="Close" ref={closeRef}><IconClose /></button>
         </div>
@@ -229,7 +252,7 @@ export function SessionEditModal({ session, client, onClose, onSuccess }: Props)
             {!formatWasConfirmed && !formatPicked && (
               <p className="sem-warn" role="status">Not confirmed: your calendar event didn&rsquo;t say. Pick one. Reminders are held until you do.</p>
             )}
-            {format !== session.session_format && (
+            {format !== opened.format && (
               <label className="sem-check">
                 <input type="checkbox" checked={applyFormatToAll} onChange={e => setApplyFormatToAll(e.target.checked)} />
                 Apply this format to all of <span className="pii">{first}</span>&rsquo;s sessions
@@ -286,15 +309,14 @@ export function SessionEditModal({ session, client, onClose, onSuccess }: Props)
                 <p className="dt-soft">
                   {ongoing
                     ? 'Books a year ahead and keeps going. Ends when you mark the client Completed.'
-                    : `Creates ${followUpCount} ${followUpCadence} sessions from the ${followUpCadence === 'weekly' ? 'next week' : followUpCadence === 'fortnightly' ? 'next fortnight' : 'next month'}.`}
+                    : `Creates ${followUpCount} ${followUpCadence} ${followUpCount === 1 ? 'session' : 'sessions'} from the ${followUpCadence === 'weekly' ? 'next week' : followUpCadence === 'fortnightly' ? 'next fortnight' : 'next month'}.`}
                 </p>
               </div>
             )}
           </DtDisclosure>
 
-          {error && <p className="sem-err" id={errId} role="alert">{error}</p>}
 
-          {session.payment_status === 'paid' || session.payment_status === 'refunded' ? null : deleting ? (
+          {opened.payment_status === 'paid' || opened.payment_status === 'refunded' ? null : deleting ? (
             <div ref={deleteRef}>
               <DeleteSessionConfirm sessionId={session.id} first={first} phone={false} onKeep={() => setDeleting(false)}
                 onDeleted={() => { onSuccess(); onClose(); }} />
@@ -304,6 +326,7 @@ export function SessionEditModal({ session, client, onClose, onSuccess }: Props)
           )}
 
           {!deleting && <div className="sem-foot">
+            {error && <p className="sem-err" id={errId} role="alert">{error}</p>}
             <SageButton type="submit" variant="primary" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</SageButton>
             <SageButton type="button" variant="secondary" onClick={onClose}>Cancel</SageButton>
           </div>}

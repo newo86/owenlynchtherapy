@@ -930,3 +930,32 @@ describe('review round 3: evidence, independent caps, extend defence', () => {
     expect(cal.calls.filter(c => c.op === 'delete')).toHaveLength(2);      // 20 - 18
   });
 });
+
+describe('a followed move asks for the reminder to be cleared', () => {
+  const moved = () => {
+    const cal = new FakeGoogleCalendar();
+    const b = book(cal, AOIFE, '2026-12-01T16:00', 11);
+    const store = new MemoryFollowStore({ sessions: b.sessions, series: [b.series], clients: CLIENTS });
+    cal.moveOccurrence(b.gid, '2026-12-08T16:00', '2026-12-10T19:00');
+    return { cal, store, id: b.sessions[1].id };
+  };
+  const was = localDublinToUtcIso('2026-12-08T16:00');
+  const now = localDublinToUtcIso('2026-12-10T19:00');
+
+  it('once the move is recorded, and again when it is undone', async () => {
+    const { cal, store, id } = moved();
+    await run(cal, store);
+    expect(store.remindersCleared).toMatchObject([{ id }]);
+    await undoFollowedChange(store, store.changes[0].id, NOW);
+    expect(store.remindersCleared).toHaveLength(2);
+    expect(new Date(store.remindersCleared[1].fromIso).getTime()).toBe(new Date(now).getTime());
+    expect(new Date(store.remindersCleared[1].toIso).getTime()).toBe(new Date(was).getTime());
+  });
+
+  it('not when the move could not be recorded and was put back', async () => {
+    const { cal, store } = moved();
+    store.failRecordKinds = ['moved'];
+    await run(cal, store);
+    expect(store.remindersCleared).toEqual([]);
+  });
+});

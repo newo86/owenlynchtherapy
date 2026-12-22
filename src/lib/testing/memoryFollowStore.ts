@@ -68,6 +68,13 @@ export class MemoryFollowStore implements FollowStore {
     return true;
   }
 
+  /** Moves the follower asked to have their reminder cleared (when the day changed). */
+  remindersCleared: Array<{ id: string; fromIso: string; toIso: string }> = [];
+
+  async clearMovedReminder(id: string, fromIso: string, toIso: string) {
+    this.remindersCleared.push({ id, fromIso, toIso });
+  }
+
   async reinstateSession(id: string, gcalEventId: string) {
     const s = this.session(id);
     if (!s || s.status !== 'cancelled' || s.deleted_at || s.payment_status === 'paid' || s.payment_status === 'refunded') return false;

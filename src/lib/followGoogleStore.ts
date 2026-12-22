@@ -4,6 +4,7 @@ import { getResend } from '@/lib/resend';
 import { EMAIL_FROM, CONTACT_EMAIL } from '@/lib/emailTemplates';
 import { SITE_URL } from '@/practice.config';
 import { localDublinToUtcIso } from '@/lib/dateUtils';
+import { moveReminderDay } from '@/lib/reminderReset';
 import { promptLabel } from '@/lib/paymentPrompts';
 import { escapeHtml } from '@/lib/sanitise';
 import {
@@ -105,6 +106,8 @@ export const supabaseFollowStore: FollowStore = {
     if (error) { console.warn('[followGoogle] move skipped:', dbError(error).message); return false; }
     return !!data?.length;
   },
+
+  clearMovedReminder: moveReminderDay,
 
   async reinstateSession(id, gcalEventId) {
     const write = (withDeleted: boolean) => (p: Record<string, unknown>) => {

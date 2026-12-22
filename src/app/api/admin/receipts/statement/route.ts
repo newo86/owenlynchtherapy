@@ -1,11 +1,13 @@
 import { NextRequest } from 'next/server';
-import { isFreeCancellation, receiptKind } from '@/lib/cancellations';
+import { receiptKind } from '@/lib/cancellations';
+import { onStatement } from '@/lib/statementSessions';
 import { requireAdmin } from '@/lib/adminAuth';
 import { supabaseAdmin } from '@/lib/supabase';
 import { generateStatementPDF } from '@/lib/generateReceiptPDF';
 
 // GET /api/admin/receipts/statement?client_id=...  → full statement PDF for a
-// client (all sessions except free cancellations; late cancellations and no-shows are labelled).
+// client (sessions that have happened, plus any paid ahead; free cancellations
+// never appear; late cancellations and no-shows are labelled).
 export async function GET(req: NextRequest) {
   const denied = await requireAdmin(req);
   if (denied) return denied;
@@ -40,12 +42,12 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    const now = new Date();
     const pdf = await generateStatementPDF({
       clientName: client.full_name as string,
       generatedAt: new Date().toISOString(),
       sessions: (sessions ?? [])
-        // Free cancellations never appear; a waived fee that was not paid is not owed.
-        .filter(s => !isFreeCancellation(s as { status: string }) && (s.payment_status === 'paid' || !s.fee_waived_at))
+        .filter(s => onStatement(s as Parameters<typeof onStatement>[0], now))
         .map(s => ({
         session_date: s.session_date as string,
         session_format: s.session_format as string,

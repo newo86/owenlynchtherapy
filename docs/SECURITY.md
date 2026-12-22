@@ -135,6 +135,19 @@ Numbers 1–20 match the "20 ways someone hacks your vibecoded app" list.
 20. **User enumeration**: public forms (contact, intake, waitlist,
     opt-out) return the same response and similar timing whether or not the
     email or token exists.
+- **OAuth `state` is made by the server, not just matched to a cookie the caller
+  sends** (22 Dec 2026). The Google Calendar callback can't check the admin
+  cookie (it is SameSite=Strict and isn't sent on Google's redirect), so its
+  protection is the signed, 10-minute `state` from `src/lib/googleOAuthState.ts`,
+  which only the admin-only POST issues, plus the cookie match. Every new
+  connection emails the practice.
+- **Alerts must not vanish** (22 Dec 2026): an idempotency key on a security
+  notice is unique per event, or a repeat event is silently dropped. If an alert
+  email is the only record of something (an unmatched payment), its failure must
+  cause a retry.
+- **Server Actions** must not redirect to a local route that can redirect to an
+  outside address (GHSA-4f2j-f7g9-g3gf, fixed in `next` 16.5.2; `npm audit` did
+  not report it).
 - **Sessions**: admin cookies are `HttpOnly`, `Secure`, `SameSite=Lax` or
   stricter, expire, and are invalidated on logout.
 

@@ -1,4 +1,5 @@
-import { receiptKind, missedReceiptSubject } from '@/lib/cancellations';
+import { receiptKind, missedReceiptSubject, feeCanBePaid, isDeleted } from '@/lib/cancellations';
+import { onlyIfStillPayable } from '@/lib/feePaidGuard';
 import { NextRequest } from 'next/server';
 import Stripe from 'stripe';
 import { getStripe } from '@/lib/stripe';
@@ -28,6 +29,13 @@ type SessionRecord = {
   status: string;
   payment_status: string;
   receipt_sent_at: string | null;
+  stripe_payment_intent_id?: string | null;
+  // Optional columns (sessions_cancellations.sql, sessions_deleted_at.sql).
+  cancelled_by?: string | null;
+  cancellation_notice?: string | null;
+  fee_waived_at?: string | null;
+  deleted_at?: string | null;
+  free_pass_used?: boolean | null;
   clients: { id: string; full_name: string; email: string; is_low_cost?: boolean } | null;
 };
 
@@ -78,26 +86,30 @@ export async function POST(request: NextRequest) {
     return new Response('OK', { status: 200 });
   }
 
-  let session: SessionRecord | null;
+  let match: Match;
   try {
-    session = await matchSession(checkout);
+    match = await matchSession(checkout);
   } catch (err) {
-    // The ledger couldn't be read, so we can't tell whether this checkout was
-    // already pinned to a session. Guessing could mark the wrong session
-    // paid; ask Stripe to try again instead.
+    // The database couldn't be read, so we can't tell which session this is.
+    // Guessing could mark the wrong one paid (or call it unmatched); ask
+    // Stripe to try again instead.
     console.error('[stripe-webhook] session match failed on a database error:', err instanceof Error ? err.message : String(err));
     return new Response('Ledger lookup failed', { status: 500 });
   }
-  if (!session) {
+  if (!match.session) {
     console.warn(`[stripe-webhook] Could not match checkout ${checkout.id} to a session — review manually in the dashboard`);
-    // 200 so Stripe doesn't retry forever; the warning is the audit trail.
+    // The alert is the only record Owen has of this money, so if it didn't go
+    // out, ask Stripe to try again. Once it has, 200 so Stripe stops.
+    if (!(await alertUnmatched(checkout, match.reason))) return alertNotSent();
     return new Response('OK', { status: 200 });
   }
+  let session: SessionRecord = match.session;
 
   if (session.clients?.is_low_cost) {
     // Low-cost sessions are cash-only and recorded manually — a Stripe payment
-    // landing here would be unexpected, so log loudly and do nothing.
+    // landing here would be unexpected, so tell Owen and change nothing.
     console.warn(`[stripe-webhook] Checkout ${checkout.id} matched low-cost client session ${session.id} — skipping (cash only)`);
+    if (!(await alertLowCost(checkout, session))) return alertNotSent(); // not in the ledger either
     return new Response('OK', { status: 200 });
   }
 
@@ -105,17 +117,6 @@ export async function POST(request: NextRequest) {
     typeof checkout.payment_intent === 'string'
       ? checkout.payment_intent
       : checkout.payment_intent?.id ?? null;
-
-  const alreadyPaid = session.payment_status === 'paid';
-
-  // Short payment: less money than this session's fee — e.g. an in-person
-  // session paid through the cheaper online link, or a session id reused on
-  // the wrong link. The money is still recorded in the ledger below, but the
-  // session is NOT auto-marked paid and no receipt goes out; the practitioner
-  // is emailed to review and can mark it paid by hand. Overpayments (a client
-  // on a reduced fee paying the standard link) are fine and flow as normal.
-  const amountPaid = checkout.amount_total;
-  const shortPaid = amountPaid != null && (session.fee ?? 0) > 0 && amountPaid < session.fee;
 
   // 1. Log the payment in the finance ledger FIRST. The unique constraint on
   //    stripe_checkout_session_id makes retried webhooks idempotent, and the
@@ -134,6 +135,7 @@ export async function POST(request: NextRequest) {
     stripe_payment_intent_id: paymentIntentId,
     paid_at: new Date().toISOString(),
   });
+  let inLedger = true;
   if (ledgerErr) {
     if (ledgerErr.code === '23505') {
       // Already logged. Make sure it was logged against THIS session: if the
@@ -156,6 +158,7 @@ export async function POST(request: NextRequest) {
     } else if (ledgerErr.code === '42P01' || ledgerErr.code === 'PGRST205') {
       // No payments table (fresh install before its migration): carry on
       // without the ledger, as before.
+      inLedger = false;
       console.warn('[stripe-webhook] Could not log payment (run the payments migration):', ledgerErr.message);
     } else {
       // Without the ledger row a retry can't be pinned to this session, so
@@ -165,22 +168,57 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // 2. Mark the session paid in Supabase.
-  if (shortPaid) {
-    console.warn(`[stripe-webhook] Short payment for session ${session.id}: paid ${amountPaid}, fee ${session.fee} — not auto-marking paid`);
-  } else if (!alreadyPaid) {
-    const { data: updatedRows, error: updateErr } = await supabaseAdmin
+  // 2. Mark the session paid, if it can be. The update is conditional, so a
+  //    change landing after our read finds no row; we then read the session
+  //    again and decide afresh.
+  const amountPaid = checkout.amount_total;
+  for (let attempt = 1; ; attempt++) {
+    // This very payment is already on the session: a retried delivery.
+    const samePayment = Boolean(paymentIntentId) && session.stripe_payment_intent_id === paymentIntentId;
+
+    // No fee due (free cancellation, waived, deleted) or refunded: the money
+    // stays in the ledger, the session is left alone and no receipt goes out.
+    if (session.payment_status === 'refunded' || !feeCanBePaid(session)) {
+      console.warn(`[stripe-webhook] No fee due on session ${session.id} — not marking paid, no receipt`);
+      if (!samePayment && !(await alertNoFeeDue(checkout, session, inLedger)) && !inLedger) return alertNotSent();
+      return new Response('OK', { status: 200 });
+    }
+
+    // Short payment: less money than this session's fee — e.g. an in-person
+    // session paid through the cheaper online link, or a session id reused on
+    // the wrong link. The money is in the ledger, but the session is NOT
+    // auto-marked paid and no receipt goes out; Owen is emailed to review.
+    // Overpayments (a client on a reduced fee paying the standard link) are
+    // fine and flow as normal.
+    const shortPaid = amountPaid != null && (session.fee ?? 0) > 0 && amountPaid < session.fee;
+
+    if (session.payment_status === 'paid') {
+      // Paid by a different payment, or by hand. Said on every delivery (the
+      // alert's key stops repeats): the first one may have failed before this.
+      if (!samePayment) {
+        const receiptNow = !shortPaid && !session.receipt_sent_at && Boolean(session.clients?.email);
+        if (!(await alertAlreadyPaid(checkout, session, inLedger, receiptNow)) && !inLedger) return alertNotSent();
+      }
+      console.log(`[stripe-webhook] Session ${session.id} already marked paid — left as it was`);
+      if (shortPaid) return new Response('OK', { status: 200 });
+      break;
+    }
+
+    if (shortPaid) {
+      console.warn(`[stripe-webhook] Short payment for session ${session.id}: paid ${amountPaid}, fee ${session.fee} — not auto-marking paid`);
+      if (!(await alertShortPayment(checkout, session, amountPaid as number, inLedger)) && !inLedger) return alertNotSent();
+      return new Response('OK', { status: 200 });
+    }
+
+    const update = supabaseAdmin
       .from('sessions')
       .update({
         payment_status: 'paid',
         paid_at: new Date().toISOString(),
         ...(paymentIntentId ? { stripe_payment_intent_id: paymentIntentId } : {}),
       })
-      .eq('id', session.id)
-      // Never overwrite a session someone marked paid in the meantime (paid_at,
-      // how they paid): only a not-yet-paid row is updated.
-      .neq('payment_status', 'paid')
-      .select('id');
+      .eq('id', session.id);
+    const { data: updatedRows, error: updateErr } = await onlyIfStillPayable(update, session, session.status).select('id');
 
     if (updateErr) {
       console.error('[stripe-webhook] Supabase update failed for session', session.id, dbError(updateErr));
@@ -189,18 +227,30 @@ export async function POST(request: NextRequest) {
       // with nothing to pick it up. Every step below is idempotent.
       return new Response('Database update failed', { status: 500 });
     }
-    if (!updatedRows || updatedRows.length === 0) {
-      console.log(`[stripe-webhook] Session ${session.id} already marked paid by hand — left as it was`);
-    } else {
+    if (updatedRows && updatedRows.length > 0) {
       console.log(`[stripe-webhook] Session ${session.id} marked paid (payment_intent=${paymentIntentId ?? 'none'})`);
+      break;
     }
-  } else {
-    console.log(`[stripe-webhook] Session ${session.id} already marked paid — skipping update`);
-  }
 
-  if (shortPaid) {
-    await alertShortPayment(session, amountPaid as number);
-    return new Response('OK', { status: 200 });
+    // Nothing matched: the session changed under us.
+    const { data: fresh, error: freshErr } = await supabaseAdmin
+      .from('sessions')
+      .select('*, clients(*)')
+      .eq('id', session.id)
+      .maybeSingle();
+    if (freshErr) {
+      console.error('[stripe-webhook] could not re-read session', session.id, dbError(freshErr));
+      return new Response('Database read failed', { status: 500 });
+    }
+    if (!fresh) {
+      await alertUnmatched(checkout, 'deleted');
+      return new Response('OK', { status: 200 });
+    }
+    session = fresh as SessionRecord;
+    if (attempt >= 3) {
+      console.error('[stripe-webhook] session kept changing, asking Stripe to retry:', session.id);
+      return new Response('Database update failed', { status: 500 });
+    }
   }
 
   // 3. Send the receipt — only once.
@@ -233,6 +283,9 @@ export async function POST(request: NextRequest) {
   return new Response('OK', { status: 200 });
 }
 
+type Unmatched = 'no_email' | 'no_client' | 'shared_email' | 'no_unpaid' | 'deleted';
+type Match = { session: SessionRecord; reason?: never } | { session: null; reason: Unmatched };
+
 /**
  * Match a Stripe checkout session to a Supabase session row. Throws if the
  * ledger can't be read (the caller turns that into a 500 for Stripe to retry).
@@ -244,7 +297,7 @@ export async function POST(request: NextRequest) {
  *     payer's email → that client's oldest unpaid, non-cancelled session of
  *     the matching type.
  */
-async function matchSession(checkout: Stripe.Checkout.Session): Promise<SessionRecord | null> {
+async function matchSession(checkout: Stripe.Checkout.Session): Promise<Match> {
   // A retried delivery: this checkout is already in the ledger, so it belongs
   // to the session recorded there. Never re-match a retry by email — the
   // "oldest unpaid session" may have changed since the first delivery.
@@ -259,14 +312,14 @@ async function matchSession(checkout: Stripe.Checkout.Session): Promise<SessionR
     throw new Error(loggedErr.message);
   }
   if (logged) {
-    if (!logged.session_id) return null; // its session was deleted — manual review
+    if (!logged.session_id) return { session: null, reason: 'deleted' }; // manual review
     const { data, error } = await supabaseAdmin
       .from('sessions')
       .select('*, clients(*)')
       .eq('id', logged.session_id)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    return (data as SessionRecord | null) ?? null;
+    return data ? { session: data as SessionRecord } : { session: null, reason: 'deleted' };
   }
 
   const directId = checkout.client_reference_id ?? checkout.metadata?.session_id ?? null;
@@ -279,7 +332,7 @@ async function matchSession(checkout: Stripe.Checkout.Session): Promise<SessionR
     // A failed read is not "no such session": retry rather than fall back to
     // guessing by email. (22P02 = the id isn't a uuid, i.e. genuinely no match.)
     if (error && error.code !== '22P02') throw new Error(error.message);
-    if (data) return data as SessionRecord;
+    if (data) return { session: data as SessionRecord };
     console.warn(`[stripe-webhook] client_reference_id ${directId} did not match a session — falling back to email match`);
   }
 
@@ -298,7 +351,7 @@ async function matchSession(checkout: Stripe.Checkout.Session): Promise<SessionR
   }
 
   const email = checkout.customer_details?.email ?? checkout.customer_email ?? null;
-  if (!email) return null;
+  if (!email) return { session: null, reason: 'no_email' };
 
   const { data: client, error: clientErr } = await supabaseAdmin
     .from('clients')
@@ -307,48 +360,143 @@ async function matchSession(checkout: Stripe.Checkout.Session): Promise<SessionR
     // payer's email must not match someone else's address.
     .ilike('email', email.replace(/[\\%_]/g, '\\$&'))
     .maybeSingle();
+  // PGRST116 from maybeSingle = more than one client has this address.
   if (clientErr && clientErr.code !== 'PGRST116') throw new Error(clientErr.message);
-  if (!client) return null;
+  if (clientErr) return { session: null, reason: 'shared_email' };
+  if (!client) return { session: null, reason: 'no_client' };
 
-  let query = supabaseAdmin
-    .from('sessions')
-    .select('*, clients(*)')
-    .eq('client_id', client.id)
-    .neq('payment_status', 'paid')
-    .neq('status', 'cancelled')
-    .order('session_date', { ascending: true })
-    .limit(1);
-  if (format) query = query.eq('session_format', format);
-
-  const { data: candidates } = await query;
-  return (candidates?.[0] as SessionRecord | undefined) ?? null;
+  // Only a session that can actually be paid: unpaid (not refunded), not
+  // cancelled, not waived, not deleted. The last two are optional columns, so
+  // leave out whichever the database says it doesn't have yet.
+  const find = (columns: string[]) => {
+    let query = supabaseAdmin
+      .from('sessions')
+      .select('*, clients(*)')
+      .eq('client_id', client.id)
+      .eq('payment_status', 'unpaid')
+      .neq('status', 'cancelled');
+    for (const column of columns) query = query.is(column, null);
+    if (format) query = query.eq('session_format', format);
+    return query.order('session_date', { ascending: true }).limit(1);
+  };
+  let columns = ['deleted_at', 'fee_waived_at'];
+  let found = await find(columns);
+  while (found.error && columns.some(c => found.error!.message.includes(c))) {
+    columns = columns.filter(c => !found.error!.message.includes(c));
+    found = await find(columns);
+  }
+  // A database fault must not look like "no match": the caller answers 500.
+  if (found.error) throw new Error(found.error.message);
+  const candidate = found.data?.[0] as SessionRecord | undefined;
+  return candidate ? { session: candidate } : { session: null, reason: 'no_unpaid' };
 }
 
-/** Email the practitioner about a payment below the session fee. Best-effort:
- *  a failed alert must never fail the webhook (Stripe would retry forever). */
-async function alertShortPayment(session: SessionRecord, amountPaid: number): Promise<void> {
-  const euros = (cents: number) => `€${(cents / 100).toFixed(2)}`;
-  // This alert goes to Owen (not a client), so it uses the 24-hour clock.
-  const when = `${new Date(session.session_date).toLocaleDateString('en-IE', {
-    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Dublin',
-  })}, ${formatClock24(session.session_date)}`;
-  const name = escapeHtml(session.clients?.full_name ?? 'A client');
+// ── Alerts to Owen ──────────────────────────────────────────────────────────
+// Owen's own emails (never a client's): escaped, 24-hour clock.
+
+/** Send one alert; true when Resend took it (now or on an earlier delivery).
+ *  Never throws. The key (checkout + alert type) stops retries repeating it. */
+async function alertOwen(checkoutId: string, type: string, subject: string, body: string): Promise<boolean> {
+  // The switched-off sender returns no error, which would look like success.
+  if (process.env.EMAILS_ENABLED !== 'true') {
+    console.error(`[stripe-webhook] ${type} alert not sent: emails are disabled`);
+    return false;
+  }
   try {
-    await getResend().emails.send({
+    const result = await getResend().emails.send({
       from: EMAIL_FROM,
       to: CONTACT_EMAIL,
-      subject: 'Payment below the session fee: please review',
+      subject,
       html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#333;line-height:1.7;max-width:560px;">
-        <p>A Stripe payment came in for less than the session fee, so the session was <strong>not</strong> marked paid and no receipt was sent.</p>
-        <p><strong>Client:</strong> ${name}<br>
-        <strong>Session:</strong> ${when} (${session.session_format === 'online' ? 'online' : 'in person'})<br>
-        <strong>Paid:</strong> ${euros(amountPaid)} &nbsp;·&nbsp; <strong>Fee:</strong> ${euros(session.fee)}</p>
-        <p>The payment is recorded in your ledger. If it's fine, mark the session paid in the dashboard and send the receipt from there.</p>
+        ${body}
       </div>`,
-    });
+    }, { idempotencyKey: `stripe-alert/${type}/${checkoutId}`.slice(0, 256) });
+    const error = result?.error as { name?: string; statusCode?: number | null } | null;
+    // 409: this alert already went out under the same key.
+    if (!error || error.statusCode === 409) return true;
+    console.error(`[stripe-webhook] ${type} alert was rejected:`, error.name ?? 'unknown');
   } catch (err) {
-    console.error('[stripe-webhook] short-payment alert failed:', err instanceof Error ? err.message : String(err));
+    console.error(`[stripe-webhook] ${type} alert failed:`, err instanceof Error ? err.message : String(err));
   }
+  return false;
+}
+
+/** The alert was the only record of this money: Stripe should try again. */
+const alertNotSent = () => new Response('Alert not sent', { status: 500 });
+
+const euros = (cents: number) => `€${(cents / 100).toFixed(2)}`;
+
+/** "Tuesday 22 December, 16:00" in Dublin. */
+function when(date: string | Date): string {
+  const d = new Date(date);
+  return `${d.toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Dublin' })}, ${formatClock24(d)}`;
+}
+
+const sessionLines = (session: SessionRecord) =>
+  `<strong>Client:</strong> ${escapeHtml(session.clients?.full_name ?? 'A client')}<br>
+        <strong>Session:</strong> ${when(session.session_date)} (${session.session_format === 'online' ? 'online' : 'in person'})<br>`;
+
+/** What Stripe says about the money. */
+function paymentLines(checkout: Stripe.Checkout.Session): string {
+  const email = checkout.customer_details?.email ?? checkout.customer_email ?? null;
+  return `<strong>Amount:</strong> ${checkout.amount_total != null ? euros(checkout.amount_total) : 'not given'}<br>
+        <strong>Payer name:</strong> ${escapeHtml(checkout.customer_details?.name ?? 'not given')}<br>
+        <strong>Payer email:</strong> ${escapeHtml(email ?? 'not given')}<br>
+        <strong>Date:</strong> ${checkout.created ? when(new Date(checkout.created * 1000)) : 'not given'}<br>
+        <strong>Stripe checkout id:</strong> ${escapeHtml(checkout.id)}`;
+}
+
+const ledgerLine = (inLedger: boolean) => (inLedger ? 'The payment is recorded in your ledger.' : 'The payment is not recorded in your ledger.');
+
+const UNMATCHED_REASON: Record<Unmatched, string> = {
+  no_email: 'the payment had no email address to match',
+  no_client: 'no client has the payer&#39;s email address',
+  shared_email: 'more than one client has the payer&#39;s email address',
+  no_unpaid: 'the client has no unpaid session that matches',
+  deleted: 'the session it was paid for has been deleted',
+};
+
+function alertUnmatched(checkout: Stripe.Checkout.Session, reason: Unmatched): Promise<boolean> {
+  return alertOwen(checkout.id, 'unmatched', 'Stripe payment not matched to a session: please check',
+    `<p>A Stripe payment came in, but it could not be matched to a session: ${UNMATCHED_REASON[reason]}. No session was marked paid and no receipt was sent.</p>
+        <p>${paymentLines(checkout)}</p>
+        <p>Please check it in Stripe. If it belongs to a session, mark that session paid in the dashboard and send the receipt from there.</p>`);
+}
+
+function alertLowCost(checkout: Stripe.Checkout.Session, session: SessionRecord): Promise<boolean> {
+  return alertOwen(checkout.id, 'low-cost', 'Stripe payment from a low-cost client: please check',
+    `<p>A Stripe payment came in from a low-cost (cash only) client, so no session was marked paid and no receipt was sent. The payment was not added to your ledger.</p>
+        <p><strong>Client:</strong> ${escapeHtml(session.clients?.full_name ?? 'A client')}<br>
+        ${paymentLines(checkout)}</p>
+        <p>Please check it in Stripe.</p>`);
+}
+
+function alertNoFeeDue(checkout: Stripe.Checkout.Session, session: SessionRecord, inLedger: boolean): Promise<boolean> {
+  const why = session.payment_status === 'refunded' ? 'it is marked refunded'
+    : isDeleted(session) ? 'it was deleted'
+    : session.fee_waived_at ? 'the fee was waived'
+    : 'it was cancelled without a fee';
+  return alertOwen(checkout.id, 'no-fee-due', 'Payment for a session with no fee due: please review',
+    `<p>A Stripe payment came in for a session with no fee due, because ${why}. The session was left as it was and no receipt was sent.</p>
+        <p>${sessionLines(session)}
+        ${paymentLines(checkout)}</p>
+        <p>${ledgerLine(inLedger)} You may need to refund it in Stripe.</p>`);
+}
+
+function alertAlreadyPaid(checkout: Stripe.Checkout.Session, session: SessionRecord, inLedger: boolean, receiptNow: boolean): Promise<boolean> {
+  return alertOwen(checkout.id, 'already-paid', 'Session already marked paid: please check this payment',
+    `<p>A Stripe payment came in for a session that was already marked paid. It may be a double payment, or it may belong to another session.</p>
+        <p>${sessionLines(session)}
+        ${paymentLines(checkout)}</p>
+        <p>${ledgerLine(inLedger)} ${receiptNow ? 'No receipt had gone out for this session, so the client is being sent one for this payment.' : 'No receipt was sent for this payment.'} Please check it in Stripe.</p>`);
+}
+
+function alertShortPayment(checkout: Stripe.Checkout.Session, session: SessionRecord, amountPaid: number, inLedger: boolean): Promise<boolean> {
+  return alertOwen(checkout.id, 'short-payment', 'Payment below the session fee: please review',
+    `<p>A Stripe payment came in for less than the session fee, so the session was <strong>not</strong> marked paid and no receipt was sent.</p>
+        <p>${sessionLines(session)}
+        <strong>Paid:</strong> ${euros(amountPaid)} &nbsp;·&nbsp; <strong>Fee:</strong> ${euros(session.fee)}</p>
+        <p>${ledgerLine(inLedger)} If it's fine, mark the session paid in the dashboard and send the receipt from there.</p>`);
 }
 
 async function sendReceipt(
@@ -397,7 +545,9 @@ async function sendReceipt(
   }
 
   if (emailResult.error) {
-    console.error('[stripe-webhook] Receipt email failed:', JSON.stringify(emailResult.error, null, 2));
+    // Name and status only: the message can contain the client's address.
+    const { name, statusCode } = emailResult.error as { name?: string; statusCode?: number | null };
+    console.error('[stripe-webhook] Receipt email failed:', name ?? 'unknown', statusCode ?? '');
     return false;
   }
   // No client email in logs (docs/DATA-RETENTION.md).

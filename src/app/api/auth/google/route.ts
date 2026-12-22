@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/adminAuth';
-import { randomBytes } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { buildAuthUrl } from '@/lib/googleOAuth';
+import { issueOAuthState, OAUTH_STATE_TTL_SECONDS } from '@/lib/googleOAuthState';
 
 // POST /api/auth/google — initiates OAuth. Requires admin Bearer auth.
 // Returns { url } for the client to redirect the user's browser to.
@@ -17,14 +17,17 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const state = randomBytes(24).toString('hex');
+  const state = issueOAuthState();
+  if (!state) {
+    return NextResponse.json({ error: 'Signing secret not configured.' }, { status: 500 });
+  }
   const cookieStore = await cookies();
   cookieStore.set('google_oauth_state', state, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     path: '/',
-    maxAge: 600, // 10 minutes
+    maxAge: OAUTH_STATE_TTL_SECONDS,
   });
 
   const url = buildAuthUrl(state);

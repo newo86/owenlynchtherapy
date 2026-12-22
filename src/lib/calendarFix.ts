@@ -1,4 +1,5 @@
 import { withOptionalColumns } from '@/lib/optionalColumns';
+import { moveReminderDay } from '@/lib/reminderReset';
 import { supabaseAdmin } from '@/lib/supabase';
 import { utcToDublinLocal } from '@/lib/dateUtils';
 import { ONLINE_LOCATION, ONLINE_JOIN_LINE, inPersonAddressFor } from '@/lib/emailTemplates';
@@ -107,9 +108,13 @@ export async function applyDriftChoice(cal: CalLike, item: DriftItem, choice: Fi
 
     case 'keep_google': {
       if (!item.sessionId || !item.googleStart || !item.eventId) return { ok: false, message: 'Missing details.' };
+      const startedAt = new Date();
+      const before = await loadSession(item.sessionId);
+      if (!before) return { ok: false, message: 'That session has changed.' };
       const { data } = await supabaseAdmin.from('sessions')
         .update({ session_date: item.googleStart, gcal_event_id: item.eventId })
-        .eq('id', item.sessionId).eq('status', 'scheduled').select('id');
+        .eq('id', item.sessionId).eq('status', 'scheduled').eq('session_date', before.s.session_date).select('id');
+      if (data?.length) await moveReminderDay(item.sessionId, before.s.session_date, item.googleStart, startedAt);
       return data?.length ? { ok: true, message: "The app now uses Google's time. Your client hasn't been told about it." } : { ok: false, message: 'That session has changed.' };
     }
 
