@@ -31,6 +31,10 @@ export async function POST(req: NextRequest) {
         { status: 409, headers: noCache },
       );
     }
+    // An earlier try may have arrived: same question, honestly worded.
+    if (result.maybeSent) {
+      return NextResponse.json({ error: result.error, maybe_sent: true }, { status: 409, headers: noCache });
+    }
     const status = result.error === 'Session not found' ? 404 : result.skipped ? 400 : 500;
     return NextResponse.json({ error: result.error ?? 'Failed to send reminder' }, { status });
   }

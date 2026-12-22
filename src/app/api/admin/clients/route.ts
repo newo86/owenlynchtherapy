@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/adminAuth';
+import { CURRENT } from '@/lib/reminderReset';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
 
 const noCache = { 'Cache-Control': 'no-store, no-cache' };
@@ -37,11 +38,16 @@ export async function GET(req: NextRequest) {
       }
     }
   } catch { /* shown without it */ }
-  const clients = viaBySession.size === 0 ? data : (data ?? []).map(c => ({
+  type SessionRow = { id: string; session_reminders?: Array<{ sent_at: string; reminder_type: string }> | null };
+  const clients = (data ?? []).map(c => ({
     ...c,
-    sessions: ((c.sessions as Array<{ id: string }> | null) ?? []).map(s => (
-      viaBySession.has(s.id) ? { ...s, paid_via: viaBySession.get(s.id) } : s
-    )),
+    sessions: ((c.sessions as SessionRow[] | null) ?? []).map(s => ({
+      ...s,
+      ...(viaBySession.has(s.id) ? { paid_via: viaBySession.get(s.id) } : {}),
+      // "Reminder sent" is about the day the session is on now, not a day it
+      // has moved off (reminderReset.ts).
+      ...(s.session_reminders ? { session_reminders: s.session_reminders.filter(r => r.reminder_type === CURRENT) } : {}),
+    })),
   }));
 
   return NextResponse.json({ clients }, { headers: noCache });

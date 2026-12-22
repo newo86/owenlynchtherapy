@@ -437,7 +437,7 @@ export function ClientDetail({ client, submissions, onClose, onReload, onEditSes
                   )}
                   className="admin-btn-secondary"
                   style={{ padding: '6px 12px', fontSize: 10, marginLeft: 'auto' }}
-                  title="Download a PDF statement of all this client's sessions"
+                  title="Download a PDF statement: sessions so far, plus any paid ahead"
                 >
                   <Download size={11} strokeWidth={1.8} /> Statement
                 </button>

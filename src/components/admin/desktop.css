@@ -419,7 +419,8 @@
 .admin-root .sem-head { background: var(--sd-header); color: var(--sd-on-header); padding: 24px 24px 20px; display: flex; justify-content: space-between; gap: 12px; }
 .admin-root .sem-head h2 { margin: 0; font-size: 26px; font-weight: 700; color: var(--sd-on-header); }
 .admin-root .sem-head p { margin: 4px 0 0; font-size: 19px; font-weight: 700; color: var(--sd-on-header); }
-.admin-root .sem-body { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.admin-root .sem-body { flex: 1; overflow-y: auto; padding: 20px 20px 0; display: flex; flex-direction: column; gap: 16px; }
+.admin-root .sem-body:not(:has(.sem-foot)) { padding-bottom: 20px; }
 .admin-root .sem-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
 .admin-root .sem-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .admin-root .sem-field label, .admin-root .sd-seg-label { font-size: 14px; font-weight: 600; color: var(--sd-ink); margin: 0; }
@@ -431,7 +432,7 @@
 .admin-root .sem-check input { width: 22px; height: 22px; flex: none; accent-color: var(--sd-ink); }
 .admin-root .sem-lowcost { align-self: end; }
 .admin-root .sem-warn { margin: 6px 0 0; font-size: 14px; font-weight: 600; color: var(--sd-danger); }
-.admin-root .sem-err { margin: 0; font-size: 14px; color: var(--sd-danger); }
+.admin-root .sem-err { flex: 1 0 100%; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.45; color: var(--sd-danger); }
 .admin-root .sem-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-root .sem-chips button { min-height: 44px; min-width: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--sd-card); color: var(--sd-ink); font: inherit; font-weight: 600; cursor: pointer; box-shadow: inset 0 0 0 1px var(--sd-line); }
 .admin-root .sem-chips button[aria-pressed="true"] { background: var(--sd-pill); box-shadow: inset 0 0 0 2px var(--sd-ink); }

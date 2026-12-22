@@ -1,3 +1,4 @@
+import { CURRENT, dublinDay, reminderForDay } from '@/lib/reminderReset';
 import { supabaseAdmin } from '@/lib/supabase';
 import { formatClientTime } from '@/lib/dateUtils';
 import { getResend } from '@/lib/resend';
@@ -21,6 +22,10 @@ export interface ReminderResult {
    *  the client the wrong thing (format not confirmed, or an online session
    *  with no video link). The daily run alerts the practitioner about these. */
   held?: boolean;
+  /** The claim is kept, so there will be no automatic retry, but whether the
+   *  client got an email isn't known: Resend already has one under this key
+   *  with different content, or a failed send's claim couldn't be released. */
+  maybeSent?: boolean;
 }
 
 /** Whether a session's Google Calendar event carries a video (Meet) link. */
@@ -141,13 +146,21 @@ export async function sendSessionReminder(
   // Manual path: refuse a repeat unless explicitly forced. Previously every
   // click of Remind emailed again, so a double-click or re-opened modal sent
   // the client duplicates.
-  if (!auto && !options.force) {
-    const { data: prior } = await supabaseAdmin
+  //
+  // Both paths also look for a reminder set aside under this very day (the
+  // session was moved away and back): it still counts. See reminderReset.ts.
+  const day = dublinDay(session.session_date as string);
+  if (!options.force) {
+    const { data: prior, error: priorErr } = await supabaseAdmin
       .from('session_reminders')
       .select('sent_at')
       .eq('session_id', sessionId)
-      .eq('reminder_type', 'email')
+      .in('reminder_type', auto ? [reminderForDay(day)] : [CURRENT, reminderForDay(day)])
       .limit(1);
+    if (priorErr && auto) {
+      console.error('[send-reminder] could not check earlier reminders — NOT sending:', priorErr.message);
+      return { success: false, error: 'Reminder ledger unavailable — not sending' };
+    }
     if (prior && prior.length > 0) {
       return {
         success: false,
@@ -176,10 +189,21 @@ export async function sendSessionReminder(
   // never be emailed twice — even if this runs twice. Fail-closed: if we
   // cannot record the claim (e.g. the table/constraint is missing), we do
   // NOT send. This is the opposite of the old behaviour that caused the flood.
+  let claimId: string | null = null;
+  // By id, so it still finds the claim if a move has just renamed it.
+  const releaseClaim = async () => {
+    const release = () => supabaseAdmin.from('session_reminders').delete().eq('id', claimId as string);
+    let { error } = await release();
+    if (error) ({ error } = await release());
+    if (error) console.error('[send-reminder] could not release the claim for session', sessionId, error.message);
+    return !error;
+  };
   if (auto) {
-    const { error: claimErr } = await supabaseAdmin
+    const { data: claim, error: claimErr } = await supabaseAdmin
       .from('session_reminders')
-      .insert({ session_id: sessionId, reminder_type: 'email' });
+      .insert({ session_id: sessionId, reminder_type: CURRENT })
+      .select('id')
+      .single();
     if (claimErr) {
       if (claimErr.code === '23505') {
         return { success: false, skipped: true, error: 'Reminder already sent' };
@@ -187,13 +211,32 @@ export async function sendSessionReminder(
       console.error('[send-reminder] claim failed — NOT sending:', claimErr.message);
       return { success: false, error: 'Reminder ledger unavailable — not sending' };
     }
+    claimId = claim.id as string;
+
+    // Look again now the claim is held: the session may have been moved or
+    // cancelled since it was read, or its earlier reminder just set aside.
+    const [now, dated] = await Promise.all([
+      supabaseAdmin.from('sessions').select('session_date, status').eq('id', sessionId).single(),
+      supabaseAdmin.from('session_reminders').select('id').eq('session_id', sessionId).eq('reminder_type', reminderForDay(day)).neq('id', claimId).limit(1),
+    ]);
+    const readFailed = Boolean(now.error || dated.error || !now.data);
+    const gone = !readFailed && (dublinDay(now.data!.session_date as string) !== day || now.data!.status !== session.status);
+    const reminded = !readFailed && (dated.data?.length ?? 0) > 0;
+    const newTime = !readFailed && new Date(now.data!.session_date as string).getTime() !== sessionDate.getTime();
+    if (readFailed || gone || reminded || newTime) {
+      const released = await releaseClaim();
+      if (reminded) return { success: false, skipped: true, error: 'Reminder already sent' };
+      if (gone) return { success: false, skipped: true, error: 'Session changed while its reminder was being prepared' };
+      // Still due today: a failure, so the backup run tries again.
+      return { success: false, maybeSent: !released, error: 'Session changed or could not be re-read — not sending' };
+    }
   }
 
   // Any exception between claim and send (misconfigured key, network fault)
   // must release the claim, or the session becomes permanently unremindable.
   let emailResult;
   try {
-    emailResult = await getResend().emails.send({
+    const message = {
       from: EMAIL_FROM,
       to: client.email,
       subject: isToday
@@ -210,17 +253,33 @@ export async function sendSessionReminder(
         optOutUrl: reminderOptOutUrl(session.client_id as string),
         address: inPersonAddressFor(session.session_date as string),
       }),
-    });
+    };
+    // A key per session and Dublin day: if a send that looked failed (a timeout)
+    // was in fact accepted, Resend does not deliver a retry a second time, by
+    // the backup run or by hand (keys last 24 hours). Only a repeat Owen has
+    // confirmed goes without one.
+    emailResult = !options.force
+      ? await getResend().emails.send(message, { idempotencyKey: `session-reminder/${sessionId}/${day}` })
+      : await getResend().emails.send(message);
   } catch (err) {
     emailResult = { error: { message: err instanceof Error ? err.message : String(err) } };
   }
 
   if (emailResult.error) {
-    console.error('[send-reminder] Resend error:', JSON.stringify(emailResult.error, null, 2));
+    // Name and status only: the message can contain the client's address.
+    const { name, statusCode } = emailResult.error as { name?: string; statusCode?: number | null };
+    console.error('[send-reminder] Resend error:', name ?? 'unknown', statusCode ?? '');
+    // Same key, different content (e.g. the time or payment changed since the
+    // first try): that first request may have been delivered. Keep the claim.
+    if (name === 'invalid_idempotent_request') {
+      return { success: false, maybeSent: true, error: 'An earlier try may already have reached the client. Check Resend before sending again.' };
+    }
     // Release the claim so a later run can retry this session.
     if (auto) {
-      await supabaseAdmin.from('session_reminders')
-        .delete().eq('session_id', sessionId).eq('reminder_type', 'email');
+      if (!(await releaseClaim())) {
+        // Stuck: the backup will take this session for reminded. Say so.
+        return { success: false, maybeSent: true, error: 'Failed to send reminder email, and it will not be retried' };
+      }
     }
     return { success: false, error: 'Failed to send reminder email' };
   }
@@ -230,7 +289,7 @@ export async function sendSessionReminder(
   if (!auto) {
     const { error: logErr } = await supabaseAdmin
       .from('session_reminders')
-      .insert({ session_id: sessionId, reminder_type: 'email' });
+      .insert({ session_id: sessionId, reminder_type: CURRENT });
     if (logErr && logErr.code !== '23505') {
       console.warn('[send-reminder] Could not log reminder:', logErr.message);
     }

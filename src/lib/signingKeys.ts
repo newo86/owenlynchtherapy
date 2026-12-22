@@ -40,3 +40,10 @@ export function waitlistResponseKey(): string | null {
   if (!secret) return null;
   return createHmac('sha256', secret).update('waitlist-response-v1').digest('base64url');
 }
+
+/** HMAC key for the Google Calendar OAuth `state` value, or null if not configured. */
+export function googleOAuthStateKey(): string | null {
+  const secret = serverSecret();
+  if (!secret) return null;
+  return createHmac('sha256', secret).update('google-oauth-state-v1').digest('base64url');
+}

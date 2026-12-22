@@ -1268,6 +1268,8 @@ export interface FollowStore {
   newKindsReady(): Promise<boolean>;
   /** Conditional move: only while the session is still scheduled at `expect`. */
   moveSession(id: string, to: { session_date: string; gcal_event_id: string | null; location: string | null }, expect: { session_date: string; gcal_event_id: string | null }): Promise<boolean>;
+  /** After a move that stuck: lets the new day be reminded (see reminderReset.ts). */
+  clearMovedReminder(id: string, fromIso: string, toIso: string, moveStartedAt: Date): Promise<void>;
   /** cancelled → scheduled for a session Google has again; clears what the
    *  cancellation recorded. Conditional on it still being cancelled (not deleted). */
   reinstateSession(id: string, gcalEventId: string): Promise<boolean>;
@@ -1335,15 +1337,19 @@ export async function applyFollowPlan(
       const locationTo = a.format === 'in_person' ? (addressFor(a.toIso) ?? a.locationBefore) : a.locationBefore;
       const to = { session_date: a.toIso, gcal_event_id: a.gcalTo, location: locationTo };
       const from = { session_date: a.session.session_date, gcal_event_id: a.gcalFrom, location: a.locationBefore };
+      const moveStartedAt = new Date();
       if (!(await store.moveSession(a.session.id, to, { session_date: from.session_date, gcal_event_id: from.gcal_event_id }))) continue;
       const ok = await store.recordChange({
         kind: 'moved', client_id: a.clientId, session_id: a.session.id, series_id: null,
         before: { ...from, base: a.base }, after: { ...to, how: a.how, google_updated: a.googleUpdated },
       }, now);
       if (!ok) {
-        await store.moveSession(a.session.id, from, { session_date: to.session_date, gcal_event_id: to.gcal_event_id });
+        const reverted = await store.moveSession(a.session.id, from, { session_date: to.session_date, gcal_event_id: to.gcal_event_id });
+        // Only if it could not be put back has the session really moved.
+        if (!reverted) await store.clearMovedReminder(a.session.id, from.session_date, to.session_date, moveStartedAt);
         res.errors.push('could not record a move; undid it'); newBlocked = true; continue;
       }
+      await store.clearMovedReminder(a.session.id, from.session_date, to.session_date, moveStartedAt);
       res.applied++; res.moved++;
     } else if (a.kind === 'added') {
       if (newBlocked) continue;
@@ -1602,12 +1608,14 @@ export async function undoFollowedChange(store: FollowStore, id: string, now: Da
   if (row.kind === 'google_deleted') return refuse('That is a note, not a change in the app: the event was deleted in Google again because you cancelled the session here. Nothing to undo.');
 
   if (row.kind === 'moved') {
+    const moveStartedAt = new Date();
     const ok = row.session_id ? await store.moveSession(
       row.session_id,
       { session_date: String(b.session_date), gcal_event_id: (b.gcal_event_id as string | null) ?? null, location: (b.location as string | null) ?? null },
       { session_date: String(a.session_date), gcal_event_id: (a.gcal_event_id as string | null) ?? null },
     ) : false;
     if (!ok) return refuse(`${who}’s session has changed since, so nothing was undone.`);
+    await store.clearMovedReminder(row.session_id as string, String(a.session_date), String(b.session_date), moveStartedAt);
     return {
       ok: true,
       message: `${who}’s session is back on ${formatShortWhen(String(b.session_date))} in the app. Google Calendar still shows the new time: move it back there, or it will show under ${DOESNT_MATCH}.`,

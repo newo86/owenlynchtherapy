@@ -4,6 +4,7 @@ import { onlyIfStillPayable } from '@/lib/feePaidGuard';
 import { withOptionalColumns } from '@/lib/optionalColumns';
 import { requireAdmin } from '@/lib/adminAuth';
 import { supabaseAdmin, dbError } from '@/lib/supabase';
+import { moveReminderDay } from '@/lib/reminderReset';
 import { moveSessionEvent, removeSessionEvent, addSessionEvent, type GoogleResult } from '@/lib/googleSessionEvents';
 import { sessionEventFields } from '@/lib/calendarFix';
 import { localDublinToUtcIso } from '@/lib/dateUtils';
@@ -13,6 +14,23 @@ const noCache = { 'Cache-Control': 'no-store, no-cache' };
 const VALID_FORMATS = ['in_person', 'online'];
 const VALID_PAYMENT = ['paid', 'unpaid', 'refunded'];
 const VALID_STATUS = ['scheduled', 'attended', 'cancelled', 'no_show'];
+const CHANGED_SINCE_OPENED = 'Not saved. This session changed since you opened it. Close it and open it again to see the latest.';
+
+/** What the editor saw when it opened; fee in cents, as stored. */
+interface Expected { session_date?: string; status?: string; payment_status?: string | null; fee?: number | null; notes?: string }
+const GUARDED = ['session_date', 'status', 'payment_status', 'fee'] as const;
+/** A notes-only save sends just the notes it opened with. */
+const notesOnly = (e: Expected) => typeof e.notes === 'string' && !GUARDED.some(k => k in e);
+
+function stillAsExpected(row: Record<string, unknown>, e: Expected): boolean {
+  // Notes are compared here only, never in the write's filter: that travels in a URL.
+  if (typeof e.notes === 'string' && e.notes.trim() !== ((row.notes as string | null) ?? '').trim()) return false;
+  if (notesOnly(e)) return true;
+  return new Date(row.session_date as string).getTime() === new Date(e.session_date ?? '').getTime()
+    && row.status === e.status
+    && (row.payment_status ?? null) === (e.payment_status ?? null)
+    && (row.fee ?? null) === (e.fee ?? null);
+}
 
 export async function POST(req: NextRequest) {
   const denied = await requireAdmin(req);
@@ -33,6 +51,8 @@ export async function POST(req: NextRequest) {
     apply_format_to_all?: boolean; // propagate format+location change to all client sessions
     /** The practitioner explicitly chose the format (it was unconfirmed). */
     confirm_format?: boolean;
+    /** Sent by the editor: refuse (409) if the session no longer looks like this. */
+    expected?: Expected;
   };
   try {
     body = await req.json();
@@ -44,6 +64,8 @@ export async function POST(req: NextRequest) {
   if (!session_id) return NextResponse.json({ error: 'session_id is required' }, { status: 400 });
   if (!client_id)  return NextResponse.json({ error: 'client_id is required' }, { status: 400 });
 
+  const startedAt = new Date();
+
   // Fetch existing session to get gcal_event_id and current values.
   const { data: existing, error: fetchErr } = await supabaseAdmin
     .from('sessions')
@@ -52,6 +74,11 @@ export async function POST(req: NextRequest) {
     .single();
   if (fetchErr || !existing) {
     return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+  }
+
+  const expected = body.expected && typeof body.expected === 'object' ? body.expected : null;
+  if (expected && !stillAsExpected(existing, expected)) {
+    return NextResponse.json({ error: CHANGED_SINCE_OPENED }, { status: 409 });
   }
 
   // Build session patch.
@@ -77,6 +104,9 @@ export async function POST(req: NextRequest) {
     sessionPatch.location = body.session_format === 'in_person'
       ? inPersonAddressFor((sessionPatch.session_date as string | undefined) ?? (existing.session_date as string))
       : ONLINE_LOCATION;
+  } else if (expected && sessionPatch.session_date && existing.session_format === 'in_person') {
+    // The editor sends only what changed: a new day can still mean a new venue.
+    sessionPatch.location = inPersonAddressFor(sessionPatch.session_date as string);
   }
   // Payment changes go through the same bookkeeping as the mark-paid route —
   // this path used to bypass the payments ledger entirely, so payments
@@ -87,7 +117,7 @@ export async function POST(req: NextRequest) {
     if (existing.payment_status === 'paid' && body.payment_status === 'unpaid') {
       if (existing.stripe_payment_intent_id) {
         return NextResponse.json(
-          { error: 'This payment was confirmed by Stripe — it can only be changed via a refund in Stripe' },
+          { error: "This payment was confirmed by Stripe, so it can't be set to unpaid. If you refunded it in Stripe, choose Refunded." },
           { status: 409 },
         );
       }
@@ -137,17 +167,29 @@ export async function POST(req: NextRequest) {
 
   if (Object.keys(sessionPatch).length > 0) {
     const { error: sessionErr, data: written } = await withOptionalColumns(sessionPatch, ['deleted_at', 'fee_waived_at', 'cancelled_by', 'cancellation_notice', 'free_pass_used', 'cancelled_at'], p => {
-      const q = supabaseAdmin.from('sessions').update(p).eq('id', session_id);
+      let q = supabaseAdmin.from('sessions').update(p).eq('id', session_id);
+      // Same values as checked above, so a change landing in between is not overwritten.
+      if (expected && !notesOnly(expected)) {
+        for (const col of GUARDED) {
+          q = existing[col] === null || existing[col] === undefined ? q.is(col, null) : q.eq(col, existing[col]);
+        }
+      }
       return (paymentTransition === 'to_paid'
         ? onlyIfStillPayable(q, existing, existing.status as string, leavingCancelled)
         : q).select('id');
     });
+    if (!sessionErr && expected && (!written || written.length === 0)) {
+      return NextResponse.json({ error: CHANGED_SINCE_OPENED }, { status: 409 });
+    }
     if (!sessionErr && paymentTransition === 'to_paid' && (!written || written.length === 0)) {
       return NextResponse.json({ error: 'That session changed while you were looking. Nothing was changed.' }, { status: 409 });
     }
     if (sessionErr) {
       console.error('[sessions/update] session update error:', dbError(sessionErr));
       return NextResponse.json({ error: sessionErr.message }, { status: 500 });
+    }
+    if (sessionPatch.session_date && written?.length) {
+      await moveReminderDay(session_id, existing.session_date as string, sessionPatch.session_date as string, startedAt);
     }
   }
 

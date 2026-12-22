@@ -52,11 +52,14 @@ export function SendReminderModal({ session: initialSession, client, onClose, on
   const payment = PRACTICE.revolutLink
     ? 'your Revolut payment link (with a small "pay by card" option underneath)'
     : 'the Stripe payment link';
-  const contents = client.is_low_cost
-    ? `Includes the address (${inPersonAddressFor(session.session_date)}) and a note that payment is cash on the day, with no payment link.`
-    : session.session_format === 'online'
-      ? `Reminds them the video link is in their calendar invite, plus ${payment}.`
-      : `Includes the address (${inPersonAddressFor(session.session_date)}) and ${payment}.`;
+  const place = session.session_format === 'online'
+    ? 'Says the video link is in their calendar invite'
+    : `Includes the address (${inPersonAddressFor(session.session_date)})`;
+  const contents = session.payment_status === 'paid'
+    ? `${place}. Nothing about payment, because it is already paid.`
+    : client.is_low_cost
+      ? `${place}, and that payment is cash on the day, with no payment link.`
+      : `${place}, and ${payment}.`;
   const canSend = session.status === 'scheduled' && formatConfirmed;
   const [sending, setSending] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; msg: string } | null>(null);
@@ -87,11 +90,13 @@ export function SendReminderModal({ session: initialSession, client, onClose, on
               timeZone: 'Europe/Dublin',
             })
           : 'earlier';
-        if (confirm(`A reminder for this session was already emailed (${when}). Send it again?`)) {
+        if (confirm(json.maybe_sent
+          ? "We can't tell whether an earlier try reached the client. Check Resend first. Send it anyway?"
+          : `A reminder for this session was already emailed (${when}). Send it again?`)) {
           await send(true);
           return;
         }
-        setFeedback({ kind: 'error', msg: 'Not sent — a reminder already went out for this session.' });
+        setFeedback({ kind: 'error', msg: json.maybe_sent ? 'Not sent. An earlier try may have reached the client.' : 'Not sent. A reminder already went out for this session.' });
       } else if (!res.ok) {
         setFeedback({ kind: 'error', msg: json.error ?? 'Failed to send reminder.' });
       } else {
@@ -207,9 +212,9 @@ export function SendReminderModal({ session: initialSession, client, onClose, on
                 A reminder was already sent for this session — sending again will email the client twice.
               </p>
             )}
-            {!canSend && (
+            {session.status !== 'scheduled' && (
               <p style={{ fontSize: 12, color: 'var(--sd-danger)', margin: '6px 0 0' }}>
-                This session is {session.status === 'attended' ? 'already attended' : session.status} — reminders only go to scheduled sessions.
+                This session is {session.status === 'attended' ? 'already attended' : session.status === 'no_show' ? 'marked as a no-show' : session.status}. Reminders only go to scheduled sessions.
               </p>
             )}
           </div>

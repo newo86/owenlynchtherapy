@@ -1,9 +1,26 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'crypto';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { getOAuthClient, saveTokens } from '@/lib/googleOAuth';
+import { getConnectedEmail, getOAuthClient, saveTokens } from '@/lib/googleOAuth';
+import { isValidOAuthState } from '@/lib/googleOAuthState';
+import { calendarConnectedEmail } from '@/lib/googleConnectedEmail';
+import { sendAdminPasswordEmail } from '@/lib/adminPasswordEmail';
+
+/** Tells the practice a calendar was connected. Best effort: never throws. */
+async function notifyConnected() {
+  try {
+    const account = await getConnectedEmail().catch(() => null);
+    // A key per connection, not per state: a state can be used again within its
+    // 10 minutes, and a second connection must never go unannounced.
+    const sent = await sendAdminPasswordEmail(calendarConnectedEmail(account, new Date()), `gcal-connected-${randomUUID()}`);
+    if (!sent) console.error('[google callback] connection notice was not sent');
+  } catch {
+    console.error('[google callback] connection notice failed');
+  }
+}
 
 // GET /api/auth/google/callback?code=…&state=…
-// Verifies CSRF state, exchanges code for tokens, stores them, and bounces
+// Verifies the server-signed state (and that it matches the cookie), exchanges code for tokens, stores them, and bounces
 // the user back to /admin/intake with a success or error flag.
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get('code');
@@ -28,7 +45,8 @@ export async function GET(req: NextRequest) {
   const storedState = cookieStore.get('google_oauth_state')?.value;
   cookieStore.delete('google_oauth_state');
 
-  if (!storedState || storedState !== state) {
+  // Signed by this server, unexpired, AND the one this browser was given.
+  if (!storedState || !isValidOAuthState(state) || storedState !== state) {
     adminUrl.searchParams.set('gcal', 'error');
     adminUrl.searchParams.set('reason', 'state_mismatch');
     return NextResponse.redirect(adminUrl);
@@ -51,6 +69,9 @@ export async function GET(req: NextRequest) {
       token_type: tokens.token_type ?? null,
       expiry_date: tokens.expiry_date ?? null,
     });
+
+    // Runs after the response, so a slow or failed email can't affect this.
+    after(() => notifyConnected());
 
     adminUrl.searchParams.set('gcal', 'connected');
     return NextResponse.redirect(adminUrl);
