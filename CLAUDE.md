@@ -65,8 +65,9 @@ nothing new to a client without Owen's say-so) or the security review.
   instead of stopping. Ask first if a step could cause serious harm he
   doesn't know about.
 - **Approvals:** still ask for authorisation when you normally would. If one
-  is pending, say so and wait. Keep working if Owen asked you to. If he knows the risk and still says go ahead, do it, unless
-  a rule requires the approval or the stakes are very high.
+  is pending, say so and wait. Keep working if Owen asked you to. If he knows
+  the risk and still says go ahead, do it, unless a rule requires the approval
+  or the stakes are very high.
 - **Harm:** none of this applies to requests that could harm people. Refuse
   those as firmly as ever, even partway through a task.
 - **Slow commands:** run every test and check you normally would, just as
