@@ -148,6 +148,16 @@ Numbers 1–20 match the "20 ways someone hacks your vibecoded app" list.
 - **Server Actions** must not redirect to a local route that can redirect to an
   outside address (GHSA-4f2j-f7g9-g3gf, fixed in `next` 16.5.2; `npm audit` did
   not report it).
+- **Image optimiser:** `/_next/image` is public. Allow only remote hosts in use
+  (none today), and never serve visitor-uploaded images from our own domain
+  without checking type and dimensions (GHSA-8887-pcm3-cj28,
+  GHSA-7v27-pfr2-q832, fixed in `next` 16.5.2).
+- **Streaming routes:** a streaming `GET` handler needs its own `HEAD` handler
+  that returns no body (GHSA-88fg-wmqf-r2vf).
+- **Link targets:** never pass visitor or database URLs to `next/link`; use a
+  plain `<a>` after checking the address (GHSA-v7pf-f7p7-pj9g).
+- **Proxy/middleware** bypasses are treated by Next.js as ordinary bugs since
+  Dec 2026, so they won't show up as advisories. Check access in each route.
 - **Sessions**: admin cookies are `HttpOnly`, `Secure`, `SameSite=Lax` or
   stricter, expire, and are invalidated on logout.
 
