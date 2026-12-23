@@ -60,7 +60,9 @@ export const STRIPE_LINK_IN_PERSON = PRACTICE.stripeLinks.inPerson;
 export const REVOLUT_LINK: string = PRACTICE.revolutLink;
 
 /**
- * The "pay in advance" step of the new-client welcome email.
+ * The "Paying for your session" part of the new-client welcome email. Owen is
+ * happy to be paid before or at the end of the session (Dec 2026), so no email
+ * says payment is needed in advance.
  *
  * Revolut is the pay link when one is configured, the same as in reminders.
  * The Stripe link is used only when no Revolut link is set (a fresh clone), and
@@ -70,17 +72,27 @@ export const REVOLUT_LINK: string = PRACTICE.revolutLink;
  * Note: Revolut payments are not auto-matched (no webhook), so the first
  * session is marked paid by hand or from the Revolut statement import.
  */
-export function welcomePaymentStep(d: { stripeUrl: string; feeEuros: number; revolutUrl?: string }): string {
+export function welcomePaymentStep(d: { stripeUrl: string; feeEuros: number; revolutUrl?: string; lowCost?: boolean }): string {
+  // Low-cost clients pay in cash, as their reminders say (Owen, Dec 2026).
+  if (d.lowCost) {
+    return `
+    <div style="margin:32px 0 0;">
+      <p style="color:#2A4D3C;font-size:13px;font-weight:600;margin:0 0 8px;">Paying for your session</p>
+      <p style="color:#666;font-size:13px;line-height:1.6;margin:0;">
+        Your first session is &euro;${d.feeEuros}. Payment is in <strong style="color:#2A4D3C;">cash</strong>, before or at the end of the session.
+      </p>
+    </div>`;
+  }
   const revolutUrl = d.revolutUrl ?? REVOLUT_LINK;
   const button = (url: string, label: string) =>
     `<a href="${url}" style="display:inline-block;background-color:#C85A1A;color:#FFFFFF;padding:14px 32px;border-radius:6px;text-decoration:none;font-size:12px;font-weight:500;letter-spacing:2px;text-transform:uppercase;">${label}</a>`;
   let intro: string;
   let action: string;
   if (revolutUrl) {
-    intro = `Your first session is &euro;${d.feeEuros}. Payment is handled securely via Revolut.`;
+    intro = `Your first session is &euro;${d.feeEuros}. You can pay securely via Revolut, before or at the end of the session.`;
     action = button(revolutUrl, 'PAY FOR YOUR FIRST SESSION');
   } else if (d.stripeUrl) {
-    intro = 'Payment is handled securely via Stripe.';
+    intro = 'You can pay securely via Stripe, before or at the end of the session.';
     action = button(d.stripeUrl, `PAY &euro;${d.feeEuros} FOR YOUR FIRST SESSION`);
   } else {
     intro = '';
@@ -88,7 +100,7 @@ export function welcomePaymentStep(d: { stripeUrl: string; feeEuros: number; rev
   }
   return `
     <div style="margin:32px 0 0;">
-      <p style="color:#2A4D3C;font-size:13px;font-weight:600;margin:0 0 8px;">2. Pay for your session in advance to secure your slot</p>${intro ? `
+      <p style="color:#2A4D3C;font-size:13px;font-weight:600;margin:0 0 8px;">Paying for your session</p>${intro ? `
       <p style="color:#666;font-size:13px;line-height:1.6;margin:0 0 16px;">
         ${intro}
       </p>` : ''}
@@ -196,7 +208,7 @@ export function buildReminderHtml(input: ReminderEmailInput): string {
       paymentBlock = `
     <div style="border:1px solid #E0D8CE;border-radius:8px;padding:20px 24px;background:#FAF7F2;margin:0 0 24px;">
       <p style="margin:0;font-size:13px;color:#555;line-height:1.7;">
-        Payment for this session is <strong style="color:#2A4D3C;">cash on the day</strong> — no need to pay anything in advance.
+        Payment for this session is in <strong style="color:#2A4D3C;">cash</strong>, before or at the end of the session.
       </p>
     </div>`;
     } else if (REVOLUT_LINK || paymentUrl) {
@@ -206,7 +218,7 @@ export function buildReminderHtml(input: ReminderEmailInput): string {
       paymentBlock = `
     <div style="border:1px solid #E0D8CE;border-radius:8px;padding:20px 24px;background:#FAF7F2;margin:0 0 24px;">
       <p style="margin:0 0 10px;font-size:13px;color:#555;line-height:1.7;">
-        If you haven&rsquo;t already, you can pay for your session here:
+        If you haven&rsquo;t already, you can pay here, before or at the end of the session:
       </p>
       <a href="${primaryUrl}" style="display:inline-block;background-color:#C85A1A;color:#FFFFFF;padding:12px 28px;border-radius:6px;text-decoration:none;font-size:12px;font-weight:500;letter-spacing:2px;text-transform:uppercase;">Pay for your session</a>
     </div>`;

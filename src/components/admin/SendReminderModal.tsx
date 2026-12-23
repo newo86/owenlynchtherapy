@@ -57,7 +57,7 @@ export function SendReminderModal({ session: initialSession, client, onClose, on
   const contents = session.payment_status === 'paid'
     ? `${place}. Nothing about payment, because it is already paid.`
     : client.is_low_cost
-      ? `${place}, and that payment is cash on the day, with no payment link.`
+      ? `${place}, and that payment is in cash, with no payment link.`
       : `${place}, and ${payment}.`;
   const canSend = session.status === 'scheduled' && formatConfirmed;
   const [sending, setSending] = useState(false);

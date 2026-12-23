@@ -10,7 +10,7 @@ import { generatePrivacyPolicyPDF } from '@/lib/pdf/generatePrivacyPolicyPDF';
 import { createCalendarEvent } from '@/lib/googleOAuth';
 import { localDublinToUtcIso } from '@/lib/dateUtils';
 import { getResend } from '@/lib/resend';
-import { paymentLinkFor, welcomePaymentStep, EMAIL_FROM, inPersonAddressFor, CONTACT_EMAIL } from '@/lib/emailTemplates';
+import { paymentLinkFor, sessionKind, welcomePaymentStep, EMAIL_FROM, inPersonAddressFor, CONTACT_EMAIL } from '@/lib/emailTemplates';
 import { PRACTICE, SITE_URL } from '@/practice.config';
 const VALID_FORMATS = ['in_person', 'online'];
 const VALID_RECURRENCE = ['once', 'weekly', 'biweekly', 'monthly'] as const;
@@ -91,6 +91,7 @@ export async function POST(req: NextRequest) {
     session_date?: string;
     session_format?: string;
     session_fee?: number;
+    is_low_cost?: boolean;
     recurrence?: string;
     occurrence_count?: number;
   };
@@ -102,6 +103,9 @@ export async function POST(req: NextRequest) {
 
   const { client_name, client_email, session_date, session_format, session_fee } = body;
   console.log('[generate-token] body parsed:', { session_format, recurrence: body.recurrence, occurrence_count: body.occurrence_count });
+
+  // Known before the welcome email goes, so the email can say payment is in cash.
+  const lowCost = body.is_low_cost === true;
 
   if (!client_name?.trim()) return NextResponse.json({ error: 'client_name is required' }, { status: 400 });
   if (!client_email?.trim()) return NextResponse.json({ error: 'client_email is required' }, { status: 400 });
@@ -162,11 +166,12 @@ export async function POST(req: NextRequest) {
     full_name: client_name.trim(),
     email: client_email.trim(),
     session_fee: feeInCents,
+    is_low_cost: lowCost,
     status: 'active',
   }).select().single();
 
   if (clientErr || !clientRow) {
-    console.error('[generate-token] client insert error:', JSON.stringify(clientErr, null, 2));
+    console.error('[generate-token] client insert error:', dbError(clientErr));
     return NextResponse.json({ error: clientErr?.message ?? 'Failed to create client record' }, { status: 500 });
   }
   console.log('[generate-token] step 2: done, client id:', clientRow.id);
@@ -204,7 +209,7 @@ export async function POST(req: NextRequest) {
     .select();
 
   if (sessionErr || !sessionRows || sessionRows.length === 0) {
-    console.error('[generate-token] session insert error:', JSON.stringify(sessionErr, null, 2));
+    console.error('[generate-token] session insert error:', dbError(sessionErr));
     return NextResponse.json({ error: sessionErr?.message ?? 'Failed to create session record(s)' }, { status: 500 });
   }
   // Anchor row = the earliest session by date (matches the first occurrence)
@@ -247,12 +252,12 @@ export async function POST(req: NextRequest) {
   // 4. Resolve the Stripe payment link based on session format, carrying the
   // anchor session id as client_reference_id so the Stripe webhook can match
   // the payment back to this session exactly.
-  // Non-null: only low-cost has no link, and this path is never low-cost.
+  // '' for low-cost clients, who pay in cash.
   const paymentLinkUrl = paymentLinkFor(
-    session_format === 'online' ? 'online' : 'in_person',
+    sessionKind(session_format, lowCost),
     sessionRow.id as string,
     client_email.trim(),
-  )!;
+  ) ?? '';
   console.log('[generate-token] step 4: stripe payment link resolved for format', session_format);
 
   // 6. Send welcome email with Therapeutic Agreement + Privacy Policy attached.
@@ -305,6 +310,7 @@ export async function POST(req: NextRequest) {
         feeEuros: Number(session_fee),
         intakeUrl,
         paymentUrl: paymentLinkUrl,
+        lowCost,
         siteUrl,
         scheduleLabel: plan.scheduleLabel,
       }),
@@ -335,6 +341,7 @@ interface WelcomeEmailData {
   feeEuros: number;
   intakeUrl: string;
   paymentUrl: string;
+  lowCost: boolean;
   siteUrl: string;
   scheduleLabel: string;
 }
@@ -344,7 +351,7 @@ function buildWelcomeHtml(d: WelcomeEmailData): string {
     ? `<tr><td style="padding:8px 0;color:#777;border-bottom:1px solid #F0EAE0;vertical-align:top;">Location</td><td style="padding:8px 0;border-bottom:1px solid #F0EAE0;">${escapeHtml(d.location)}</td></tr>`
     : '';
 
-  const paymentStep = welcomePaymentStep({ stripeUrl: d.paymentUrl, feeEuros: d.feeEuros });
+  const paymentStep = welcomePaymentStep({ stripeUrl: d.paymentUrl, feeEuros: d.feeEuros, lowCost: d.lowCost });
 
   const logoUrl = `${d.siteUrl}/images/logo-horizontal-dark-bg.svg`;
 
@@ -354,7 +361,7 @@ function buildWelcomeHtml(d: WelcomeEmailData): string {
     <img src="${logoUrl}" alt="${PRACTICE.businessName}" width="200" style="max-width:200px;height:auto;display:inline-block;" />
   </div>
   <div style="background-color:#FFFFFF;padding:40px;border-radius:0 0 8px 8px;">
-    <p style="color:#2A4D3C;font-size:16px;margin:0 0 16px;font-weight:400;">Hi ${d.firstName},</p>
+    <p style="color:#2A4D3C;font-size:16px;margin:0 0 16px;font-weight:400;">Hi ${escapeHtml(d.firstName)},</p>
     <p style="color:#555;font-size:14px;line-height:1.7;margin:0 0 24px;">
       Thank you for reaching out. I've received your details and I'm looking forward to meeting you. Please take your time with the intake form — there are no right or wrong answers, and anything you're unsure about we can explore together in our first session.
     </p>
@@ -384,10 +391,10 @@ function buildWelcomeHtml(d: WelcomeEmailData): string {
       </p>
     </div>
 
-    <p style="color:#555;font-size:14px;line-height:1.7;margin:0 0 8px;">Before we meet, I'd ask you to do two things:</p>
+    <p style="color:#555;font-size:14px;line-height:1.7;margin:0 0 8px;">Before we meet, I'd ask you to do one thing:</p>
 
     <div style="margin:24px 0;">
-      <p style="color:#2A4D3C;font-size:13px;font-weight:600;margin:0 0 8px;">1. Complete your intake form</p>
+      <p style="color:#2A4D3C;font-size:13px;font-weight:600;margin:0 0 8px;">Complete your intake form</p>
       <p style="color:#666;font-size:13px;line-height:1.6;margin:0 0 16px;">
         This gives me some background before we meet and takes about 10 minutes.
       </p>

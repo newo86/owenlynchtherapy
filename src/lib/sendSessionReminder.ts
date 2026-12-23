@@ -60,9 +60,9 @@ export interface ReminderOptions {
 /**
  * Send a session reminder email to the client. The content adapts to the
  * session's billing category:
- *  - online     → video link note (calendar invite) + Stripe payment link
- *  - in person  → practice address + Stripe payment link
- *  - low cost   → practice address only, payment is cash on the day
+ *  - online     → video link note (calendar invite) + payment link (Revolut)
+ *  - in person  → practice address + payment link (Revolut)
+ *  - low cost   → practice address only, payment is in cash
  *
  * Reminders only go out for scheduled (confirmed) sessions — never for
  * cancelled, attended or no-show ones. Called by the manual

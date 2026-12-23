@@ -23,7 +23,7 @@ export default function PaymentConfirmedPage() {
           Payment confirmed
         </h1>
         <p style={{ fontSize: 15, color: '#666', lineHeight: 1.7, margin: '0 0 32px' }}>
-          Thank you. Your session is now secured. If you haven&apos;t already, please complete your intake form so Owen can prepare for your first session.
+          Thank you for your payment. If you haven&apos;t already, please complete your intake form so Owen can prepare for your first session.
         </p>
         <Link
           href="/"
