@@ -2,7 +2,7 @@
 
 // Phone Clients (prototype): a search box and one row per client (dot, name,
 // "Next: ...", cadence tag). A row opens the client's page (a sub-page with a
-// back button): three numbers, questionnaire results, what's coming up, and
+// back button): three numbers, progress, what's coming up, and
 // "Details and records", which opens the existing client record.
 
 import { owesFee } from '@/lib/cancellations';
@@ -11,7 +11,7 @@ import { ClientAgreement } from '../ClientAgreement';
 import { ClientFee } from '../ClientFee';
 import { useMemo, useState } from 'react';
 import { dedupeSessions, displayFee } from '../api';
-import { ClientQuestionnaireResults } from '../Analytics';
+import { ClientProgress } from '../ClientProgress';
 import { OUTSTANDING_FLOOR } from '../moneySummary';
 import { cadenceLabel, clockTime, dotColour, dublinYmd, shortDay } from '../desktopToday';
 import { IconChevronRight, IconPeople } from '../sage';
@@ -94,8 +94,7 @@ export function PhoneClientPage({ client, onOpenSession, onBook, onSendForms, on
         <div className="ph-stat"><b>{displayFee(owed)}</b><span>Not paid</span></div>
       </div>
 
-      <h3 className="ph-section-title" id="client-results">Questionnaire results</h3>
-      <ClientQuestionnaireResults key={client.id} client={client} />
+      <ClientProgress key={client.id} client={client} phone />
 
       <h3 className="ph-section-title">Coming up</h3>
       <div className="ph-card" role="list" aria-label="Coming up">

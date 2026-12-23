@@ -1,0 +1,93 @@
+/* "Progress" on a client's page (ClientProgress.tsx), desktop and phone. */
+.admin-root .pg { container-type: inline-size; display: flex; flex-direction: column; gap: 12px; min-width: 0; color: var(--sd-ink); font-size: 16px; line-height: 1.5; }
+.admin-root .pg > .dt-h { margin: 0 2px -2px; }
+.admin-root .pg p { margin: 0; color: var(--sd-ink); }
+.admin-root .pg-card { background: var(--sd-card); border-radius: var(--sd-radius-card); padding: 24px 28px; display: flex; flex-direction: column; gap: 12px; }
+.admin-root .pg.is-phone .pg-card { padding: 18px; }
+.admin-root .pg-card hr { border: 0; border-top: 1px solid var(--sd-line); margin: 4px 0; width: 100%; }
+
+.admin-root .pg .pg-cap { font-size: 15px; color: var(--sd-ink-soft); }
+.admin-root .pg .pg-big { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; margin-top: -10px; }
+.admin-root .pg-big b { font-size: 44px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.admin-root .pg-big span { font-weight: 600; }
+.admin-root .pg .pg-note { font-size: 15px; color: var(--sd-ink-soft); max-width: 60ch; text-wrap: pretty; }
+.admin-root .pg .pg-strong { font-weight: 600; }
+.admin-root .pg .pg-quiet { font-size: 14px; color: var(--sd-ink-soft); }
+.admin-root .pg .pg-outside { margin: 0 2px; }
+
+.admin-root .pg-plot { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.admin-root .pg .pg-inset { padding-left: 26px; }
+.admin-root .pg-chartbox { position: relative; touch-action: pan-y; cursor: pointer; }
+.admin-root .pg-chart { display: block; overflow: visible; }
+.admin-root .pg-tick { font-size: 14px; fill: var(--sd-ink-soft); }
+.admin-root .pg-val { font-size: 16px; font-weight: 700; fill: var(--sd-ink); font-variant-numeric: tabular-nums; }
+.admin-root .pg-halo { paint-order: stroke; stroke: var(--sd-card); stroke-width: 5px; stroke-linejoin: round; }
+/* Keyboard and screen-reader targets; taps go to the nearest point on the box. */
+.admin-root .pg-hit { position: absolute; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; pointer-events: none; }
+.admin-root .pg-hit:focus-visible { outline: 2px solid var(--sd-ink); outline-offset: -8px; }
+.admin-root .pg-tip { position: absolute; display: flex; flex-direction: column; align-items: center; padding: 4px 10px; border-radius: 10px; background: var(--sd-ink); color: var(--sd-card); font-size: 14px; white-space: nowrap; pointer-events: none; z-index: 1; }
+.admin-root .pg-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.admin-root .pg-keys { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--sd-ink-soft); }
+.admin-root .pg-key { display: inline-flex; align-items: center; gap: 6px; }
+.admin-root .pg-strip { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-root .pg-strip svg { display: block; }
+
+.admin-root .pg .pg-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
+.admin-root .pg .pg-sub { font-size: 15px; color: var(--sd-ink-soft); }
+.admin-root .pg-areas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.admin-root .pg-area { display: grid; grid-template-columns: 104px minmax(0, 1fr) minmax(30px, auto) 66px; gap: 10px; align-items: center; }
+.admin-root .pg-areas.is-single .pg-area { grid-template-columns: 104px minmax(0, 1fr) minmax(30px, auto); }
+.admin-root .pg-area i, .admin-root .pg-area u { display: block; height: 10px; border-radius: 5px; text-decoration: none; }
+.admin-root .pg-area i { background: var(--sd-pill); }
+.admin-root .pg-area u { background: var(--sd-header); }
+.admin-root .pg-area b { text-align: right; font-variant-numeric: tabular-nums; }
+.admin-root .pg-area em { font-style: normal; font-size: 15px; color: var(--sd-ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Narrow: the bar gets its own line, or it would be a stub. */
+@container (max-width: 320px) {
+  .admin-root .pg-area { grid-template-columns: minmax(0, 1fr) auto 66px; row-gap: 4px; }
+  .admin-root .pg-areas.is-single .pg-area { grid-template-columns: minmax(0, 1fr) auto; }
+  .admin-root .pg-area i { grid-column: 1 / -1; order: 1; }
+}
+
+.admin-root .pg-more { align-self: flex-start; min-height: 44px; margin: -4px 0 -10px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--sd-rail); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.admin-root .pg-more.is-inline { margin: 0; }
+
+.admin-root .pg-rows { background: var(--sd-card); border-radius: var(--sd-radius-card); overflow: hidden; }
+.admin-root .pg-item + .pg-item { border-top: 1px solid var(--sd-line); }
+.admin-root .pg-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 16px 12px 28px; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.admin-root .pg.is-phone .pg-row { padding: 12px 12px 12px 18px; }
+@media (hover: hover) { .admin-root .pg-row:hover { background: var(--sd-action-soft); } }
+.admin-root .pg-row:focus-visible { outline: 2px solid var(--sd-ink); outline-offset: -2px; }
+.admin-root .pg-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.admin-root .pg-txt b { font-weight: 600; }
+.admin-root .pg-txt span { font-size: 15px; color: var(--sd-ink-soft); }
+.admin-root .pg-row em { font-style: normal; font-size: 14px; color: var(--sd-ink-soft); white-space: nowrap; }
+.admin-root .pg-chev { display: flex; flex: none; transition: transform 150ms ease; }
+.admin-root .pg-chev svg { width: 22px; height: 22px; }
+.admin-root .pg-row[aria-expanded="true"] .pg-chev { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .admin-root .pg-chev { transition: none; } }
+
+/* The full results sit flat inside the row: its title is the row's. */
+.admin-root .pg-detail { padding: 0 28px 20px; }
+.admin-root .pg.is-phone .pg-detail { padding: 0 18px 16px; }
+.admin-root .pg-detail[hidden] { display: none; }
+.admin-root .pg-detail .dt-qa .admin-card { background: none; border: 0; box-shadow: none; border-radius: 0; padding: 0; margin: 0; }
+.admin-root .pg-detail .dt-qa .admin-qa-detailhead { display: none; }
+.admin-root .pg-detail .dt-qa .admin-qa-detail { gap: 14px; }
+.admin-root .pg-detail .dt-qa .admin-qa-summary { background: var(--sd-page); padding: 14px 16px; }
+/* Answer words ("Moderately") never break mid-word, even at 320px. */
+.admin-root .pg-detail .admin-qa-items td.admin-qa-num { min-width: 6.2em; overflow-wrap: normal; word-break: normal; }
+@media (max-width: 360px) {
+  .admin-root .pg.is-phone .pg-detail { padding: 0 18px 14px; }
+  .admin-root .pg-detail .admin-qa-items td { padding-left: 4px; padding-right: 4px; }
+}
+
+/* Privacy mode: the 44px total stays readable through the usual 7px blur, so
+   blur the contents harder and leave the card's own edge crisp. */
+.admin-root.is-private .pg-card.pii { filter: none; }
+.admin-root.is-private .pg-card.pii > * { filter: blur(16px); }
+.admin-root.is-private .pg-detail > * { filter: blur(16px); user-select: none; }
+
+/* "2 · Moderately" stays on one line where there is room. */
+@media (min-width: 361px) { .admin-root .pg-detail .admin-qa-items td.admin-qa-num { white-space: nowrap; } }

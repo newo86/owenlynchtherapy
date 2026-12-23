@@ -11,6 +11,7 @@ import type { CalendarEvent, ClientRow, SessionRow, SubmissionRow, TokenRow, Wai
 import { demoFollowed } from './demoData';
 import { CNIP_ITEMS, type CnipResponse } from '@/lib/questionnaires/cnip';
 import { VALUES, type ValuesAnswers } from '@/lib/questionnaires/values';
+import { OCIR_SUBSCALES } from '@/lib/questionnaires/ocir';
 
 interface Spec {
   id: string; name: string; email: string; day: 'tue' | 'fri'; time: string;
@@ -24,7 +25,7 @@ interface Spec {
 
 // Tuesday 4–8pm and Friday 3–7pm, as Owen's real week runs. Names are invented.
 const SPECS: Spec[] = [
-  { id: 'demo-c1', name: 'Aoife Example', email: 'aoife@example.com', day: 'tue', time: '16:00', every: 1, fee: 8000, format: 'in_person', status: 'active', from: -6, to: 5 },
+  { id: 'demo-c1', name: 'Aoife Example', email: 'aoife@example.com', day: 'tue', time: '16:00', every: 1, fee: 8000, format: 'in_person', status: 'active', from: -14, to: 5 },
   { id: 'demo-c2', name: 'Ciara Sample', email: 'ciara@example.com', day: 'tue', time: '17:00', every: 1, fee: 5000, format: 'online', status: 'active', lowCost: true, unpaidWeeks: [-1], from: -6, to: 5 },
   { id: 'demo-c3', name: 'Tom Placeholder', email: 'tom@example.com', day: 'tue', time: '18:00', every: 2, fee: 8000, format: 'in_person', status: 'active', from: -6, to: 4 },
   { id: 'demo-c4', name: 'Sam Tester', email: 'sam@example.com', day: 'fri', time: '15:00', every: 1, fee: 8000, format: 'in_person', status: 'active', unpaidWeeks: [-1], from: -6, to: 5 },
@@ -34,7 +35,7 @@ const SPECS: Spec[] = [
   { id: 'demo-c8', name: 'Niamh Pretend', email: 'niamh@example.com', day: 'tue', time: '19:00', every: 1, fee: 8000, format: 'in_person', status: 'new', from: 1, to: 1 },
   // Every 2 weeks on Tom's off weeks, an hour later: shows the "Suggested change" card.
   { id: 'demo-c10', name: 'Ben Example', email: 'ben@example.com', day: 'tue', time: '19:00', every: 2, fee: 8000, format: 'online', status: 'active', from: 3, to: 7 },
-  { id: 'demo-c9', name: 'Declan Sample', email: 'declan@example.com', day: 'fri', time: '19:00', every: 1, fee: 8000, format: 'online', status: 'completed', from: -6, to: -3 },
+  { id: 'demo-c9', name: 'Declan Sample', email: 'declan@example.com', day: 'fri', time: '19:00', every: 1, fee: 8000, format: 'online', status: 'completed', from: -40, to: -3 },
 ];
 
 const PAID_VIA_DEMO: Record<string, string> = { 'demo-c1': 'revolut', 'demo-c2': 'cash', 'demo-c3': 'card', 'demo-c7': 'revolut' };
@@ -49,6 +50,7 @@ const iso = (nowMs: number, daysAgo: number) => new Date(nowMs - daysAgo * 86_40
 function missedDemo(nowMs: number): Record<string, Partial<SessionRow>> {
   return {
     'demo-c1:-3': { status: 'cancelled', cancelled_at: iso(nowMs, 24), cancelled_by: 'client', cancellation_notice: 'early', fee_waived_at: iso(nowMs, 24) },
+    'demo-c1:-7': { status: 'cancelled', cancelled_at: iso(nowMs, 49), cancelled_by: 'client', cancellation_notice: 'late', fee_waived_at: iso(nowMs, 49) },
     'demo-c2:-2': { status: 'cancelled', cancelled_at: iso(nowMs, 15), cancelled_by: 'client', cancellation_notice: 'late' },
     // Jamie Demo: this year's free pass used on a late cancellation (no charge).
     'demo-c7:-3': { status: 'cancelled', cancelled_at: iso(nowMs, 15), cancelled_by: 'client', cancellation_notice: 'late', fee_waived_at: iso(nowMs, 15), free_pass_used: true },
@@ -349,7 +351,16 @@ function demoAgreementStatuses(world: DemoWorld) {
   ].filter(Boolean);
 }
 
-/** Made-up questionnaire results for the first demo client (two C–NIP–2 completions and one values worksheet). */
+/** Made-up OCI-R answers with the given area sums (0 to 12), in OCIR_SUBSCALES order. */
+function ocirAnswers(sums: number[]) {
+  const items = Array<number>(18).fill(0);
+  OCIR_SUBSCALES.forEach((sc, i) => sc.items.forEach((n, j) => { items[n - 1] = Math.floor((sums[i] + j) / 3); }));
+  return { items };
+}
+
+/** Made-up questionnaire results. Aoife: two C–NIP–2, four OCI-R and a values
+ *  worksheet. Sam: one of each of C–NIP–2 and OCI-R. Declan: OCI-Rs going back
+ *  more than six months. Everyone else: none. */
 function demoQuestionnaires(world: DemoWorld) {
   const cnip = (shift: number) => ({
     items: Object.fromEntries(CNIP_ITEMS.map((it, i) => [it.id, (((i + shift) % 7) - 3) as CnipResponse])),
@@ -368,9 +379,11 @@ function demoQuestionnaires(world: DemoWorld) {
   return [
     { id: 'demo-q2', client_id: 'demo-c1', kind: 'cnip', answers: cnip(2), scores: null, submitted_at: at(2) },
     { id: 'demo-q1', client_id: 'demo-c1', kind: 'cnip', answers: cnip(0), scores: null, submitted_at: at(10) },
-    // Two made-up OCI-R completions for the first demo client (second one flagged, checking highest).
-    { id: 'demo-q5', client_id: 'demo-c1', kind: 'ocir', answers: { items: [1,1,0,1,0,1,0,1,0,0,1,1,0,1,1,0,0,1] }, scores: null, submitted_at: at(8) },
-    { id: 'demo-q6', client_id: 'demo-c1', kind: 'ocir', answers: { items: [1,3,1,2,0,2,1,3,1,0,1,2,1,4,2,0,1,2] }, scores: null, submitted_at: at(1) },
+    ...[[13, 2, 10, 5, 4, 3, 10], [9, 2, 8, 4, 3, 2, 8], [5, 2, 9, 5, 3, 3, 9], [1, 2, 6, 3, 2, 2, 6]].map(([weeks, ...sums], i) => (
+      { id: `demo-ocir-a${i}`, client_id: 'demo-c1', kind: 'ocir', answers: ocirAnswers(sums), scores: null, submitted_at: at(weeks) })),
+    { id: 'demo-ocir-sam', client_id: 'demo-c4', kind: 'ocir', answers: ocirAnswers([1, 9, 2, 1, 1, 3]), scores: null, submitted_at: at(2) },
+    ...[[39, 3, 9, 6, 5, 4, 11], [30, 3, 8, 6, 4, 4, 9], [17, 2, 6, 4, 3, 3, 7], [4, 1, 4, 3, 2, 2, 4]].map(([weeks, ...sums], i) => (
+      { id: `demo-ocir-d${i}`, client_id: 'demo-c9', kind: 'ocir', answers: ocirAnswers(sums), scores: null, submitted_at: at(weeks) })),
     { id: 'demo-q3', client_id: 'demo-c1', kind: 'values', answers: values, scores: null, submitted_at: at(9) },
     // Sam Tester: one C–NIP–2 with the "something I'd dislike" box ticked (the flagged-answer line).
     { id: 'demo-q4', client_id: 'demo-c4', kind: 'cnip', answers: { ...cnip(4), additional: ['frequency', 'dislike'] }, scores: null, submitted_at: at(3) },

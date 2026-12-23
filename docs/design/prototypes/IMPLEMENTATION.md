@@ -111,8 +111,8 @@ sections reachable under a prototype-style page. Page gutters are 48px
   events and linking an event to a client: unchanged `SessionsList` under
   "Week view, Google events and filters". Differences with Google show on Today.
 - **Clients** (`DesktopClients.tsx`): search + list; right: name line, three
-  numbers, "Questionnaire results" (C-NIP-2 summary and change over time, values
-  top six: `ClientQuestionnaireResults` in `Analytics.tsx`, same pieces as Forms),
+  numbers, "Progress" (`ClientProgress.tsx`: OCI-R over time with attendance,
+  highest areas, and a row per questionnaire that opens the same pieces as Forms),
   Coming up, and "Details and records" which opens the existing `ClientDetail`
   (contact details, notes, intake PDF, receipts and statement, How often,
   reminders opt-out, Completed, delete: all still there).
@@ -175,7 +175,7 @@ the shared pieces below.
 - **Clients** (`PhoneClients`): search, rows (dot, name, "Next: Tue 24 Nov,
   16:00", cadence tag) -> client page (`PhoneClientPage`, a sub-page with a back
   button): three numbers, Coming up (swipe rows), Book next session (the one
-  yellow) and Send forms, questionnaire results (`ClientQuestionnaireResults`),
+  yellow) and Send forms, "Progress" (`ClientProgress`, above Coming up),
   "Details and records" (opens `ClientDetail`).
 - **More** (`PhoneMore`): Money, Forms, Waitlist, Settings (Hours inside
   Settings; no Analytics item), each a sub-page reusing the desktop logic:

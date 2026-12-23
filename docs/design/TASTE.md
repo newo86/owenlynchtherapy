@@ -117,6 +117,10 @@ welcome if it never shouts.
 - Chosen for the therapist app (Nov 2026): the split circle in soft blue
   (#AFC3DE) and yellow on the pink header, softer yellow button, no orange.
   Next step is a Figma prototype
+- Progress on a client's page (Dec 2026): chose a line over time with
+  attendance beneath it over a "then and now" comparison, and wanted what
+  drives the score (checking, obsessing) visible on the card itself, not a tap
+  away. Lead with the trend, then the reason for it, on one card.
 
 ## Dislikes
 - Palettes that "AI uses everywhere": forest or sage with terracotta and

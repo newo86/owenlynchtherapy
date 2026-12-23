@@ -26,27 +26,17 @@ const KIND_LABEL: Record<Kind, string> = { values: 'Finding your values', cnip: 
 
 /** `embedded`: inside the Forms page, where the sending tools come first and the
  *  results follow under a "Questionnaire results" heading. */
-/** One client's questionnaire results, for the desktop Clients page: the
- *  C–NIP–2 summary and how it changed over time, and their values worksheet.
- *  Read-only; it uses the same results pieces as the Forms page. */
-export function ClientQuestionnaireResults({ client }: { client: ClientRow }) {
-  const { responses: all, status } = useQuestionnaireResponses();
+/** One of a client's questionnaires in full, opened from a row under
+ *  "Progress" on their page. Read-only; the same results pieces as Forms. */
+export function ClientKindResults({ client, kind }: { client: ClientRow; kind: Kind }) {
+  const { responses: all } = useQuestionnaireResponses();
   const nameOf = useCallback(() => client.full_name, [client.full_name]);
-
-  if (status === 'error') return <p className="dt-hint">Couldn&apos;t load questionnaire results.</p>;
-  if (status === 'idle' || status === 'loading') return <p className="dt-hint">Loading questionnaire results…</p>;
-  const responses = all.filter(r => r.client_id === client.id);
-  const cnip = responses.filter(r => r.kind === 'cnip');
-  const values = responses.filter(r => r.kind === 'values');
-  const ocir = responses.filter(r => r.kind === 'ocir');
-  if (cnip.length === 0 && values.length === 0 && ocir.length === 0) {
-    return <p className="dt-hint">No questionnaires completed yet. Send one from Forms; the results appear here.</p>;
-  }
+  const responses = all.filter(r => r.client_id === client.id && r.kind === kind);
+  if (responses.length === 0) return null;
+  const Section = kind === 'cnip' ? CnipSection : kind === 'ocir' ? OcirSection : ValuesSection;
   return (
     <div className="admin-qa dt-qa">
-      {cnip.length > 0 && <CnipSection responses={cnip} nameOf={nameOf} compact />}
-      {ocir.length > 0 && <OcirSection responses={ocir} nameOf={nameOf} compact />}
-      {values.length > 0 && <ValuesSection responses={values} nameOf={nameOf} compact />}
+      <Section responses={responses} nameOf={nameOf} compact />
     </div>
   );
 }

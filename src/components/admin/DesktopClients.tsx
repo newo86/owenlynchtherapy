@@ -2,15 +2,14 @@
 
 // Desktop Clients (Sage Diary), built to the prototype's `clients()` view: a
 // searchable list on the left, the chosen client's page on the right (three
-// numbers, their questionnaire results where the prototype has the progress
-// chart, and what's coming up). Everything the client record offers (contact
+// numbers, their progress (ClientProgress) and what's coming up). Everything the client record offers (contact
 // details, notes, intake and forms, receipts and statement PDFs, "How often",
 // reminders opt-out, Completed, delete) is in "Details and records", which
 // opens the existing client record.
 
 import { useEffect, useMemo, useState } from 'react';
 import { dedupeSessions, displayFee } from './api';
-import { ClientQuestionnaireResults } from './Analytics';
+import { ClientProgress } from './ClientProgress';
 import { owesFee } from '@/lib/cancellations';
 import { ClientCancellations } from './ClientCancellations';
 import { ClientAgreement } from './ClientAgreement';
@@ -31,7 +30,7 @@ interface Props {
   onOpenClient: (c: ClientRow) => void;
   /** Reload the dashboard after a change. */
   onChanged: () => void;
-  /** Select this client and scroll to their questionnaire results (from a session's "Before this session" card). */
+  /** Select this client and scroll to their Progress section (from a session's "Before this session" card). */
   focusClientId?: string | null;
   onFocusHandled?: () => void;
 }
@@ -122,10 +121,7 @@ export function DesktopClients({ clients, onNewClient, onOpenPanel, panelSession
               </div>
             </div>
 
-            <div className="dt-group">
-              <h2 className="dt-h" id="client-results">Questionnaire results</h2>
-              <ClientQuestionnaireResults key={current.id} client={current} />
-            </div>
+            <ClientProgress key={current.id} client={current} />
 
             <div className="dt-group">
               <h2 className="dt-h">Coming up</h2>
