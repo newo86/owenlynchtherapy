@@ -14,7 +14,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Custom website for owenlynchtherapy.com. Private psychotherapy practice, Dublin & online.
 
 ## Stack
-- Next.js 16.2 (App Router) + TypeScript + Tailwind CSS
+- Next.js 16.5 (App Router) + TypeScript + Tailwind CSS
 - Blog articles are typed repo content in src/content/articles (no CMS —
   Sanity was removed Jul 2026; publish by adding a content file + /ship)
 - Supabase (Postgres) for the admin/intake data
@@ -166,3 +166,11 @@ Full detail in **docs/OPERATIONS.md**. The must-knows:
 - Voice: warm, honest, human. No wellness buzzwords, no overclaiming, no
   promising outcomes. Stigma-free, non-deficit language throughout.
 <!-- END:project-context -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

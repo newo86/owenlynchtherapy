@@ -4,12 +4,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['pdfkit', 'sharp'],
   images: {
     formats: ['image/avif', 'image/webp'],
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'images.unsplash.com',
-      },
-    ],
+    // No remotePatterns: every image is a local file, and /_next/image is public.
   },
   async headers() {
     // Content-Security-Policy for the admin dashboard only. The admin area holds
